@@ -79,7 +79,9 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ghost-line), 0 3px 8px rgba(0, 0, 0, .18); }
 .mchat svg { width: 23px; height: 23px; }
 .tablecol { display: flex; flex-direction: column; min-height: calc(100svh - 64px - env(safe-area-inset-top)); }
-.tablecol .ring { width: min(100%, 600px, max(320px, calc(100svh - 330px))); }
+/* the table takes the height left over above the hand: ring height = width / --ar, so width = that height × --ar */
+.tablecol .ring { width: min(100%, 860px, max(320px, calc((100svh - 324px) * var(--ar, 1)))); }
+@media (min-width: 1300px) { body:has(.tablegrid) #screen { max-width: min(100vw, 88rem); } } /* big screens: room for a bigger table */
 .tablecol > .note { margin: 10px 0 auto; }
 .tablecol .actions { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
 .tablegrid aside .rules { margin-bottom: 4px; }

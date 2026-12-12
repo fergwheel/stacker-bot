@@ -18,7 +18,6 @@
 [data-cam] .ring > :is(.disc, .rimarc), [data-cam] .ring :is(.mess, .pile, .deck) { transform: perspective(calc(var(--persp) * 100cqw)) rotateX(var(--tilt)); }
 
 /* keep the table's height what it was and let it use the extra width */
-[data-cam] .tablecol .ring { width: min(100%, calc(560px * var(--ar)), max(320px, calc((100vh - 380px) * var(--ar)))); }
 [data-cam] .lobbygrid .ring { width: min(100%, calc(560px * var(--ar)), max(320px, calc((100svh - 290px) * var(--ar)))); }
 
 /* ---------- seats: name above, avatar holding its cards, cards left below ---------- */

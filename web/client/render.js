@@ -127,7 +127,7 @@ function pileHtml(pile, land, me = 0, n = 4) {
 }
 
 // Patio-table clutter (bottle caps, stray cards, cup stains) near the rim. Seeded once per page load, so it is
-// different every visit but stays put across re-renders. The bottom wedge stays clear for the caption and your seat.
+// different every visit but stays put across re-renders. The bottom wedge stays clear for your seat.
 const LOAD_SEED = (Math.random() * 2 ** 31) | 0;
 function messHtml(seed, count, near = 18, far = 29) {
   const r = jitter(LOAD_SEED ^ seed);
@@ -525,7 +525,6 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   }).join("");
   const plays = st.table ? (pile.length ? pile : [{ seat: st.tableSeat, cards: st.table.cards }]) : [];
   const what = st.table ? describePlay(st.table.cards, st.table.pattern) : "";
-  const caption = st.table ? `${name(st.tableSeat)} · ${what}` : st.turn === null ? "" : `${name(st.turn)} ${mine ? "lead" : "leads"}`;
   // Deal: card backs fly from a deck in the middle to every seat, then your hand lands one card at a time.
   const el = dealt === null ? "" : `--el:${Math.round(dealt)}ms`;
   const flies = dealt === null ? "" : lobby.seats.map((_, i) => {
@@ -533,7 +532,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     return [0, 1, 2].map((k) => `<span class="fly" style="--tx:${(x - 50).toFixed(1)}cqw;--ty:${(y - 50).toFixed(1)}cqw;--d:${(k * n + i) * 40}ms">${cardBackSvg()}</span>`).join("");
   }).join("");
   const deck = dealt === null ? "" : `<div class="deck" style="${el}" aria-hidden="true">${cardBackSvg()}${cardBackSvg()}${cardBackSvg()}${flies}</div>`;
-  const center = `${messHtml(seedOf(lobby.code), 11)}${deck}<div class="pile">${pileHtml(plays, land, me, n)}</div><div class="caption" style="top:${onTable(camOf().rim * 0.6, Math.PI / 2)[1].toFixed(1)}%">${esc(caption)}</div>`;
+  const center = `${messHtml(seedOf(lobby.code), 11)}${deck}<div class="pile">${pileHtml(plays, land, me, n)}</div>`;
 
   const hist = st.history.slice(-history);
   const start = st.history.length - hist.length;
