@@ -515,8 +515,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     const turn = st.turn === i;
     const away = s.kind === "human" && !s.connected;
     const status = place >= 0 ? `out · ${ordinal(place)}` : st.passed[i] ? "passed"
-      : away ? (turn ? "away · bot plays" : "away")
-      : turn ? (i === you ? "your turn" : st.thinking === i ? "thinking…" : "to play") : "";
+      : away ? (turn ? "away · bot plays" : "away") : ""; // whose turn it is shows on the seat itself, so no label for it
     const cls = [s.kind === "bot" && "bot", away && "away", turn && "turn", place >= 0 && "out", st.passed[i] && "passed", i === you && "me"].filter(Boolean).join(" ");
     const left = st.cardsLeft[i];
     return pod({ i, d: (i - me + n) % n, n, name: name(i), sub: `${s.kind === "bot" ? "bot · " : ""}${left} card${left === 1 ? "" : "s"}`, status, cls, emote: emotes[i], tap: s.kind !== "open" && i !== you, menu: menu?.seat === i ? menu : null,
