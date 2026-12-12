@@ -495,7 +495,7 @@ export function roundStarts(history, cardsLeft) {
 
 // pile: [{ seat, cards }] plays of the current trick, oldest first (tracked by app.js); land: animate the top play.
 // ending: ms since the hand ended (its last play is on the table), else null.
-export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", pile = [], land = null, history = 24, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set(), myAvatar = null }) {
+export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, pile = [], land = null, history = 24, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set(), myAvatar = null }) {
   // watch (spectate): { view: the seat drawn at the bottom with its hand open, you: your own seat or null }.
   const n = lobby.seats.length;
   const me = watch ? watch.view : st.seat;
@@ -574,6 +574,13 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const pmRow = premoves.length && !watch ? `<div class="premoves" aria-label="Premoves, in order">${premoves.map((p, k) => p === "pass"
     ? `<span class="pm pass"><small>${k + 1}</small><em>Pass</em></span>`
     : `<span class="pm"><small>${k + 1}</small><span class="mini">${cardsHtml(p, { small: true })}</span></span>`).join("")}<button type="button" class="pmx" data-act="unpremove" aria-label="Cancel ${premoves.length > 1 ? "all premoves" : "the premove"}">✕</button></div>` : "";
+  // The move clock: a bar down the left edge of the screen that drains as the turn runs out (amber on your turn,
+  // red near the end); app.js keeps it moving between states. clockLeft: ms left now; the bar is that share of the
+  // move time (a longer wait, like a solo table's, starts full).
+  const total = (lobby.moveSecs || 0) * 1000;
+  const frac = clockLeft == null || !total ? 1 : Math.max(0, Math.min(1, clockLeft / total));
+  const turnbar = st.clockMs != null && st.turn !== null && ending === null
+    ? `<div class="turnbar${mine ? " mine" : ""}" id="turnclock" data-total="${total}" style="--left:${frac.toFixed(3)}" role="timer" aria-label="${mine ? "Your" : `${esc(name(st.turn))}'s`} time left"><i></i><b>${clockLeft == null ? "" : Math.ceil(clockLeft / 1000)}</b></div>` : "";
   // Top bar (the site header is hidden on the table): exit on the left, the logo, settings on the right. A phone held
   // upright also shows the last move under settings, which opens the game stats sheet (wide screens keep the panel).
   const lastH = st.history.at(-1);
@@ -588,7 +595,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
 <button type="button" class="sheetx" data-act="sheet" data-sheet="" aria-label="Close">✕</button>${sheetBody}</section></div>` : "";
   return `${mbar}${chips([`Table ${esc(lobby.code)}`, `first to ${lobby.target}`, clockChip(lobby)], watch && you !== null ? btn("watchAll", "Back to my seat", { cls: "ghost chipbtn" }) : btn("leave", watch ? "Stop watching" : "Leave match", { cls: "ghost chipbtn" }))}<div class="tablegrid${ending !== null ? " ending" : ""}"${ending !== null ? ` style="--el:${Math.round(ending)}ms"` : ""}>
 <div class="tablecol">${ring(center + pods, st.turn === null ? null : (st.turn - me + n) % n, n, you !== null)}
-<p class="note" role="status">${esc(note)}${st.clockMs != null && st.turn !== null && ending === null ? ` <b class="turnclock${mine ? " mine" : ""}" id="turnclock"></b>` : ""}</p>
+<p class="note" role="status">${esc(note)}</p>${turnbar}
 ${watchbar}<div class="handtop">${pmRow}${you !== null ? `<button type="button" data-act="emote" class="mchat" aria-label="Chat: send an emoji or a message">${CHAT}</button>` : ""}</div><div class="hand${rows.length > 1 ? " split" : ""}${dealt === null ? "" : " dealing"}" style="--k:${myHand.length};--g:${gs.size};${el}">${hand}</div>
 ${actions}</div>
 <aside class="panel"><h3>Table ${esc(lobby.code)}</h3><ul class="rules">${rules.slice(1).map((r) => `<li>${r}</li>`).join("")}</ul><h3>Scores</h3>${scoresHtml(lobby, you)}

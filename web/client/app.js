@@ -623,12 +623,28 @@ function chime() {
 // The move clock picked on the Play tab survives switching tabs.
 screen.addEventListener("change", (e) => (e.target.id === "clock" && (S.clock = e.target.value), e.target.id === "botwait" && (S.botWait = e.target.value), e.target.id === "fillagent" && (S.fillAgent = e.target.value)));
 
+// The table's clock bar runs down the left edge from under Exit to the top of your cards (the layout moves with the
+// window and the hand, so it's measured, not set in CSS).
+function placeBar() {
+  const bar = document.querySelector(".turnbar"), exit = document.querySelector(".mexit"), hand = document.querySelector(".hand");
+  if (!bar || !exit || !hand) return;
+  const top = exit.getBoundingClientRect().bottom + 10;
+  const bottom = hand.getBoundingClientRect().top + parseFloat(getComputedStyle(hand).paddingTop) - 10; // where the cards rest (picked ones lift)
+  bar.style.top = `${Math.round(top)}px`;
+  bar.style.height = `${Math.max(40, Math.round(bottom - top))}px`;
+}
+addEventListener("resize", placeBar);
+
 // The move clock counts down between server states (each state carries the time left).
 setInterval(() => {
+  placeBar();
   const el = $("turnclock");
   if (!el || S.turnEnds == null) return;
-  const left = Math.max(0, Math.ceil((S.turnEnds - performance.now()) / 1000));
-  el.textContent = `${left}s`;
+  const ms = Math.max(0, S.turnEnds - performance.now()), left = Math.ceil(ms / 1000), total = Number(el.dataset.total);
+  if (el.classList.contains("turnbar")) { // the table's bar: drains, with the seconds riding on top of it
+    if (total) el.style.setProperty("--left", Math.min(1, ms / total).toFixed(3));
+    el.querySelector("b").textContent = left;
+  } else el.textContent = `${left}s`;
   el.classList.toggle("low", left <= 5);
 }, 200);
 
@@ -780,12 +796,13 @@ function drawScreen() {
       slideMarker(() => (screen.innerHTML = tableHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), fx: liveFx(), typing: liveTyping(), myAvatar: pref.get("avatar"),
         lobby, st: ending ? S.final : st, selected: S.selected, ...(ending ? { canPlay: false, canPass: false } : legality()), pending: S.pending,
         pile: ending ? [...S.pile, { seat: S.final.tableSeat, cards: S.final.table.cards }].slice(-6) : S.pile, autoPass: S.autoPass, combos: S.combos, order: S.order, passAll: S.passAll,
-        sheet: S.sheet, prefs: { skins: SKINS, skin: root.dataset.skin ?? "", cam: root.dataset.cam ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status,
+        sheet: S.sheet, prefs: { skins: SKINS, skin: root.dataset.skin ?? "", cam: root.dataset.cam ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
         land: performance.now() - S.landAt < LAND_MS ? performance.now() - S.landAt : null,
         dealt: !ending && dealt < 2500 ? dealt : null, ending: ending ? sinceReveal : null,
         watch: S.view !== null && st.hands ? { view: S.view, you: joined.seat } : null,
       })));
       slideCards(was);
+      placeBar();
     } else screen.innerHTML = "<p>Loading the table…</p>";
     return;
   }

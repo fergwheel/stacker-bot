@@ -80,9 +80,20 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
 .mchat svg { width: 23px; height: 23px; }
 .tablecol { display: flex; flex-direction: column; min-height: calc(100svh - 64px - env(safe-area-inset-top)); }
 /* the table takes the height left over above the hand: ring height = width / --ar, so width = that height × --ar */
-.tablecol .ring { width: min(100%, 860px, max(320px, calc((100svh - 324px) * var(--ar, 1)))); }
+.tablecol .ring { width: min(100%, 860px, max(320px, calc((100svh - 292px) * var(--ar, 1)))); }
 @media (min-width: 1300px) { body:has(.tablegrid) #screen { max-width: min(100vw, 88rem); } } /* big screens: room for a bigger table */
-.tablecol > .note { margin: 10px 0 auto; }
+/* the status line under the table is for screen readers only now; the turn clock is the bar on the left */
+.tablecol > .note { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tablecol > .handtop { margin-top: auto; }
+.turnbar { position: fixed; z-index: 4; left: 0; top: 64px; height: 50vh; width: 6px; border-radius: 0 4px 4px 0; overflow: visible; pointer-events: none; background: var(--field); } /* top / height: placeBar() in app.js */
+.turnbar i { border-radius: inherit; }
+.turnbar i { position: absolute; inset: 0; background: var(--mute); transform: scaleY(var(--left, 1)); transform-origin: bottom; transition: transform .2s linear, background .3s; }
+.turnbar.mine i { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+.turnbar.low i { background: var(--error); box-shadow: 0 0 10px var(--error); }
+.turnbar b { position: absolute; left: 9px; bottom: calc(var(--left, 1) * 100%); translate: 0 50%; transition: bottom .2s linear; font: 800 .72rem var(--display);
+  font-variant-numeric: tabular-nums; padding: .05rem .35rem; border-radius: 999px; background: var(--panel); color: var(--mute); }
+.turnbar.mine b { color: var(--amber); } .turnbar.low b { color: var(--error); animation: clockpulse 1s ease-in-out infinite; }
+.turnbar b:empty { display: none; }
 .tablecol .actions { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
 .tablegrid aside .rules { margin-bottom: 4px; }
 .rules { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
@@ -109,12 +120,12 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   .mlast .mini { display: flex; flex: none; --cws: 20px; } .mlast .mini .card + .card { margin-left: -12px; }
   .mlast i { font-style: normal; font-size: 1.1rem; color: var(--mute); }
   .tablegrid { gap: 0; }
-  .tablecol { min-height: calc(100svh - 86px - env(safe-area-inset-top)); }
+  .tablecol { min-height: calc(100svh - 88px - env(safe-area-inset-top)); }
   .tablecol .ring { width: 100%; margin-top: 6px; }
-  .tablecol > .note { margin: 6px 0 auto; font-size: .85rem; }
+  .turnbar { width: 5px; } .turnbar b { left: 7px; }
   .tablecol .hand { padding-top: 22px; min-height: 104px; }
   .tablecol .actions { flex-wrap: nowrap; gap: 8px; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
   .tablecol .actions .btn { flex: 1 1 0; min-width: 0; padding-inline: .4rem; font-size: .95rem; }
   .tablecol .actions .sortbtn { flex: 1.15 1 0; font-size: .82rem; white-space: nowrap; }
 }
-@media (prefers-reduced-motion: reduce) { .sheetwrap, .sheet, .premoves .pm { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sheetwrap, .sheet, .premoves .pm, .turnbar b { animation: none; } }
