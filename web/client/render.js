@@ -70,21 +70,21 @@ function emoteHtml(e, x) {
 // menu: null, or { muted, report, reported } for the open seat menu. tap: the name opens that menu (another person's seat).
 const seatMenu = (i, m) => `<div class="seatmenu"><button type="button" data-act="mute" data-seat="${i}">${m.muted ? "Unmute messages" : "Mute messages"}</button>` +
   (m.report ? `<button type="button" data-act="report" data-seat="${i}"${m.reported ? " disabled" : ""}>${m.reported ? "Reported" : "Report"}</button>` : "") + `</div>`;
-// Camera views only (camera.css): avatar (a key, or null for an open chair; undefined draws none), mine (your seat: tap
-// the face to change it), fan (cards held in front, null for none), count (cards left, on a chip to the avatar's left;
+// Camera views only (camera.css): avatar (a key, or null for an open chair; undefined draws none; avatars.js
+// picks it), fan (cards held in front, null for none), count (cards left, on a chip to the avatar's left;
 // it stands in for the line under the name), out (gone out: stands back from the table), fx ({ kind: "play" | "pass" | "out", el }: a one-off
 // move animation, el ms in), typing (a typing bubble). Every animation resumes mid-way on a re-render (negative delays).
 const FAN_MAX = 13;
-function avatarHtml({ i, avatar, mine, fan, typing, count }) {
+function avatarHtml({ i, avatar, fan, typing, count }) {
   if (avatar === undefined) return "";
-  const face = mine ? `<button type="button" class="face" data-act="avatar" data-av="${avatar}" title="Change your avatar (mockup)">${avatarSvg(avatar)}</button>` : `<span class="face">${avatarSvg(avatar)}</span>`;
+  const face = `<span class="face">${avatarSvg(avatar)}</span>`;
   const k = Math.min(fan ?? 0, FAN_MAX);
   const cards = k ? `<span class="fan" aria-hidden="true">${Array.from({ length: k }, (_, j) => `<i style="--j:${(j - (k - 1) / 2).toFixed(1)}"></i>`).join("")}</span>` : "";
   const dots = typing ? `<span class="typing" aria-label="typing"><i></i><i></i><i></i></span>` : "";
   const chip = count ? `<span class="cnt" title="${count} card${count === 1 ? "" : "s"} left">${count}</span>` : "";
   return `${face}${cards}${dots}${chip}`;
 }
-function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap = false, menu = null, avatar, mine = false, fan = null, fx = null, typing = false, count = null, out = false }) {
+function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap = false, menu = null, avatar, fan = null, fx = null, typing = false, count = null, out = false }) {
   const away = out && camOn() ? 7 : 0;
   const [x, y, sc] = pos(d, n, away);
   // Just gone out: the step back starts from the old spot (camera.css "stepaway").
@@ -94,7 +94,7 @@ function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap 
   const now = Math.round(globalThis.performance?.now() ?? 0);
   const more = [fx && `fx-${fx.kind}`, typing && "typing", emote && "talking", x > 55 && "right"].filter(Boolean).map((c) => " " + c).join("");
   const vars = `;--ph:-${(now + i * 730) % 3200}ms${fx ? `;--fel:-${Math.round(fx.el)}ms` : ""}${emote ? `;--tel:-${Math.round(emote.el)}ms` : ""}${back}`;
-  return `<div class="pod ${cls}${more}" data-pod="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${sc.toFixed(3)}${vars}"><div class="av"><span class="num" aria-hidden="true">${plaque(i)}</span>${avatarHtml({ i, avatar, mine, fan, typing, count })}</div>` +
+  return `<div class="pod ${cls}${more}" data-pod="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${sc.toFixed(3)}${vars}"><div class="av"><span class="num" aria-hidden="true">${plaque(i)}</span>${avatarHtml({ i, avatar, fan, typing, count })}</div>` +
     `${nm}${sub ? `<span class="ct">${esc(sub)}</span>` : ""}<span class="st">${esc(status)}</span>${control}${menu ? seatMenu(i, menu) : ""}${emote ? emoteHtml(emote, x) : ""}</div>`;
 }
 // A rating's rank as a chip: tier colour, "Gold II". Unranked under 5 rated matches.
@@ -433,11 +433,11 @@ export function joinHtml({ code, name, pending, peek, mine, banner = "", err = {
   return `<div class="narrow">${banner}<section class="panel"><span class="kick">Table ${esc(code)}</span><h2>${mine ? "Your seat is waiting" : peek && peek.phase !== "lobby" ? `Watch table ${esc(code)}` : "Pull up a chair"}</h2>${status}${action}${tail}</section></div>`;
 }
 
-export function lobbyHtml({ lobby, seat, agents, models = [], link, pending, fillAgent, friends, invited = new Set(), emotes = {}, menu = null, typing = new Set(), myAvatar = null }) {
+export function lobbyHtml({ lobby, seat, agents, models = [], link, pending, fillAgent, friends, invited = new Set(), emotes = {}, menu = null, typing = new Set() }) {
   const n = lobby.seats.length;
   const isHost = lobby.host === seat || (seat !== null && !lobby.seats[lobby.host].connected); // the host away: anyone runs the lobby
   const offered = offeredBots(agents, models, lobby.numPlayers);
-  const avs = tableAvatars(lobby.seats, seat, myAvatar);
+  const avs = tableAvatars(lobby.seats);
   const pods = lobby.seats.map((s, i) => {
     const me = i === seat;
     const botStatus = s.kind === "bot" ? botLabel(models, s.agent, "bot").split(" · ")[0] : ""; // short name: the full label wraps a 92px pod into the chips above
@@ -453,7 +453,7 @@ export function lobbyHtml({ lobby, seat, agents, models = [], link, pending, fil
     }
     control += seatFriend(lobby, i, seat, friends);
     const cls = [s.kind === "bot" && "bot", s.kind === "open" && "open", me && "me"].filter(Boolean).join(" ");
-    return pod({ i, d: (i - seat + n) % n, n, name: me ? "You" : s.kind === "open" ? "—" : s.name, status, cls, control, emote: emotes[i], tap: s.kind !== "open" && !me, menu: menu?.seat === i ? menu : null, avatar: avs[i], mine: me, typing: typing.has(i) });
+    return pod({ i, d: (i - seat + n) % n, n, name: me ? "You" : s.kind === "open" ? "—" : s.name, status, cls, control, emote: emotes[i], tap: s.kind !== "open" && !me, menu: menu?.seat === i ? menu : null, avatar: avs[i], typing: typing.has(i) });
   }).join("");
   const filled = lobby.seats.filter((s) => s.kind !== "open").length;
   const full = filled === n;
@@ -495,7 +495,7 @@ export function roundStarts(history, cardsLeft) {
 
 // pile: [{ seat, cards }] plays of the current trick, oldest first (tracked by app.js); land: animate the top play.
 // ending: ms since the hand ended (its last play is on the table), else null.
-export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, pile = [], land = null, history = 24, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set(), myAvatar = null }) {
+export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, pile = [], land = null, history = 24, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
   // watch (spectate): { view: the seat drawn at the bottom with its hand open, you: your own seat or null }.
   const n = lobby.seats.length;
   const me = watch ? watch.view : st.seat;
@@ -509,7 +509,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const groups = !watch && order && shown.every((c) => order.includes(c)) ? [order.filter((c) => shown.includes(c))] : combos ? groupHand(shown, combos) : [shown];
   const myHand = groups.flat();
   const gs = new Set(groups.slice(1).map((g) => g[0]));
-  const avs = tableAvatars(lobby.seats, you, myAvatar);
+  const avs = tableAvatars(lobby.seats);
   const pods = lobby.seats.map((s, i) => {
     const place = st.finishOrder.indexOf(i);
     const turn = st.turn === i;
@@ -519,7 +519,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     const cls = [s.kind === "bot" && "bot", away && "away", turn && "turn", place >= 0 && "out", st.passed[i] && "passed", i === you && "me"].filter(Boolean).join(" ");
     const left = st.cardsLeft[i];
     return pod({ i, d: (i - me + n) % n, n, name: name(i), sub: `${s.kind === "bot" ? "bot · " : ""}${left} card${left === 1 ? "" : "s"}`, status, cls, emote: emotes[i], tap: s.kind !== "open" && i !== you, menu: menu?.seat === i ? menu : null,
-      avatar: avs[i], mine: i === you && !watch, fan: i === me || place >= 0 ? null : left, fx: fx[i] ?? null, typing: typing.has(i),
+      avatar: avs[i], fan: i === me || place >= 0 ? null : left, fx: fx[i] ?? null, typing: typing.has(i),
       count: place >= 0 ? null : left, out: place >= 0 });
   }).join("");
   const plays = st.table ? (pile.length ? pile : [{ seat: st.tableSeat, cards: st.table.cards }]) : [];

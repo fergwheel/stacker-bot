@@ -1,6 +1,5 @@
-// Avatars (mockup, camera views only): cartoon busts on a 64×64 grid, drawn in place of the seat numbers.
-// Nothing is stored or sent yet: every seat gets one picked from its name, and yours is your own pick (kept in this
-// browser; tap your avatar to change it). Pure and shared, like render.js.
+// Avatars (camera views): busts on a 64×64 grid, drawn in place of the seat numbers. Everyone is the plain white
+// default; bots are the robot; a player listed in SKINS (by name) gets that skin. Pure and shared, like render.js.
 const O = `stroke="#2e2c33" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`; // soft charcoal outline
 const INK = "#2e2c33";
 const body = (fill) => `<path d="M8 64C8 51 18 45 32 45S56 51 56 64Z" fill="${fill}" ${O}/>`;
@@ -8,6 +7,17 @@ const cheeks = (y, l = 18, r = 46) => `<circle cx="${l}" cy="${y}" r="2.6" fill=
 
 // [key, name, svg body]
 export const AVATARS = [
+  ["plain", "Default", `<path d="M8 64C8 51 18 45 32 45S56 51 56 64Z" fill="#fbfbfa" ${O}/><path d="M14 64C15 56 21 52 26 51" fill="none" stroke="#d9d8d4" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="32" cy="29" r="14" fill="#fbfbfa" ${O}/><path d="M22 36Q26 41 33 41.5" fill="none" stroke="#e4e3df" stroke-width="2.5" stroke-linecap="round"/>`],
+  ["doctor", "Doctor", `<path d="M8 64C8 51 18 45 32 45S56 51 56 64Z" fill="#f7f8fa" ${O}/><path d="M24 46L32 56L40 46Z" fill="#4fb3a6" ${O}/>
+    <path d="M24 46L29 64M40 46L35 64" fill="none" stroke="#b9c2cc" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M25 47Q21 56 28 59.5M39 47Q43 55 36.5 59" fill="none" stroke="#3a3f48" stroke-width="2" stroke-linecap="round"/><circle cx="33" cy="60" r="2.6" fill="#c8ced6" stroke="#3a3f48" stroke-width="1.6"/>
+    <rect x="42" y="53" width="7" height="6" rx="1" fill="#fff" stroke="#b9c2cc" stroke-width="1.2"/><path d="M45.5 54.3v3.4M43.8 56h3.4" stroke="#e0483f" stroke-width="1.4" stroke-linecap="round"/>
+    <circle cx="32" cy="30" r="13" fill="#f2c29b" ${O}/>
+    <path d="M19 28C19 15 27 13 32 14C38 13 45 16 45 28C42 22 37 20 32 21C27 20 22 23 19 28Z" fill="#6b4226" ${O}/>
+    <circle cx="27" cy="31" r="1.8" fill="${INK}"/><circle cx="37" cy="31" r="1.8" fill="${INK}"/><path d="M27.5 36.5q4.5 3.5 9 0" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M20 23Q32 17 44 23" fill="none" stroke="#3a3f48" stroke-width="1.6"/><circle cx="32" cy="19.5" r="4.6" fill="#dfe6ee" ${O}/><circle cx="32" cy="19.5" r="1.7" fill="#9fb3c8"/>
+    ${cheeks(34.5, 23, 41)}`],
   ["frog", "Frog", `${body("#4f9d4a")}<ellipse cx="32" cy="33" rx="20" ry="14" fill="#6cc463" ${O}/>
     <circle cx="22" cy="20" r="7" fill="#6cc463" ${O}/><circle cx="42" cy="20" r="7" fill="#6cc463" ${O}/>
     <circle cx="22" cy="20" r="4" fill="#fff"/><circle cx="42" cy="20" r="4" fill="#fff"/>
@@ -58,20 +68,11 @@ const EMPTY = `<g fill="none" stroke="currentColor" stroke-width="2" stroke-dash
 
 export const isAvatar = (k) => AVATARS.some(([a]) => a === k);
 export const avatarSvg = (key) => `<svg viewBox="0 0 64 64" aria-hidden="true">${key ? (AVATARS.find(([k]) => k === key) ?? AVATARS[0])[2] : EMPTY}</svg>`;
-export const nextAvatar = (key) => AVATARS[(AVATARS.findIndex(([k]) => k === key) + 1) % AVATARS.length][0];
 
-// Mockup assignment for a table: open chairs get none, your seat gets `mine` (when it's an avatar), and every other
-// seat the first free one from its name, so a table shows different faces (repeats only past 9 seats).
-const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0;
-export function tableAvatars(seats, you, mine) {
-  const out = seats.map(() => null), used = new Set();
-  const take = (i, k) => ((out[i] = k), used.add(k));
-  if (you !== null && seats[you] && seats[you].kind !== "open") take(you, isAvatar(mine) ? mine : AVATARS[hash(seats[you].name) % AVATARS.length][0]);
-  seats.forEach((s, i) => {
-    if (i === you || s.kind === "open") return;
-    const start = hash(s.name) % AVATARS.length;
-    const free = AVATARS.map((_, j) => AVATARS[(start + j) % AVATARS.length][0]).find((k) => !used.has(k));
-    take(i, free ?? AVATARS[start][0]);
-  });
-  return out;
-}
+// Custom skins, by player name (case and spaces around it don't matter). Client-side for now, so a name is all it
+// takes: anyone who sits down as "beer" shows as the doctor.
+export const SKINS = { beer: "doctor" };
+
+// A table's avatars, one per seat: open chairs none, bots the robot, listed players their skin, everyone else plain.
+export const seatAvatar = (s) => s.kind === "open" ? null : s.kind === "bot" ? "robot" : SKINS[String(s.name ?? "").trim().toLowerCase()] ?? "plain";
+export const tableAvatars = (seats) => seats.map(seatAvatar);
