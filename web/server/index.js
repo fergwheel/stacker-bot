@@ -14,6 +14,7 @@ import { CONFIGS, DECK_CHOICE, buildDeck } from "../engine/cards.js";
 import { PASS, applyAction, legalActions, newHand, observe, points } from "../engine/game.js";
 import { BOMB, isTopSingle, mustPass } from "../engine/patterns.js";
 import { scenarioState, validateScenario } from "../engine/scenario.js";
+import { BOT_NAMES as TUTOR_NAMES, DEALS as TUTOR_DEALS, SCRIPTS as TUTOR_SCRIPTS } from "../client/tutorial.js";
 import { isEmote, isPhrase, isCustom, isText, NUTS } from "../client/emote.js";
 import { openGames } from "./games.js";
 import { openLeaderboard } from "./leaderboard.js";
@@ -54,6 +55,20 @@ const BOT_NAME = "stackerbot"; // reserved, so nobody passes themselves off as t
 const MOVE_SECS = [0, 10, 15, 20, 30, 45, 60];
 // How long a bot "thinks" before it plays, in seconds: a uniform draw from [lo, hi]. Picked per table.
 export const BOT_WAITS = { "1": [1, 1], "3-5": [3, 5], "6-8": [6, 8] };
+// The checks `create` and `setTable` share: the message for the client, or null when the table settings are fine.
+// Set-up positions keep their table size's deck count; other tables of 5 to 8 may pick 1 or 2.
+function settingsProblem({ numPlayers, target, moveSecs, botWait, numDecks, scenario }) {
+  if (!Number.isInteger(target) || target < 1 || target > 1000) return "target must be a whole number from 1 to 1000";
+  if (!MOVE_SECS.includes(moveSecs)) return `moveSecs must be one of ${MOVE_SECS.join(", ")}`;
+  if (typeof botWait !== "string" || !Object.hasOwn(BOT_WAITS, botWait)) return `botWait must be one of ${Object.keys(BOT_WAITS).join(", ")}`;
+  if (numDecks !== CONFIGS[numPlayers].numDecks && (scenario || !DECK_CHOICE.includes(numPlayers) || ![1, 2].includes(numDecks)))
+    return "numDecks must be 1 or 2, and only 5 to 8 player tables can change it";
+  return null;
+}
+// The tutorial's bots off the script: the ranked net when served (a real game), else greedy. Its strong hand 2 still wins.
+const TUTOR_AGENT = "greedy";
+// Tutorial bot think time, seconds: quick on the script, a real table's pace off it.
+const TUTOR_WAITS = { scripted: [1, 1], free: [2, 4] };
 const RANKED_BOTS = { "specialist-v0.1": "stackerbot v0.1" };
 // The one ranked setup; any other table is casual. The client's RANKED (render.js) must match.
 const RANKED = { numPlayers: 4, target: 6, moveSecs: 30 };
@@ -217,7 +232,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
   // Next hand: deals once 3/4 of the people connected (rounded up) have said ready. Bots and absent seats don't count.
   const readyCount = (l) => [...l.ready].filter((i) => l.seats[i].ws).length;
   const readyNeeded = (l) => Math.max(1, Math.ceil(0.75 * l.seats.filter((s) => s.kind === "human" && s.ws).length));
-  const dealIfReady = (l) => l.phase === "handOver" && present(l) && readyCount(l) >= readyNeeded(l) && (startHand(l, null), true);
+  const dealIfReady = (l) => l.phase === "handOver" && present(l) && readyCount(l) >= readyNeeded(l) && (startHand(l, (l.tutorial && TUTOR_DEALS[l.handNumber]) || null), true);
   const closeLobby = (l) => ((l.dead = true), clearTimeout(l.idleTimer), clearTimeout(l.clockTimer), lobbies.delete(l.code), pushFriends());
   // Which run of the server this is: a deploy restarts it, so a browser that sees a new one reloads for the new client.
   const BUILD = randomUUID();
@@ -243,6 +258,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     numPlayers: l.numPlayers,
     numDecks: l.numDecks,
     scenario: !!l.scenario,
+    tutorial: !!l.tutorial,
     target: l.target,
     host: l.host,
     rated: rated(l),
@@ -418,7 +434,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
       const bots = l.seats.flatMap((s, i) => (s.kind === "bot" ? [i] : []));
       const seat = who === ANY_BOT ? bots[Math.floor(Math.random() * bots.length)] : who;
       const s = l.seats[seat];
-      if (s?.kind !== "bot" || l.scenario) continue;
+      if (s?.kind !== "bot" || l.scenario || l.tutorial) continue;
       const cap = kind === "end" ? "trolledEnd" : "trolled";
       if (kind !== "always") {
         if (s[cap] === l.handNumber || Math.random() >= trollChance) continue;
@@ -492,7 +508,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     sendStates(l);
     drive(l).catch(log);
     // A bot dealt a hand scoring under CHOPPED_UNDER (0-100, the hand-score ruler) says so. Fresh deals only.
-    if (!scenario) l.seats.forEach((s, seat) => {
+    if (!scenario && !l.tutorial) l.seats.forEach((s, seat) => {
       if (s.kind !== "bot") return;
       const g = l.game;
       scoreHand(s.agent, l.numPlayers, state.hands[seat]).then((r) => {
@@ -576,12 +592,22 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
   }
 
 
+  // Tutorial: this hand's scripted next step (client/tutorial.js), or null off the script.
+  const tutorStep = (l) => (l.tutorial ? TUTOR_SCRIPTS[l.handNumber - 1]?.[l.game.history.length] ?? null : null);
+  // The scripted next action, or null off the script.
+  function scriptedAction(l) {
+    const step = tutorStep(l);
+    if (!step || step.seat !== l.game.state.turn) return null;
+    const key = wireKey(step.action);
+    return legalActions(l.game.state).find((a) => wireKey(wire(a)) === key) ?? null;
+  }
+
   // Who plays for an away person: the ranked net, if it is served and sits at this table size.
   const standIn = (l) => Object.keys(rankedBots).find((a) => Object.hasOwn(agents, a) && seatsAt(a, l.numPlayers)) ?? null;
 
   // A match counts when it is a normal deal in the ranked setup and every seat is a person (one seat per browser) or a ranked bot.
   function rated(l) {
-    if (l.scenario || Object.entries(RANKED).some(([k, v]) => l[k] !== v)) return false;
+    if (l.scenario || l.tutorial || Object.entries(RANKED).some(([k, v]) => l[k] !== v)) return false;
     const ids = l.seats.filter((s) => s.kind === "human").map((s) => s.pid);
     return (
       ids.every(Boolean) && new Set(ids).size === ids.length &&
@@ -634,17 +660,20 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         }
         l.thinking = seat;
         sendStates(l);
-        const [lo, hi] = BOT_WAITS[l.botWait] ?? BOT_WAITS["3-5"];
+        const [lo, hi] = l.tutorial ? TUTOR_WAITS[scriptedAction(l) ? "scripted" : "free"] : BOT_WAITS[l.botWait] ?? BOT_WAITS["3-5"];
         await sleep((lo + Math.random() * (hi - lo)) * botDelayMs); // Math.random, not random: that one feeds the deals
         const actions = legalActions(g.state);
         let chosen = actions[0];
         const roll = calmRandom();
         let said = null; // the bot owns up when a calm or 🥜 roll picked its move
-        if (roll < (l.calm ?? 0)) (chosen = lowestAction(actions)), (said = CALM_SAYS);
+        const scripted = scriptedAction(l);
+        if (scripted) chosen = scripted;
+        else if (roll < (l.calm ?? 0)) (chosen = lowestAction(actions)), (said = CALM_SAYS);
         else if (roll < (l.calm ?? 0) + (l.heat ?? 0)) (chosen = strongestAction(actions)), (said = NUTS_SAYS);
         else try {
           const obs = clone(observe(g.state, g.history, seat));
-          const answer = await withTimeout(agents[agent].act(obs, clone(actions), random));
+          // AGENTS: the tutorial's greedy bots, which the live site does not serve.
+          const answer = await withTimeout((agents[agent] ?? AGENTS[agent]).act(obs, clone(actions), random));
           const key = answer === PASS || answer?.cards ? wireKey(wire(answer)) : null;
           chosen = actions.find((a) => wireKey(wire(a)) === key) ?? chosen;
         } catch {}
@@ -747,6 +776,18 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
 
   const handlers = {
     create(ws, m) {
+      // The first-visit tutorial (engine/tutorial.js): you against three easy bots, first to 3, dealt at once. A guest
+      // seat (no pid), so no season name, never rated, no profile or past-games record.
+      if (m.tutorial === true) {
+        if (lobbies.size >= MAX_LOBBIES) return fail(ws, "server full, try again later");
+        const l = newLobby(4, 3, 0, 1, null, "1");
+        l.tutorial = true;
+        takeHuman(l.seats[0], m.name, undefined);
+        const agent = standIn(l) ?? TUTOR_AGENT;
+        TUTOR_NAMES.forEach((name, i) => Object.assign(l.seats[i + 1], { kind: "bot", agent, name }));
+        attach(ws, l, 0);
+        return startHand(l, TUTOR_DEALS[0]);
+      }
       let { numPlayers, target = 6, scenario, moveSecs = 0, botWait = "3-5" } = m;
       if (scenario !== undefined && scenario !== null) {
         if (numPlayers === undefined) numPlayers = scenario?.numPlayers;
@@ -760,13 +801,9 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         if (scenario.numPlayers !== numPlayers) return fail(ws, "scenario player count does not match numPlayers");
       }
       if (!Number.isInteger(numPlayers) || numPlayers < 3 || numPlayers > 8) return fail(ws, "numPlayers must be 3 to 8");
-      if (!Number.isInteger(target) || target < 1 || target > 1000) return fail(ws, "target must be a whole number from 1 to 1000");
-      if (!MOVE_SECS.includes(moveSecs)) return fail(ws, `moveSecs must be one of ${MOVE_SECS.join(", ")}`);
-      if (typeof botWait !== "string" || !Object.hasOwn(BOT_WAITS, botWait)) return fail(ws, `botWait must be one of ${Object.keys(BOT_WAITS).join(", ")}`);
-      // Set-up positions keep their table size's deck count; other tables of 5 to 8 may pick 1 or 2.
       const numDecks = m.numDecks ?? CONFIGS[numPlayers].numDecks;
-      if (numDecks !== CONFIGS[numPlayers].numDecks && (scenario || !DECK_CHOICE.includes(numPlayers) || ![1, 2].includes(numDecks)))
-        return fail(ws, "numDecks must be 1 or 2, and only 5 to 8 player tables can change it");
+      const problem = settingsProblem({ numPlayers, target, moveSecs, botWait, numDecks, scenario });
+      if (problem) return fail(ws, problem);
       // Bounds memory and keeps free lobby codes plentiful.
       if (lobbies.size >= MAX_LOBBIES) return fail(ws, "server full, try again later");
       // The table name is just for this table; the leaderboard name is the season name (rename).
@@ -851,6 +888,19 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
       Object.assign(l, { numPlayers: n, numDecks: CONFIGS[n].numDecks, seats, scores: Array(n).fill(0), host: seats.indexOf(hostSeat) });
       // A person whose seat number moved is told their new one (the browser keys its view off it).
       seats.forEach((s, i) => s.ws?.binding && s.ws.binding.seat !== i && ((s.ws.binding.seat = i), sendTo(s.ws, { type: "joined", code: l.code, token: s.token, seat: i })));
+      sendLobby(l);
+    },
+    // setTable: the host changes play-to, time per move, bot thinking time or decks before the deal. Any of the four
+    // may be sent; the rest stay. Same guards as setSize, and the checks `create` runs. The table size is setSize's.
+    setTable(ws, m, { l, seat }) {
+      if (seat !== l.host && l.seats[l.host].ws) return fail(ws, "only the host can do that");
+      if (l.tutorial) return fail(ws, "the tutorial table keeps its settings");
+      if (l.phase !== "lobby") return fail(ws, "table settings can only change in the lobby");
+      if (l.scenario) return fail(ws, "a set-up position keeps its settings");
+      const next = { target: m.target ?? l.target, moveSecs: m.moveSecs ?? l.moveSecs, botWait: m.botWait ?? l.botWait, numDecks: m.numDecks ?? l.numDecks };
+      const problem = settingsProblem({ ...next, numPlayers: l.numPlayers });
+      if (problem) return fail(ws, problem);
+      Object.assign(l, next);
       sendLobby(l);
     },
     // emote: one emoji, a fixed phrase (PHRASES), a picture token (CUSTOM) or a short typed message, shown over your
@@ -942,6 +992,8 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
       const key = wireKey(m.action === PASS ? PASS : [...m.action].sort((a, b) => a - b));
       const chosen = legalActions(l.game.state).find((a) => wireKey(wire(a)) === key);
       if (!chosen) return fail(ws, "illegal move");
+      const step = tutorStep(l);
+      if (step && wireKey(step.action) !== key) return fail(ws, "tutorial: play the highlighted cards");
       if (now() - (l.turnAt ?? now()) > SLOW_MS) troll(l, onSlow());
       scorePick(l, seat, chosen);
       play(l, chosen);
