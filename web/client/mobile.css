@@ -1,0 +1,118 @@
+/* The table screen's layout (bar on top, hand and buttons at the bottom; a phone held upright moves the stats into
+   a sheet), plus the premove row, hold-to-pass, the sort button's label, card throwing, and the sheets. */
+
+/* Sort says the order the hand is in */
+.sortbtn span { margin-right: .35em; font-family: system-ui, sans-serif; font-weight: 400; }
+
+/* Hold Pass (off your turn): a fill sweeps across while you hold it */
+.btn.holdpass { position: relative; overflow: hidden; isolation: isolate; }
+.btn.holdpass small { margin-left: .4em; font-size: .62em; letter-spacing: .1em; opacity: .6; }
+.btn.holdpass .fill { position: absolute; inset: 0; z-index: -1; background: var(--amber); opacity: .35; transform: scaleX(0); transform-origin: left; }
+.btn.holdpass.holding .fill { animation: holdfill 650ms linear calc(-1 * var(--hel, 0ms)) forwards; }
+@keyframes holdfill { to { transform: scaleX(1); } }
+
+/* Premoves: one row above the hand, oldest on the left; each new one lands on the right */
+.premoves { justify-content: flex-start; flex-wrap: nowrap; align-items: center; gap: .45rem; overflow-x: auto; scrollbar-width: none; opacity: 1;
+  margin: .3rem 0 -.6rem; padding: 4px 2px; position: relative; z-index: 1; }
+.premoves::-webkit-scrollbar { display: none; }
+.premoves .pm { flex: none; padding: 3px 6px 3px 4px; border-radius: 8px; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); animation: pmin .25s ease-out; }
+.premoves .pm small { font-weight: 800; opacity: .75; }
+.premoves .pm.pass em { font: 800 .8rem var(--display); letter-spacing: .1em; text-transform: uppercase; font-style: normal; padding: 0 .3rem; color: var(--mute); }
+.premoves .pmx { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent; color: var(--mute); box-shadow: inset 0 0 0 1.5px var(--ghost-line); font-size: .8rem; }
+@keyframes pmin { from { opacity: 0; transform: translateX(-10px) scale(.9); } }
+
+/* Throwing picked cards: they follow the pointer; above the hand they say what letting go does */
+.throwghost { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; }
+.throwghost .stack { display: flex; translate: -50% -75%; filter: drop-shadow(0 12px 16px rgba(0, 0, 0, .45)); transition: filter .15s, scale .15s; }
+.throwghost .stack svg { width: 58px; height: auto; flex: none; }
+.throwghost .stack svg + svg { margin-left: -34px; }
+.throwghost b { position: absolute; left: 0; bottom: calc(75% + 54px); translate: -50% 0; white-space: nowrap; padding: .15rem .6rem; border-radius: 999px;
+  font: 800 .85rem var(--display); letter-spacing: .1em; text-transform: uppercase; background: var(--panel); color: var(--ink); }
+.throwghost b:empty { display: none; }
+.throwghost.ready .stack { scale: 1.08; filter: drop-shadow(0 0 10px var(--amber)) drop-shadow(0 12px 16px rgba(0, 0, 0, .45)); }
+.throwghost.ready b { background: var(--amber); color: #2e2c33; }
+.throwghost.bad .stack { opacity: .6; }
+.throwghost.bad b { color: var(--error); }
+#screen.throwing .hand .cbtn[aria-pressed="true"] { opacity: .2; }
+
+/* Sheets (settings, game stats): drop from the top, over a dimmed table */
+.sheetwrap { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: flex-start; background: rgba(0, 0, 0, .45); animation: sheetfade .18s ease-out; }
+.sheet { position: relative; width: min(100%, 30rem); max-height: 86svh; overflow-y: auto; overscroll-behavior: contain; padding: calc(16px + env(safe-area-inset-top)) 18px 20px;
+  border-radius: 0 0 16px 16px; background: var(--bg); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); border-bottom: 3px solid var(--door); animation: sheetin .24s cubic-bezier(.2, .8, .3, 1); }
+.sheet::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--panel); }
+.sheet h3 { margin: 0 44px 10px 0; }
+.sheet h4 { margin: 16px 0 6px; font: 800 .78rem var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--mute); }
+.sheetx { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--field); font-size: 1rem; }
+.sheet .log { max-height: 15rem; overflow-y: auto; }
+.sheet .bombtry { margin-top: 16px; width: 100%; }
+.segrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.segrow button { min-height: 36px; padding: .3rem .8rem; border-radius: 999px; border: 0; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); font-size: .85rem; }
+.segrow button[aria-pressed="true"] { background: var(--amber); color: #2e2c33; box-shadow: none; font-weight: 700; }
+.tog { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: .92rem; cursor: pointer; }
+.tog input { position: absolute; opacity: 0; pointer-events: none; }
+.tog i { flex: none; position: relative; width: 44px; height: 26px; border-radius: 999px; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); transition: background .15s; }
+.tog i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--mute); transition: translate .15s, background .15s; }
+.tog input:checked + i { background: var(--amber); }
+.tog input:checked + i::after { translate: 18px 0; background: #fff; }
+.tog input:focus-visible + i { outline: 3px solid var(--focus); outline-offset: 2px; }
+@keyframes sheetfade { from { background: transparent; } }
+@keyframes sheetin { from { transform: translateY(-100%); } }
+
+/* The table screen, every size: the site header gives way to an exit / logo / settings bar; the table on top, then
+   everything you touch at the bottom (premoves and chat, hand, buttons). Wide screens keep the stats panel on the
+   right; a phone held upright moves it into a sheet behind the last-move bar. */
+body:has(.tablegrid) { padding-bottom: 0; }
+body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid .actions .autopass, .tablecol .ring .emotebtn { display: none; }
+.mbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 0 12px; position: relative; z-index: 3; }
+.mexit, .mgear { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 40px; border: 0; border-radius: 999px; background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px var(--ghost-line); font: 800 .9rem var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.mexit { padding: 0 .9rem 0 .7rem; } .mexit span { font-size: 1.4rem; line-height: 0; margin-top: -2px; }
+.mgear { width: 40px; padding: 0; } .mgear svg { width: 22px; height: 22px; }
+.mbrand { position: absolute; left: 50%; top: calc(8px + env(safe-area-inset-top)); height: 40px; translate: -50% 0; display: flex; align-items: center; gap: .4rem; pointer-events: none; }
+.mbrand svg { width: 34px; height: 34px; } .mbrand .wordmark { font-size: 1.9rem; }
+.mstat { position: absolute; left: 50%; top: calc(50px + env(safe-area-inset-top)); translate: -50% 0; font-size: .75rem; color: var(--amber); white-space: nowrap; }
+.mright { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; min-width: 0; }
+.mlast { display: none; }
+.handtop { display: flex; align-items: flex-end; gap: 8px; min-height: 42px; margin-bottom: -16px; position: relative; z-index: 2; }
+.handtop .premoves { flex: 1 1 auto; min-width: 0; margin: 0; }
+.mchat { display: inline-flex; align-items: center; justify-content: center; flex: none; margin-left: auto; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ghost-line), 0 3px 8px rgba(0, 0, 0, .18); }
+.mchat svg { width: 23px; height: 23px; }
+.tablecol { display: flex; flex-direction: column; min-height: calc(100svh - 64px - env(safe-area-inset-top)); }
+.tablecol .ring { width: min(100%, 600px, max(320px, calc(100svh - 330px))); }
+.tablecol > .note { margin: 10px 0 auto; }
+.tablecol .actions { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+.tablegrid aside .rules { margin-bottom: 4px; }
+.rules { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.rules li { padding: .2rem .65rem; border-radius: 999px; font-size: .8rem; box-shadow: inset 0 0 0 1px var(--field-line); }
+@media (min-width: 961px) { .tablegrid aside { height: calc(100svh - 76px); margin-top: 0; } }
+/* wide screens: settings opens as a card under the gear, not a full-width sheet */
+@media (min-width: 701px) {
+  .sheetwrap { justify-content: flex-end; padding: calc(56px + env(safe-area-inset-top)) max(16px, calc((100vw - 72rem) / 2 + 16px)) 0; background: rgba(0, 0, 0, .2); }
+  .sheet { width: 22rem; border-radius: 12px; border-bottom: 0; border-top: 3px solid var(--door); padding-top: 16px; animation-name: cardin; }
+  .sheetx { top: 10px; }
+  @keyframes cardin { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  .tablegrid > aside.panel { display: none; }
+  #screen:has(.tablegrid) { padding: 0 10px; }
+  .mbar { padding-bottom: 0; }
+  .mbrand svg { width: 30px; height: 30px; } .mbrand .wordmark { font-size: 1.55rem; }
+  .mstat { top: auto; bottom: -14px; }
+  .mlast { display: flex; align-items: center; gap: 6px; max-width: 46vw; min-height: 32px; padding: 3px 6px 3px 10px; border: 0; border-radius: 10px; background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--field-line); font-size: .74rem; }
+  .mlast .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .mlast em { color: var(--mute); }
+  .mlast .mini { display: flex; flex: none; --cws: 20px; } .mlast .mini .card + .card { margin-left: -12px; }
+  .mlast i { font-style: normal; font-size: 1.1rem; color: var(--mute); }
+  .tablegrid { gap: 0; }
+  .tablecol { min-height: calc(100svh - 86px - env(safe-area-inset-top)); }
+  .tablecol .ring { width: 100%; margin-top: 6px; }
+  .tablecol > .note { margin: 6px 0 auto; font-size: .85rem; }
+  .tablecol .hand { padding-top: 22px; min-height: 104px; }
+  .tablecol .actions { flex-wrap: nowrap; gap: 8px; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
+  .tablecol .actions .btn { flex: 1 1 0; min-width: 0; padding-inline: .4rem; font-size: .95rem; }
+  .tablecol .actions .sortbtn { flex: 1.15 1 0; font-size: .82rem; white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { .sheetwrap, .sheet, .premoves .pm { animation: none; } }

@@ -92,7 +92,7 @@ function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap 
   const back = fx?.kind === "out" && away ? `;--bx:${(x0 - x).toFixed(2)}cqw;--by:${((y0 - y) / camOf().ar).toFixed(2)}cqw` : "";
   const nm = tap ? `<button type="button" class="nm" data-act="seatMenu" data-seat="${i}" aria-haspopup="menu">${esc(name)}</button>` : `<span class="nm">${esc(name)}</span>`;
   const now = Math.round(globalThis.performance?.now() ?? 0);
-  const more = [fx && `fx-${fx.kind}`, typing && "typing", emote && "talking"].filter(Boolean).map((c) => " " + c).join("");
+  const more = [fx && `fx-${fx.kind}`, typing && "typing", emote && "talking", x > 55 && "right"].filter(Boolean).map((c) => " " + c).join("");
   const vars = `;--ph:-${(now + i * 730) % 3200}ms${fx ? `;--fel:-${Math.round(fx.el)}ms` : ""}${emote ? `;--tel:-${Math.round(emote.el)}ms` : ""}${back}`;
   return `<div class="pod ${cls}${more}" data-pod="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${sc.toFixed(3)}${vars}"><div class="av"><span class="num" aria-hidden="true">${plaque(i)}</span>${avatarHtml({ i, avatar, mine, fan, typing, count })}</div>` +
     `${nm}${sub ? `<span class="ct">${esc(sub)}</span>` : ""}<span class="st">${esc(status)}</span>${control}${menu ? seatMenu(i, menu) : ""}${emote ? emoteHtml(emote, x) : ""}</div>`;
@@ -495,14 +495,14 @@ export function roundStarts(history, cardsLeft) {
 
 // pile: [{ seat, cards }] plays of the current trick, oldest first (tracked by app.js); land: animate the top play.
 // ending: ms since the hand ended (its last play is on the table), else null.
-export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, pile = [], land = null, history = 24, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set(), myAvatar = null }) {
+export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", pile = [], land = null, history = 24, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set(), myAvatar = null }) {
   // watch (spectate): { view: the seat drawn at the bottom with its hand open, you: your own seat or null }.
   const n = lobby.seats.length;
   const me = watch ? watch.view : st.seat;
   const you = watch ? watch.you : st.seat;
   const name = (i) => (i === you ? "You" : seatName(lobby, i));
   const mine = st.turn === you;
-  const queued = new Set(watch ? [] : premoves.flat());
+  const queued = new Set(watch ? [] : premoves.filter((p) => p !== "pass").flat());
   const shown = watch ? st.hands[watch.view] : st.hand.filter((c) => !queued.has(c));
   // combos: false (by rank), "runs" or "sets" first (hand-sort.js); each group after the first starts with a gap.
   // order: the player's own arrangement (dragged into place); it wins while it still covers the whole hand.
@@ -555,21 +555,63 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     : out ? "You're out this hand. Sit back and watch it finish."
     : mine && stuck ? `Nothing in your hand beats the ${what}. Pass.`
     : mine ? st.openingCard != null ? `Your lead. Your play must include the ${cardName(st.openingCard)}.` : st.table ? `Your turn. Beat the ${what} or pass.` : "Your lead. Play anything."
-    : st.turn === null ? "" : `Waiting on ${name(st.turn)}…${premoves.length ? ` Premove${premoves.length > 1 ? "s" : ""}: ${premoves.map((p) => describePlay(p, classify(p, st.numDecks, true))).join(", then ")}.` : passAll ? " Passing every turn." : ""}`;
+    : st.turn === null ? "" : `Waiting on ${name(st.turn)}…${premoves.length ? ` Premove${premoves.length > 1 ? "s" : ""}: ${premoves.map((p) => p === "pass" ? "pass" : describePlay(p, classify(p, st.numDecks, true))).join(", then ")}.` : passAll ? " Passing every turn." : ""}`;
 
   const auto = `<label class="autopass"><input type="checkbox" id="autopass"${autoPass ? " checked" : ""}> Auto-pass when I can't beat it</label><label class="autopass"><input type="checkbox" id="passall"${passAll ? " checked" : ""}> Pass every turn</label>`;
   // Spectate: a pill per seat opens that hand. An out player can open it and step back to their seat.
   const pills = lobby.seats.map((_, i) => `<button type="button" data-act="view" data-seat="${i}" aria-pressed="${i === me}">${esc(name(i))}<small>${st.finishOrder.includes(i) ? "out" : st.cardsLeft[i]}</small></button>`).join("");
   const watchbar = watch ? `<div class="watchbar">${pills}</div>` : "";
+  // Pass: on your turn a tap passes. Off it, holding Pass (HOLD_PASS_MS, a fill shows it) queues a pass for your next
+  // turn, like auto-pass for one turn; a tap alone only says so, so a stray touch doesn't give a turn away.
+  const offTurn = st.turn !== null && st.turn !== you && !out;
+  const passBtn = offTurn
+    ? `<button type="button" class="btn ghost holdpass${holding !== null ? " holding" : ""}" data-act="holdHint" data-hold="pass"${holding !== null ? ` style="--hel:${Math.round(holding)}ms"` : ""} aria-label="Hold to pass your next turn"><span class="fill" aria-hidden="true"></span>Pass<small>hold</small></button>`
+    : btn("pass", "Pass", { disabled: !canPass, pending, cls: "ghost" });
+  // Sort says the order the hand is in now; a tap moves to the next (rank → runs → sets).
+  const sortBtn = `<button type="button" data-act="sortHand" class="btn ghost sortbtn" aria-label="Card order: ${combos === "sets" ? "sets first" : combos ? "runs first" : "by rank"}. Change it"><span aria-hidden="true">⇅</span>${combos === "sets" ? "Sets first" : combos ? "Runs first" : "By rank"}</button>`;
   const actions = watch ? "" : out && st.hands && ending === null ? `<div class="actions start">${btn("watchAll", "Watch everyone's cards")}</div>`
-    : `<div class="actions">${st.turn !== null && st.turn !== you && !out ? btn("premove", premoves.length ? "Premove next" : "Premove", { disabled: !canPremove }) : btn("play", "Play", { disabled: !canPlay, pending })}${premoves.length ? btn("unpremove", premoves.length > 1 ? "Cancel premoves" : "Cancel premove", { cls: "ghost" }) : ""}${btn("pass", "Pass", { disabled: !canPass, pending, cls: "ghost" })}${btn("sortHand", combos === "sets" ? "Sort: by rank" : combos ? "Sort: sets first" : "Sort: runs first", { cls: "ghost" })}${auto}</div>`;
-  return `${chips([`Table ${esc(lobby.code)}`, `first to ${lobby.target}`, clockChip(lobby)], watch && you !== null ? btn("watchAll", "Back to my seat", { cls: "ghost chipbtn" }) : btn("leave", watch ? "Stop watching" : "Leave match", { cls: "ghost chipbtn" }))}<div class="tablegrid${ending !== null ? " ending" : ""}"${ending !== null ? ` style="--el:${Math.round(ending)}ms"` : ""}>
+    : `<div class="actions">${offTurn ? btn("premove", premoves.length ? "Premove next" : "Premove", { disabled: !canPremove }) : btn("play", "Play", { disabled: !canPlay, pending })}${passBtn}${sortBtn}${auto}</div>`;
+  // Premoves: a row above the hand, oldest on the left, each new one added on the right; ✕ cancels them all.
+  const pmRow = premoves.length && !watch ? `<div class="premoves" aria-label="Premoves, in order">${premoves.map((p, k) => p === "pass"
+    ? `<span class="pm pass"><small>${k + 1}</small><em>Pass</em></span>`
+    : `<span class="pm"><small>${k + 1}</small><span class="mini">${cardsHtml(p, { small: true })}</span></span>`).join("")}<button type="button" class="pmx" data-act="unpremove" aria-label="Cancel ${premoves.length > 1 ? "all premoves" : "the premove"}">✕</button></div>` : "";
+  // Top bar (the site header is hidden on the table): exit on the left, the logo, settings on the right. A phone held
+  // upright also shows the last move under settings, which opens the game stats sheet (wide screens keep the panel).
+  const lastH = st.history.at(-1);
+  const last = lastH ? `<span class="who">${esc(name(lastH.seat))}</span>${lastH.action === "pass" ? "<em>passed</em>" : `<span class="mini">${cardsHtml(lastH.action, { small: true })}</span>`}` : `<span class="who">No plays yet</span>`;
+  const mbar = `<div class="mbar"><button type="button" class="mexit" data-act="leave" aria-label="${watch ? "Stop watching" : "Leave to the main menu"}"><span aria-hidden="true">‹</span> Exit</button><span class="mbrand">${LOGO}<span class="wordmark">Stacker</span></span>${status ? `<span class="mstat" role="status">${esc(status)}</span>` : ""}
+<div class="mright"><button type="button" class="mgear" data-act="sheet" data-sheet="settings" aria-label="Settings">${GEAR}</button><button type="button" class="mlast" data-act="sheet" data-sheet="stats" aria-label="Last move. Open the game stats">${last}<i aria-hidden="true">›</i></button></div></div>`;
+  const rules = [`Room ${esc(lobby.code)}`, `${n} players · ${lobby.numDecks} deck${lobby.numDecks > 1 ? "s" : ""}`, `first to ${lobby.target}`, `places score ${placePoints({ numDecks: lobby.numDecks }).join("-")}`, clockChip(lobby)];
+  const sheetBody = sheet === "stats"
+    ? `<h3>Table ${esc(lobby.code)}</h3><ul class="rules">${rules.map((r) => `<li>${r}</li>`).join("")}</ul><h4>Scores</h4>${scoresHtml(lobby, you)}<h4>Recent plays</h4>${log ? `<ol class="log">${log}</ol>` : `<p class="aside">No plays yet.</p>`}`
+    : sheet === "settings" ? settingsHtml({ prefs, autoPass, watch }) : "";
+  const sheetHtml = sheetBody ? `<div class="sheetwrap" data-act="sheet" data-sheet=""><section class="sheet ${sheet}" role="dialog" aria-modal="true" aria-label="${sheet === "stats" ? "Game stats" : "Settings"}" data-act="noop">
+<button type="button" class="sheetx" data-act="sheet" data-sheet="" aria-label="Close">✕</button>${sheetBody}</section></div>` : "";
+  return `${mbar}${chips([`Table ${esc(lobby.code)}`, `first to ${lobby.target}`, clockChip(lobby)], watch && you !== null ? btn("watchAll", "Back to my seat", { cls: "ghost chipbtn" }) : btn("leave", watch ? "Stop watching" : "Leave match", { cls: "ghost chipbtn" }))}<div class="tablegrid${ending !== null ? " ending" : ""}"${ending !== null ? ` style="--el:${Math.round(ending)}ms"` : ""}>
 <div class="tablecol">${ring(center + pods, st.turn === null ? null : (st.turn - me + n) % n, n, you !== null)}
 <p class="note" role="status">${esc(note)}${st.clockMs != null && st.turn !== null && ending === null ? ` <b class="turnclock${mine ? " mine" : ""}" id="turnclock"></b>` : ""}</p>
-${watchbar}${queued.size ? `<div class="premoves" aria-label="Premoves, in order">${premoves.map((p, k) => `<span class="pm"><small>${k + 1}</small><span class="mini">${cardsHtml(p, { small: true })}</span></span>`).join("")}</div>` : ""}<div class="hand${rows.length > 1 ? " split" : ""}${dealt === null ? "" : " dealing"}" style="--k:${myHand.length};--g:${gs.size};${el}">${hand}</div>
+${watchbar}<div class="handtop">${pmRow}${you !== null ? `<button type="button" data-act="emote" class="mchat" aria-label="Chat: send an emoji or a message">${CHAT}</button>` : ""}</div><div class="hand${rows.length > 1 ? " split" : ""}${dealt === null ? "" : " dealing"}" style="--k:${myHand.length};--g:${gs.size};${el}">${hand}</div>
 ${actions}</div>
-<aside class="panel"><h3>Scores</h3>${scoresHtml(lobby, you)}
-<h3>Recent plays</h3>${log ? `<ol class="log">${log}</ol>` : `<p class="aside">No plays yet.</p>`}</aside></div>`;
+<aside class="panel"><h3>Table ${esc(lobby.code)}</h3><ul class="rules">${rules.slice(1).map((r) => `<li>${r}</li>`).join("")}</ul><h3>Scores</h3>${scoresHtml(lobby, you)}
+<h3>Recent plays</h3>${log ? `<ol class="log">${log}</ol>` : `<p class="aside">No plays yet.</p>`}</aside></div>${sheetHtml}`;
+}
+
+const LOGO = `<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="6" y="9" width="15" height="20" rx="2.5" fill="#4a3a36" stroke="#111" transform="rotate(-14 13 19)"/><rect x="9" y="6" width="15" height="20" rx="2.5" fill="#ece3d1" stroke="#111" transform="rotate(4 16 16)"/><text x="17" y="21" text-anchor="middle" font-size="11" font-weight="800" fill="#a63a30" font-family="system-ui,sans-serif" transform="rotate(4 16 16)">♥</text></svg>`;
+// The phone's chat button: a speech bubble in the theme's own colours (currentColor), by the hand.
+const CHAT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.6 3.6c-.5.4-1.2 0-1.2-.6V16h0A2.5 2.5 0 0 1 4 13.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="8.5" cy="9.6" r="1.2" fill="currentColor"/><circle cx="12" cy="9.6" r="1.2" fill="currentColor"/><circle cx="15.5" cy="9.6" r="1.2" fill="currentColor"/></svg>`;
+const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>`;
+
+// Quick settings (the phone's ⚙ sheet). prefs: { skins: [[key, name]], skin, cam, sound }. Toggles keep the ids the
+// desktop checkboxes use, so one change handler serves both.
+function settingsHtml({ prefs, autoPass, watch }) {
+  const seg = (act, list, cur) => `<div class="segrow">${list.map(([k, label]) => `<button type="button" data-act="${act}" data-k="${k}" aria-pressed="${k === cur}">${esc(label)}</button>`).join("")}</div>`;
+  const tog = (id, label, on) => `<label class="tog"><span>${label}</span><input type="checkbox" id="${id}"${on ? " checked" : ""}><i aria-hidden="true"></i></label>`;
+  return `<h3>Settings</h3>
+${watch ? "" : `<h4>Passing</h4>${tog("autopass", "Auto-pass when I can't beat it", autoPass)}`}
+<h4>Sound</h4>${tog("soundpref", "Chime when it's my turn", prefs.sound)}
+<h4>Theme</h4>${seg("setSkin", prefs.skins ?? [], prefs.skin ?? "")}
+<h4>Camera</h4>${seg("setCam", CAMS.map(([k, label]) => [k, label]), prefs.cam ?? "")}
+${prefs.cam ? `<button type="button" class="btn ghost bombtry" data-act="bombPreview">💥 Preview a bomb</button>` : ""}`;
 }
 
 // el: ms since the results appeared, so the entrance animation survives re-renders.

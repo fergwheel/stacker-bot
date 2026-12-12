@@ -16,6 +16,7 @@ const HOLD_MS = 1600; // the last play of a hand stays on the table this long be
 const LAND_MS = 700; // a play slides from its seat onto the pile
 const FX_MS = 1500; // a seat's move animation on its avatar (camera views)
 const TYPING_MS = 8000; // a typing bubble with no word from that seat after this long goes away
+const HOLD_PASS_MS = 650; // hold Pass this long, off your turn, to queue a pass for your next turn
 const pref = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } } };
 const S = {
   boardAll: pref.get("boardAll") === "1", // leaderboard: everyone, not only players with 5+ matches
@@ -28,8 +29,11 @@ const S = {
   gate: null, // a blocking screen: { kind: "update" } or { kind: "name", retry, name, err, pending }
   retry: null, // the last create / join sent, replayed once this season's name is picked
   agents: [], models: [], handScores: new Map(), // your dealt hands' strength this match: hand key → score 0-100
-  premoves: [], // queued premoves, oldest first: each a sorted card list, held out of the hand until it plays
-  joined: null, lobby: null, st: null, over: null, selected: new Set(), pile: [], landAt: -1e9,
+  premoves: [], // queued premoves, oldest first: each a sorted card list (held out of the hand until it plays) or "pass"
+  sheet: null, // the phone sheet open over the table: "settings", "stats" or null
+  sound: pref.get("sound") !== "0", // the your-turn chime
+  holdAt: null, // when a hold on Pass (off your turn) started
+  joined: null, lobby: null, st: null, over: null, selected: new Set(), pile: [], trick: [], landAt: -1e9,
   autoPass: pref.get("autopass") !== "0", combos: new Map([["1", "runs"], ["runs", "runs"], ["sets", "sets"]]).get(pref.get("combos")) ?? false, autoKey: null, howto: 0,
   error: "", errAt: null, lastAct: null, pending: false, status: "", reviewing: false, rejoining: isLive(),
   seated: null, // public lobby of the seat saved in localStorage, when this tab is not in it
@@ -99,12 +103,12 @@ const showSkin = () => {
   skinBtn.querySelector("span").textContent = name;
   skinBtn.setAttribute("aria-label", `Look: ${name}. Change it`);
 };
-skinBtn?.addEventListener("click", () => {
-  const [k] = SKINS[(SKINS.findIndex(([s]) => s === (root.dataset.skin ?? "")) + 1) % SKINS.length];
+function setSkin(k) {
   if (k) root.dataset.skin = k; else delete root.dataset.skin;
   pref.set("skin", k);
-  showSkin();
-});
+  if (skinBtn) showSkin();
+}
+skinBtn?.addEventListener("click", () => setSkin(SKINS[(SKINS.findIndex(([s]) => s === (root.dataset.skin ?? "")) + 1) % SKINS.length][0]));
 if (skinBtn) showSkin();
 
 // Camera (experimental, camera.css): the header button cycles the presets; index.html applies the saved one (or ?cam=).
@@ -116,27 +120,35 @@ const showCam = () => {
   camBtn.setAttribute("aria-label", `Camera: ${name}. Change it`);
   if (bombBtn) bombBtn.hidden = !root.dataset.cam;
 };
-camBtn?.addEventListener("click", () => {
-  const [k] = CAMS[(CAMS.findIndex(([c]) => c === (root.dataset.cam ?? "")) + 1) % CAMS.length];
+function setCam(k) {
   if (k) root.dataset.cam = k; else delete root.dataset.cam;
   pref.set("cam", k);
-  showCam();
+  if (camBtn) showCam();
   render();
-});
+}
+camBtn?.addEventListener("click", () => setCam(CAMS[(CAMS.findIndex(([c]) => c === (root.dataset.cam ?? "")) + 1) % CAMS.length][0]));
 if (camBtn) showCam();
 
-// Bomb animations (mockup, bombfx.js), camera views only: a real bomb picks one at random; the 💥 button in the
-// header previews them in turn, thrown by the seat across from you.
-function playBomb(seat, cards = []) {
+// Bomb animations (mockup, bombfx.js), camera views only. A real bomb picks one at random: a nuke with the bomb's rank
+// in the cloud, the player who was winning the trick flipping the table (this trick's cards go flying), or the table
+// cracking under the bomb and falling apart. A bomb that leads a trick beat nobody, so nobody flips. The 💥 button in
+// the header previews them in turn.
+const podOf = (seat) => (seat === null ? null : document.querySelector(`.pod[data-pod="${seat}"]`));
+function playBomb(bomb, winning) {
   if (!root.dataset.cam) return;
-  const kind = BOMB_FX[Math.floor(Math.random() * BOMB_FX.length)];
-  requestAnimationFrame(() => bombFx(kind, { ring: document.querySelector(".ring"), seatEl: document.querySelector(`.pod[data-pod="${seat}"]`), cards }));
+  const kinds = winning === null ? BOMB_FX.filter((k) => k !== "flip") : BOMB_FX, kind = kinds[Math.floor(Math.random() * kinds.length)];
+  const trick = S.trick;
+  requestAnimationFrame(() => bombFx(kind, { ring: document.querySelector(".ring"), seatEl: podOf(winning), cards: kind === "flip" ? trick : bomb }));
 }
 let previewKind = 0;
 bombBtn?.addEventListener("click", () => {
-  const pods = [...document.querySelectorAll(".ring .pod:not(.me)")];
-  const seatEl = pods[Math.floor(pods.length / 2)] ?? null;
-  bombFx(BOMB_FX[previewKind++ % BOMB_FX.length], { ring: document.querySelector(".ring"), seatEl, cards: S.st?.table?.cards ?? [] });
+  // the preview uses the table as it is: the top play's rank for the nuke, the trick's cards and its leader for the
+  // flip (a few random cards and the seat across from you on an empty table, so there's something to see)
+  const kind = BOMB_FX[previewKind++ % BOMB_FX.length];
+  const top = S.st?.table?.cards ?? [], others = [...document.querySelectorAll(".ring .pod:not(.me)")];
+  const random = (k) => Array.from({ length: k }, () => Math.floor(Math.random() * 104));
+  bombFx(kind, { ring: document.querySelector(".ring"), seatEl: podOf(S.st?.table ? S.st.tableSeat : null) ?? others[Math.floor(others.length / 2)] ?? null,
+    cards: kind === "flip" ? (S.trick.length ? S.trick : random(8)) : top.length ? top : random(4) });
 });
 
 // Emote picker (the 😀 in the table ring): the phone's own keyboard types into one field. An emoji on its own is
@@ -336,10 +348,13 @@ const net = createNet({
       S.turnEnds = m.clockMs == null ? null : performance.now() + m.clockMs;
       // The pile is this trick's plays, oldest first; the server only sends the top one.
       const key = (c) => [...c].sort((a, b) => a - b).join(",");
-      if (!m.table) S.pile = [];
+      // S.trick: every card played this trick (the pile keeps only the last 6 plays), for the table flip.
+      if (!m.table) (S.pile = []), (S.trick = []);
       else if (key(S.pile.at(-1)?.cards ?? []) !== key(m.table.cards)) {
+        const winning = S.pile.at(-1)?.seat ?? null; // who held the trick before this play
         S.pile = [...S.pile, { seat: m.tableSeat, cards: m.table.cards, fx: m.table.cards.includes(TOP_CARD) ? "crown" : m.table.pattern.kind === BOMB ? "bomb" : "" }].slice(-6); S.landAt = performance.now();
-        if (m.table.pattern.kind === BOMB) playBomb(m.tableSeat, m.table.cards); // camera views: full screen, after this render
+        S.trick = [...S.trick, ...m.table.cards];
+        if (m.table.pattern.kind === BOMB) playBomb(m.table.cards, winning); // camera views: full screen, after this render
       }
       S.selected = new Set([...S.selected].filter((c) => m.hand?.includes(c)));
       autoPass();
@@ -519,6 +534,13 @@ function autoPass() {
     if (S.premoveKey === key) return;
     S.premoveKey = key;
     const cards = S.premoves.shift();
+    if (cards === "pass") {
+      if (legality().canPass) return send({ type: "move", action: "pass" });
+      // a lead can't be passed: skip it, and the next premove (if any) gets this turn
+      S.premoveKey = null;
+      notice("It's your lead, so your queued pass was skipped.");
+      return S.premoves.length ? autoPass() : render();
+    }
     const can = legality(cards);
     if (can.canPlay) return send({ type: "move", action: cards });
     S.selected = new Set(cards.filter((c) => st.hand.includes(c)));
@@ -582,6 +604,7 @@ function formValues() {
 // every seated player has made by now.
 let audio = null;
 function chime() {
+  if (!S.sound) return;
   try {
     audio ??= new AudioContext();
     audio.resume();
@@ -757,6 +780,7 @@ function drawScreen() {
       slideMarker(() => (screen.innerHTML = tableHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), fx: liveFx(), typing: liveTyping(), myAvatar: pref.get("avatar"),
         lobby, st: ending ? S.final : st, selected: S.selected, ...(ending ? { canPlay: false, canPass: false } : legality()), pending: S.pending,
         pile: ending ? [...S.pile, { seat: S.final.tableSeat, cards: S.final.table.cards }].slice(-6) : S.pile, autoPass: S.autoPass, combos: S.combos, order: S.order, passAll: S.passAll,
+        sheet: S.sheet, prefs: { skins: SKINS, skin: root.dataset.skin ?? "", cam: root.dataset.cam ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status,
         land: performance.now() - S.landAt < LAND_MS ? performance.now() - S.landAt : null,
         dealt: !ending && dealt < 2500 ? dealt : null, ending: ending ? sinceReveal : null,
         watch: S.view !== null && st.hands ? { view: S.view, you: joined.seat } : null,
@@ -807,23 +831,115 @@ function dragTo(el) {
   render();
 }
 screen.addEventListener("pointerdown", (e) => {
+  if (e.button === 0 && e.target.closest("[data-hold=pass]")) return holdPass(e);
   const el = e.button === 0 && e.target.closest("button[data-card]");
   if (!el) return;
   e.preventDefault(); // no text selection or native drag while sweeping
-  drag = { on: !S.selected.has(Number(el.dataset.card)), seen: new Set(), x: e.clientX, y: e.clientY };
-  dragTo(el);
-  if (el.closest(".hand")) drag.hold = setTimeout(() => liftCard(Number(el.dataset.card), drag), LIFT_MS);
+  const id = Number(el.dataset.card), picked = S.selected.has(id) && !!el.closest(".hand");
+  drag = { on: !S.selected.has(id), seen: new Set(), x: e.clientX, y: e.clientY, el };
+  // Pressing a card that is already picked waits to see what you do: let go and it unpicks, sweep sideways and it
+  // unpicks the cards you cross, or pull up out of the hand and the picked cards come with you (throwCards).
+  if (picked) drag.wait = true; else dragTo(el);
+  if (el.closest(".hand")) drag.hold = setTimeout(() => liftCard(id, drag), LIFT_MS);
 });
 addEventListener("pointermove", (e) => {
+  if (thrown) return moveThrow(e);
   if (lift) return moveLift(e);
   if (!drag) return;
-  if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) clearTimeout(drag.hold); // moving early: a sweep, not a lift
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.hypot(dx, dy) > 6) clearTimeout(drag.hold); // moving early: a sweep or a throw, not a lift
+  if (drag.wait) {
+    if (dy < -14 && -dy > Math.abs(dx)) return startThrow(e);
+    if (Math.hypot(dx, dy) <= 6) return;
+    drag.wait = false;
+    dragTo(drag.el);
+  }
   const el = cardAt(e.clientX, e.clientY);
   if (el) dragTo(el);
 });
-const letGo = () => { clearTimeout(drag?.hold); drag = null; if (lift) (lift = null), render(); };
+const letGo = (e) => {
+  clearTimeout(drag?.hold);
+  if (thrown) return endThrow(e);
+  if (drag?.wait) dragTo(drag.el); // a tap on a picked card unpicks it
+  drag = null;
+  if (lift) (lift = null), render();
+};
 addEventListener("pointerup", letGo);
-addEventListener("pointercancel", letGo);
+addEventListener("pointercancel", (e) => { if (thrown) thrown.cancel = true; letGo(e); });
+
+// Throwing: the picked cards follow your finger as one stack; let go above the hand and they play (your turn) or
+// queue as a premove (off it). Anywhere else, or if they can't go, they slide back into the hand.
+let thrown = null; // { ghost, cards, x, y (start), act: "play" | "premove" | null, ready }
+function startThrow(e) {
+  clearTimeout(drag.hold);
+  drag = null;
+  const cards = [...S.selected].sort((a, b) => a - b);
+  const ghost = document.createElement("div");
+  ghost.className = "throwghost";
+  ghost.innerHTML = `<div class="stack">${cards.map((id) => cardSvg(id)).join("")}</div><b></b>`;
+  document.body.append(ghost);
+  screen.classList.add("throwing");
+  thrown = { ghost, cards, x: e.clientX, y: e.clientY, act: null, ready: false };
+  navigator.vibrate?.(8);
+  moveThrow(e);
+}
+// What letting go would do, checked as you move and again on letting go: the turn can change mid-drag.
+const throwAct = () => S.st?.turn === S.st?.seat ? (legality().canPlay && !S.pending ? "play" : null) : premoveable().canPremove ? "premove" : null;
+function moveThrow(e) {
+  const t = thrown, hand = screen.querySelector(".hand")?.getBoundingClientRect();
+  t.act = throwAct();
+  t.px = e.clientX; t.py = e.clientY;
+  t.ghost.style.translate = `${e.clientX}px ${e.clientY}px`;
+  t.ready = !!hand && e.clientY < hand.top + 10;
+  t.ghost.classList.toggle("ready", t.ready && !!t.act);
+  t.ghost.classList.toggle("bad", t.ready && !t.act);
+  t.ghost.querySelector("b").textContent = !t.ready ? "" : t.act === "play" ? "Play" : t.act === "premove" ? "Premove" : S.st?.turn === S.st?.seat ? "Can't play that" : "Not a play";
+}
+function endThrow() {
+  const t = thrown;
+  thrown = null;
+  screen.classList.remove("throwing");
+  t.act = throwAct();
+  const go = t.ready && t.act && !t.cancel;
+  const away = (to, frames) => t.ghost.animate(frames, { duration: to, easing: "cubic-bezier(.2, .8, .3, 1)", fill: "forwards" }).finished.then(() => t.ghost.remove());
+  if (!go) return void away(220, [{ translate: `${t.px}px ${t.py}px` }, { translate: `${t.x}px ${t.y}px`, opacity: 0.4 }]);
+  if (t.act === "play") {
+    const disc = screen.querySelector(".ring .pile")?.getBoundingClientRect();
+    away(260, [{ translate: `${t.px}px ${t.py}px` }, { translate: disc ? `${disc.left + disc.width / 2}px ${disc.top + disc.height / 2}px` : `${t.px}px ${t.py - 80}px`, scale: 0.8, opacity: 0 }]);
+    send({ type: "move", action: t.cards });
+  } else {
+    S.premoves.push(t.cards);
+    S.selected.clear();
+    render();
+    const row = screen.querySelector(".premoves .pm:last-of-type")?.getBoundingClientRect();
+    away(240, [{ translate: `${t.px}px ${t.py}px` }, { translate: row ? `${row.left + row.width / 2}px ${row.top + row.height / 2}px` : `${t.px}px ${t.py}px`, scale: 0.45, opacity: 0 }]);
+  }
+}
+
+// Hold Pass off your turn: after HOLD_PASS_MS a pass joins the premove queue. Letting go sooner only says to hold.
+// The fill starts on the button itself; a redraw mid-hold keeps it going from S.holdAt.
+let holdT = null;
+function holdPass(e) {
+  e.preventDefault();
+  S.holdAt = performance.now();
+  const b = e.target.closest("[data-hold]");
+  b.style.setProperty("--hel", "0ms");
+  b.classList.add("holding");
+  holdT = setTimeout(() => {
+    holdT = null;
+    S.holdAt = null;
+    if (S.st && S.st.turn !== S.st.seat) S.premoves.push("pass"), navigator.vibrate?.(15);
+    render();
+  }, HOLD_PASS_MS);
+  const stop = (u) => {
+    removeEventListener("pointerup", stop); removeEventListener("pointercancel", stop);
+    if (!holdT) return;
+    clearTimeout(holdT); holdT = null; S.holdAt = null;
+    if (u.type === "pointerup") notice("Hold Pass to pass your next turn.");
+    render();
+  };
+  addEventListener("pointerup", stop); addEventListener("pointercancel", stop);
+}
 screen.addEventListener("contextmenu", (e) => e.target.closest(".hand button[data-card]") && e.preventDefault()); // a long press lifts, no menu
 
 // Arranging the hand: hold a card still for LIFT_MS and it lifts; drag it and it takes the nearest card spot while
@@ -835,7 +951,7 @@ const handCards = () => [...screen.querySelectorAll(".hand button[data-card]")];
 function liftCard(id, d) {
   const el = handCards().find((c) => Number(c.dataset.card) === id);
   if (!el || drag !== d) return;
-  d.on ? S.selected.delete(id) : S.selected.add(id); // the press toggled it; a lift is not a select
+  if (!d.wait) d.on ? S.selected.delete(id) : S.selected.add(id); // the press toggled it; a lift is not a select
   drag = null;
   lift = { id, sx: d.x, sy: d.y, ox: el.offsetLeft, oy: el.offsetTop, px: d.x, py: d.y };
   S.order = handCards().map((c) => Number(c.dataset.card));
@@ -972,17 +1088,24 @@ screen.addEventListener("click", (e) => {
   else if (act === "pass") send({ type: "move", action: "pass" });
   else if (act === "premove") { if (premoveable().canPremove) S.premoves.push([...S.selected].sort((a, b) => a - b)), S.selected.clear(); render(); }
   else if (act === "unpremove") { S.premoves = []; render(); }
+  else if (act === "sheet") { S.sheet = e.target.closest("[data-sheet]").dataset.sheet || null; render(); }
+  else if (act === "setSkin") { setSkin(e.target.closest("[data-k]").dataset.k); render(); }
+  else if (act === "setCam") setCam(e.target.closest("[data-k]").dataset.k);
+  else if (act === "bombPreview") { S.sheet = null; render(); bombBtn?.click(); }
+  else if (act === "holdHint") { /* handled by holdPass (pointer events) */ }
   else if (act === "howNext" || act === "howBack") { S.howto = Math.max(0, Math.min(GUIDES[route().howto].steps.length - 1, S.howto + (act === "howNext" ? 1 : -1))); render(); }
   else if (act === "review") { S.reviewing = !S.reviewing; S.scrollReview = S.reviewing; render(); }
   else if (act === "spectate") send({ type: "spectate", code: route().lobbyCode });
   else if (act === "view") { S.view = Number(e.target.closest("[data-seat]").dataset.seat); render(); }
   else if (act === "watchAll") { S.view = S.view === null ? S.st?.turn ?? 0 : null; render(); }
   else if (act === "leave" && S.watch) {
+    S.sheet = null;
     net.send({ type: "leave" });
     Object.assign(S, { watch: null, view: null, lobby: null, st: null, over: null, final: null, reviewing: false });
     location.hash = "";
   }
   else if (act === "leave") {
+    S.sheet = null;
     // Mid-match your seat is kept (rejoin from home); before the deal you just leave the table.
     const keep = S.lobby && S.lobby.phase !== "matchOver" && S.lobby.phase !== "lobby";
     net.send({ type: "leave" });
@@ -1033,11 +1156,13 @@ screen.addEventListener("change", (e) => {
   if (e.target.id === "pastpick" && e.target.value) return void net.send({ type: "game", id: e.target.value, pid });
   if (e.target.id === "pasthand") { S.pastHand = Number(e.target.value); return render(); }
   if (e.target.id === "passall") { S.passAll = e.target.checked; S.autoKey = null; autoPass(); return render(); }
+  if (e.target.id === "soundpref") { S.sound = e.target.checked; pref.set("sound", S.sound ? "1" : "0"); if (S.sound) chime(); return render(); }
   if (e.target.id === "autopass") { S.autoPass = e.target.checked; pref.set("autopass", S.autoPass ? "1" : "0"); S.autoKey = null; autoPass(); return render(); }
   // Only the lobby's seat pickers; the practice editor's inputs carry data-seat too.
   if (e.target.matches(".lobbygrid select[data-seat]")) send({ type: "setSeat", seat: Number(e.target.dataset.seat), agent: e.target.value || null });
   if (e.target.name === "tableSize") send({ type: "setSize", numPlayers: Number(e.target.value) });
 });
+addEventListener("keydown", (e) => e.key === "Escape" && S.sheet && ((S.sheet = null), render()));
 screen.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.id === "fname") return void screen.querySelector("[data-act=addFriend]:not([data-name])")?.click();
   if (e.key === "Enter" && e.target.id === "pastcode") return void screen.querySelector("[data-act=pastCode]")?.click();

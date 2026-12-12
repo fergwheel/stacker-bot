@@ -33,6 +33,7 @@ html[data-cam] .ring .pod .ct { display: none; }
 .pod .cnt { position: absolute; right: calc(100% + 5px); top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 20px; height: 28px;
   border-radius: 3px; border: 1.5px solid #f2ede4; background: linear-gradient(135deg, #b5473a, #6e231c); box-shadow: 0 2px 4px rgba(0, 0, 0, .45);
   color: #fff; font: 800 .8rem/1 var(--display); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.pod.right .cnt { right: auto; left: calc(100% + 5px); } /* seats on the right side: the chip goes on the outside */
 html[data-cam] .ring .pod:is(.passed:not(.turn), .out) { opacity: .85; } /* the avatar shows it now */
 
 .pod .face { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: default;
@@ -100,14 +101,25 @@ html[data-cam] .ring .pod.fx-out { animation: stepaway 1.5s ease-in-out var(--fe
 .bombfx .flash { inset: 0; opacity: 0; background: radial-gradient(circle at var(--x) var(--y), #fff 0, #fff6c8 22%, rgba(255, 190, 90, .65) 50%, rgba(255, 140, 60, .2) 75%, transparent 100%); }
 .bombfx .wave { width: 60px; height: 26px; margin: -13px 0 0 -30px; border-radius: 50%; border: 5px solid rgba(255, 230, 170, .9); box-shadow: 0 0 30px rgba(255, 180, 80, .8), inset 0 0 20px rgba(255, 180, 80, .6); }
 .bombfx .cloud { width: min(62vw, 440px); translate: -50% -100%; transform-origin: 50% 100%; filter: drop-shadow(0 0 30px rgba(255, 140, 60, .5)); }
+.bombfx .cloud svg :is(g, circle) { transform-box: fill-box; transform-origin: center; } /* each puff and part animates about itself */
 .bombfx .bang { left: 0; right: 0; top: 14%; text-align: center; font: 900 clamp(3rem, 12vw, 8rem)/1 var(--display); color: #ffd23f; white-space: nowrap;
   text-shadow: 0 4px 0 #c9392f, 0 10px 30px rgba(0, 0, 0, .6); }
+.bombfx .bang.low { top: auto; bottom: 22%; } /* the nuke's: under the table, clear of the cloud and its rank */
 .bombfx .bang.flipsays { font: 800 clamp(2rem, 7vw, 4.5rem)/1 system-ui, sans-serif; }
 .bombfx .fliptable { border-radius: 50%; box-shadow: 0 30px 60px rgba(0, 0, 0, .5); }
+/* crack: pieces are copies of the table clipped to a wedge; the wrapper's drop-shadow outlines the broken edges */
+.bombfx .pc { filter: drop-shadow(0 0 1.2px #2e2c33) drop-shadow(0 8px 10px rgba(0, 0, 0, .35)); }
+.bombfx .piece { position: absolute; inset: 0; border-radius: 50%; }
+.bombfx .cracks { border-radius: 50%; overflow: hidden; }
+.bombfx .cracks svg { display: block; width: 100%; height: 100%; }
+.bombfx .cracks polyline { fill: none; stroke: #2e2c33; stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.bombfx .slam { display: flex; }
+.bombfx .slam svg { width: 40px; height: auto; margin-left: -18px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .5)); }
+.bombfx .slam svg:first-child { margin-left: 0; }
 .bombfx .fxcard { width: 46px; }
 .bombfx .fxcard svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .5)); }
-html.fx-flip .ring > :is(.disc, .rimarc), html.fx-flip .ring :is(.pile, .mess, .caption, .deck) { visibility: hidden; }
-html.fx-flip-back .ring > .disc, html.fx-flip-back .ring .pile { animation: tableback .5s ease-out both; }
+html.fx-table-gone .ring > :is(.disc, .rimarc), html.fx-table-gone .ring :is(.pile, .mess, .caption, .deck) { visibility: hidden; }
+html.fx-table-back .ring > .disc, html.fx-table-back .ring .pile { animation: tableback .5s ease-out both; }
 @keyframes tableback { from { opacity: 0; } }
 .fxbtn[hidden] { display: none; }
 .fxbtn + .cambtn { margin-left: 6px; }
@@ -117,5 +129,6 @@ html.fx-flip-back .ring > .disc, html.fx-flip-back .ring .pile { animation: tabl
   .pod .fan i { left: -4px; width: 9px; height: 13px; translate: calc(var(--j) * 1.2px) 0; }
   .pod .typing { right: -14px; padding: 4px 6px; }
   .pod .cnt { width: 17px; height: 24px; font-size: .72rem; right: calc(100% + 3px); }
+  .pod.right .cnt { right: auto; left: calc(100% + 3px); }
 }
 @media (prefers-reduced-motion: reduce) { .pod .face, .pod .fan, .pod .typing i, html[data-cam] .ring .pod.turn .av::after { animation: none !important; } }
