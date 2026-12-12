@@ -424,6 +424,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         if (s[cap] === l.handNumber || Math.random() >= trollChance) continue;
         s[cap] = l.handNumber;
       }
+      broadcast(l, { type: "typing", seat, on: true }); // the bot "types" for the delay; its emote ends it
       setTimeout(() => { if (!closed && !l.dead && l.game === g) broadcast(l, { type: "emote", seat, emoji }); }, trollDelayMs).unref();
     }
   }
@@ -865,7 +866,16 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
       const emoji = fixed ? m.emoji : maskText(m.emoji.trim());
       // The last few typed messages stay with the seat, for a report.
       if (!fixed) s.said = [...(s.said ?? []), emoji].slice(-SAID_KEPT);
+      s.typing = false; // the emote ends a typing indicator (browsers drop it on the emote)
       broadcast(l, { type: "emote", seat, emoji });
+    },
+    // typing: this seat has text in its message box (on) or not (off). Relayed to the table only when it changes, so
+    // the browsers can show a typing bubble over the seat.
+    typing(ws, m, { l, seat }) {
+      const s = l.seats[seat], on = m.on === true;
+      if (!!s.typing === on) return;
+      s.typing = on;
+      broadcast(l, { type: "typing", seat, on });
     },
     // report: a seated player flags another seat's messages. One line in reports.jsonl and in the journal; read by hand.
     report(ws, m, { l, seat }) {

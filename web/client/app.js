@@ -4,18 +4,24 @@ import { legalPlays } from "/engine/moves.js";
 import { BOMB, TOP_CARD, classify, mustPass } from "/engine/patterns.js";
 import { decodeScenario } from "/engine/scenario.js";
 import { CARD_CSS, cardSvg } from "./cards-svg.js";
+import { nextAvatar } from "./avatars.js";
+import { BOMB_FX, bombFx } from "./bombfx.js";
 import { CUSTOM, DEFAULT_EMOJI, emoteMs, isEmote, isSaid, isText, PHRASES } from "./emote.js";
 import { clearSession, createNet, inApp, isLive, loadSession, saveSession, serverOrigin, unlive } from "./net.js";
-import { GUIDES, TABS, esc, invitesHtml, isRankedSetup, boardHtml, gamesHtml, handOverHtml, homeHtml, profileHtml, howtoHtml, joinHtml, keepReview, lobbyHtml, seatBanner, seasonNameHtml, tableHtml, updateHtml } from "./render.js";
+import { CAMS, GUIDES, TABS, esc, invitesHtml, isRankedSetup, boardHtml, gamesHtml, handOverHtml, homeHtml, profileHtml, howtoHtml, joinHtml, keepReview, lobbyHtml, seatBanner, seasonNameHtml, tableHtml, updateHtml } from "./render.js";
 
 document.head.insertAdjacentHTML("beforeend", `<style>${CARD_CSS}</style>`);
 
 const HOLD_MS = 1600; // the last play of a hand stays on the table this long before the results
 const LAND_MS = 700; // a play slides from its seat onto the pile
+const FX_MS = 1500; // a seat's move animation on its avatar (camera views)
+const TYPING_MS = 8000; // a typing bubble with no word from that seat after this long goes away
 const pref = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } } };
 const S = {
   boardAll: pref.get("boardAll") === "1", // leaderboard: everyone, not only players with 5+ matches
   emotes: new Map(), // seat → { emoji, at }: shown over that seat for emoteMs
+  seatFx: new Map(), // seat → { kind: "play" | "pass" | "out", at }: that seat's last move, animated on its avatar for FX_MS
+  typing: new Map(), // seat → at: that seat is typing a message (until it stops, sends, or TYPING_MS)
   muted: new Set((() => { try { return JSON.parse(pref.get("muted")) ?? []; } catch { return []; } })()), // leaderboard (else table) names whose messages you hide
   menu: null, // the seat whose name menu (Mute / Report) is open
   reported: new Set(), // "CODE:seat" you reported, so the button says so
@@ -101,25 +107,61 @@ skinBtn?.addEventListener("click", () => {
 });
 if (skinBtn) showSkin();
 
+// Camera (experimental, camera.css): the header button cycles the presets; index.html applies the saved one (or ?cam=).
+// Seat positions are projected in render.js, so a change redraws the screen.
+const camBtn = $("cam"), bombBtn = $("bombprev");
+const showCam = () => {
+  const name = (CAMS.find(([k]) => k === (root.dataset.cam ?? "")) ?? CAMS[0])[1];
+  camBtn.querySelector("span").textContent = name;
+  camBtn.setAttribute("aria-label", `Camera: ${name}. Change it`);
+  if (bombBtn) bombBtn.hidden = !root.dataset.cam;
+};
+camBtn?.addEventListener("click", () => {
+  const [k] = CAMS[(CAMS.findIndex(([c]) => c === (root.dataset.cam ?? "")) + 1) % CAMS.length];
+  if (k) root.dataset.cam = k; else delete root.dataset.cam;
+  pref.set("cam", k);
+  showCam();
+  render();
+});
+if (camBtn) showCam();
+
+// Bomb animations (mockup, bombfx.js), camera views only: a real bomb picks one at random; the 💥 button in the
+// header previews them in turn, thrown by the seat across from you.
+function playBomb(seat, cards = []) {
+  if (!root.dataset.cam) return;
+  const kind = BOMB_FX[Math.floor(Math.random() * BOMB_FX.length)];
+  requestAnimationFrame(() => bombFx(kind, { ring: document.querySelector(".ring"), seatEl: document.querySelector(`.pod[data-pod="${seat}"]`), cards }));
+}
+let previewKind = 0;
+bombBtn?.addEventListener("click", () => {
+  const pods = [...document.querySelectorAll(".ring .pod:not(.me)")];
+  const seatEl = pods[Math.floor(pods.length / 2)] ?? null;
+  bombFx(BOMB_FX[previewKind++ % BOMB_FX.length], { ring: document.querySelector(".ring"), seatEl, cards: S.st?.table?.cards ?? [] });
+});
+
 // Emote picker (the 😀 in the table ring): the phone's own keyboard types into one field. An emoji on its own is
 // sent at once, so anything you can text works; a short message is sent on Enter / Send. Your last 8 emoji stay
 // as one-tap buttons, after the fixed phrases and pictures.
 const emotePop = $("emotepop"), emoteIn = $("emotein");
 const recentEmotes = () => { try { return (JSON.parse(pref.get("emoteRecent")) ?? []).filter(isEmote); } catch { return []; } };
+// Typing: the table sees a bubble over your seat while the message box holds text (camera views draw it).
+let typingOn = false;
+const setTyping = (on) => { if (on !== typingOn) (typingOn = on), net.send({ type: "typing", on }); };
 function emotePicker(open) {
   emotePop.hidden = !open;
-  if (!open) return emoteIn.blur();
+  if (!open) return setTyping(false), emoteIn.blur();
   emoteIn.value = "";
   $("emoterecent").innerHTML = PHRASES.map((p) => `<button type="button" class="phrase" data-emoji="${esc(p)}">${esc(p)}</button>`).join("") +
     Object.entries(CUSTOM).map(([k, src]) => `<button type="button" class="pic" data-emoji="${k}" aria-label="${k.replace("-", " ")}"><img src="${src}" alt=""></button>`).join("") + [...new Set([...DEFAULT_EMOJI, ...recentEmotes()])].map((e) => `<button type="button" data-emoji="${esc(e)}">${esc(e)}</button>`).join("");
   emoteIn.focus(); // inside the tap, so iOS raises the keyboard
 }
 function sendEmote(emoji) {
+  typingOn = false; // the emote ends it on the server too
   net.send({ type: "emote", emoji });
   if (isEmote(emoji)) pref.set("emoteRecent", JSON.stringify([emoji, ...recentEmotes().filter((e) => e !== emoji)].slice(0, 8)));
   emotePicker(false);
 }
-emoteIn.addEventListener("input", () => { const e = emoteIn.value.trim(); if (isEmote(e)) sendEmote(e); });
+emoteIn.addEventListener("input", () => { const e = emoteIn.value.trim(); if (isEmote(e)) sendEmote(e); else setTyping(e !== ""); });
 $("emoteform").addEventListener("submit", (e) => { e.preventDefault(); const t = emoteIn.value.trim(); if (isText(t)) sendEmote(t); });
 emotePop.addEventListener("click", (e) => { const b = e.target.closest("[data-emoji]"); if (b) sendEmote(b.dataset.emoji); });
 addEventListener("keydown", (e) => e.key === "Escape" && !emotePop.hidden && emotePicker(false));
@@ -251,7 +293,8 @@ const net = createNet({
   },
   onMessage(m) {
     // Before pending is cleared: someone's emoji must not re-enable a button you just pressed.
-    if (m.type === "emote") return void (S.emotes.set(m.seat, { emoji: m.emoji, at: performance.now() }), setTimeout(render, emoteMs(m.emoji) + 50), render());
+    if (m.type === "emote") return void (S.typing.delete(m.seat), S.emotes.set(m.seat, { emoji: m.emoji, at: performance.now() }), setTimeout(render, emoteMs(m.emoji) + 50), render());
+    if (m.type === "typing") return void (m.on ? S.typing.set(m.seat, performance.now()) : S.typing.delete(m.seat), setTimeout(render, TYPING_MS + 50), render());
     S.pending = false;
     if (m.type === "hello") {
       once.set("reloaded", null);
@@ -283,12 +326,21 @@ const net = createNet({
       if (S.watch && S.view === null) S.view = m.turn ?? 0;
       // A chime when the turn comes to you (not on every re-send of the same turn, nor a turn the server passes for you).
       if (m.seat !== null && m.turn === m.seat && (S.st?.turn !== m.seat || S.st.history.length !== m.history.length) && !mustPass(m.hand.length, m.table, m.numDecks)) chime();
+      // Each seat's newest move this message (a play, a pass, going out) gets a one-off avatar animation.
+      const was = S.st, t = performance.now();
+      if (was && m.history.length > was.history.length) {
+        for (const h of m.history.slice(was.history.length)) S.seatFx.set(h.seat, { kind: h.action === "pass" ? "pass" : "play", at: t });
+        for (const seat of m.finishOrder.slice(was.finishOrder.length)) S.seatFx.set(seat, { kind: "out", at: t });
+      }
       S.st = m; S.error = "";
       S.turnEnds = m.clockMs == null ? null : performance.now() + m.clockMs;
       // The pile is this trick's plays, oldest first; the server only sends the top one.
       const key = (c) => [...c].sort((a, b) => a - b).join(",");
       if (!m.table) S.pile = [];
-      else if (key(S.pile.at(-1)?.cards ?? []) !== key(m.table.cards)) { S.pile = [...S.pile, { seat: m.tableSeat, cards: m.table.cards, fx: m.table.cards.includes(TOP_CARD) ? "crown" : m.table.pattern.kind === BOMB ? "bomb" : "" }].slice(-6); S.landAt = performance.now(); }
+      else if (key(S.pile.at(-1)?.cards ?? []) !== key(m.table.cards)) {
+        S.pile = [...S.pile, { seat: m.tableSeat, cards: m.table.cards, fx: m.table.cards.includes(TOP_CARD) ? "crown" : m.table.pattern.kind === BOMB ? "bomb" : "" }].slice(-6); S.landAt = performance.now();
+        if (m.table.pattern.kind === BOMB) playBomb(m.tableSeat, m.table.cards); // camera views: full screen, after this render
+      }
       S.selected = new Set([...S.selected].filter((c) => m.hand?.includes(c)));
       autoPass();
     } else if (m.type === "handOver") {
@@ -602,6 +654,17 @@ function liveEmotes() {
   }
   return live;
 }
+// Avatar animations still running, as { seat: { kind, el } }, and the seats typing, for the pods (camera views).
+function liveFx() {
+  const now = performance.now(), live = {};
+  for (const [seat, f] of S.seatFx) if (now - f.at < FX_MS) live[seat] = { kind: f.kind, el: now - f.at }; else S.seatFx.delete(seat);
+  return live;
+}
+function liveTyping() {
+  const now = performance.now();
+  for (const [seat, at] of S.typing) if (now - at >= TYPING_MS) S.typing.delete(seat);
+  return new Set(S.typing.keys());
+}
 // The open seat menu for the pods: null, or { seat, muted, report (a watcher can't), reported }.
 const seatMenu = (mySeat) => (S.menu === null || !S.lobby?.seats[S.menu] ? null : { seat: S.menu, muted: S.muted.has(muteKey(S.menu)), report: mySeat !== null && S.lobby.seats[S.menu].kind === "human", reported: S.reported.has(`${S.lobby.code}:${S.menu}`) });
 
@@ -681,7 +744,7 @@ function drawScreen() {
     const phase = lobby.phase;
     const sinceReveal = performance.now() - S.revealAt;
     if (phase === "lobby") {
-      screen.innerHTML = lobbyHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), lobby, seat: joined.seat, agents: S.agents, models: S.models, link: `${serverOrigin()}/#lobby=${lobby.code}`, pending: S.pending, fillAgent: S.fillAgent, friends: S.friends, invited: S.invited });
+      screen.innerHTML = lobbyHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), typing: liveTyping(), myAvatar: pref.get("avatar"), lobby, seat: joined.seat, agents: S.agents, models: S.models, link: `${serverOrigin()}/#lobby=${lobby.code}`, pending: S.pending, fillAgent: S.fillAgent, friends: S.friends, invited: S.invited });
     } else if ((phase === "handOver" || phase === "matchOver") && over && !(S.final && sinceReveal < HOLD_MS)) {
       const open = $("review");
       screen.innerHTML = handOverHtml({ lobby, over, seat: joined.seat, handScores: [...S.handScores.values()].filter((x) => x !== null), reviewing: S.reviewing, pending: S.pending, friends: S.friends, el: Math.max(0, sinceReveal - (S.final ? HOLD_MS : 0)) });
@@ -691,7 +754,7 @@ function drawScreen() {
       const ending = (phase === "handOver" || phase === "matchOver") && S.final;
       const dealt = performance.now() - (S.dealAt ?? -1e9);
       const was = cardSpots();
-      slideMarker(() => (screen.innerHTML = tableHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat),
+      slideMarker(() => (screen.innerHTML = tableHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), fx: liveFx(), typing: liveTyping(), myAvatar: pref.get("avatar"),
         lobby, st: ending ? S.final : st, selected: S.selected, ...(ending ? { canPlay: false, canPass: false } : legality()), pending: S.pending,
         pile: ending ? [...S.pile, { seat: S.final.tableSeat, cards: S.final.table.cards }].slice(-6) : S.pile, autoPass: S.autoPass, combos: S.combos, order: S.order, passAll: S.passAll,
         land: performance.now() - S.landAt < LAND_MS ? performance.now() - S.landAt : null,
@@ -823,6 +886,7 @@ screen.addEventListener("click", (e) => {
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (!act) return;
   if (act === "emote") return emotePicker(emotePop.hidden);
+  if (act === "avatar") return void (pref.set("avatar", nextAvatar(e.target.closest("[data-av]")?.dataset.av)), render());
   if (act === "seatMenu" || act === "mute" || act === "report") {
     const seat = Number(e.target.closest("[data-seat]").dataset.seat), k = muteKey(seat);
     if (act === "seatMenu") S.menu = S.menu === seat ? null : seat;

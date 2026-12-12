@@ -1,0 +1,121 @@
+/* Camera (experimental): <html data-cam="…">, picked with the header's camera button (or ?cam=… in the URL) and kept
+   in localStorage. No attribute is the original top-down view, untouched. The presets' numbers live in render.js (CAMS)
+   and reach the ring as --tilt, --persp, --sq, --ar and --rim, so the seats render.js projects line up with the plane
+   tilted here. Only the table plane tilts (felt, turn arc, mess, pile, deal); seats, names and your hand stay upright.
+   The camera views also swap the seat numbers for avatars (mockup, avatars.js). */
+.cambtn i { background: none; border: 1.5px solid currentColor; border-radius: 3px; width: 13px; height: 10px; box-shadow: none; position: relative; }
+.cambtn i::after { content: ""; position: absolute; inset: 2px 3px; border-radius: 50%; border: 1.5px solid currentColor; }
+.cambtn + .skinbtn { margin-left: 6px; }
+
+/* ---------- the table plane ---------- */
+[data-cam] .ring { aspect-ratio: var(--ar); }
+/* the ring is no longer square, so the round (or oval) things are sized from its width */
+[data-cam] .ring > :is(.disc, .rimarc) { inset: auto; left: calc(50cqw - var(--rim) * 1cqw); width: calc(var(--rim) * 2cqw);
+  height: calc(var(--rim) * 2cqw * var(--sq)); top: calc(50% - var(--rim) * 1cqw * var(--sq)); }
+[data-cam] .ring .mess { inset: auto; left: calc(50cqw - var(--rim) / 35 * 50cqw); width: calc(var(--rim) / 35 * 100cqw);
+  height: calc(var(--rim) / 35 * 100cqw * var(--sq)); top: calc(50% - var(--rim) / 35 * 50cqw * var(--sq)); }
+[data-cam] .ring .pile { top: 50%; }
+[data-cam] .ring > :is(.disc, .rimarc), [data-cam] .ring :is(.mess, .pile, .deck) { transform: perspective(calc(var(--persp) * 100cqw)) rotateX(var(--tilt)); }
+
+/* keep the table's height what it was and let it use the extra width */
+[data-cam] .tablecol .ring { width: min(100%, calc(560px * var(--ar)), max(320px, calc((100vh - 380px) * var(--ar)))); }
+[data-cam] .lobbygrid .ring { width: min(100%, calc(560px * var(--ar)), max(320px, calc((100svh - 290px) * var(--ar)))); }
+
+/* ---------- seats: name above, avatar holding its cards, cards left below ---------- */
+:root:not([data-cam]) .pod :is(.face, .fan, .typing) { display: none; }
+html[data-cam] .ring .pod { display: flex; flex-direction: column; align-items: center; scale: var(--s, 1); }
+html[data-cam] .ring .pod .nm { order: -1; margin-bottom: 1px; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
+/* (html + .ring outranks the skins' plaque rules, which this replaces) */
+html[data-cam] .ring .pod .av { all: unset; position: relative; display: block; width: 60px; height: 60px; margin: 0 auto 8px; color: var(--mute); }
+html[data-cam] .ring .pod .av::before, html[data-cam] .ring .pod .num { display: none; }
+/* cards left: a little card-back chip to the avatar's left (keeps the seat short, so the far seat clears the table) */
+html[data-cam] .ring .pod .ct { display: none; }
+.pod .cnt { position: absolute; right: calc(100% + 5px); top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 20px; height: 28px;
+  border-radius: 3px; border: 1.5px solid #f2ede4; background: linear-gradient(135deg, #b5473a, #6e231c); box-shadow: 0 2px 4px rgba(0, 0, 0, .45);
+  color: #fff; font: 800 .8rem/1 var(--display); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+html[data-cam] .ring .pod:is(.passed:not(.turn), .out) { opacity: .85; } /* the avatar shows it now */
+
+.pod .face { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: default;
+  transform-origin: 50% 100%; animation: breathe 3.2s ease-in-out var(--ph, 0ms) infinite; }
+.pod button.face { cursor: pointer; }
+.pod .face svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .35)); }
+/* whose turn: a pool of light at their feet */
+html[data-cam] .ring .pod.turn .av::after { content: ""; position: absolute; z-index: -1; left: 50%; bottom: -6px; width: 84px; height: 20px; translate: -50% 0;
+  border-radius: 50%; background: radial-gradient(closest-side, var(--amber), transparent); animation: pool 1.6s ease-in-out var(--ph, 0ms) infinite; }
+
+/* the cards they hold, fanned in front of the chest (one per card, up to 13) */
+.pod .fan { position: absolute; left: 50%; bottom: -5px; width: 0; height: 0; pointer-events: none; }
+.pod .fan i { position: absolute; left: -6px; bottom: 0; width: 12px; height: 17px; border-radius: 2px; border: 1px solid #f2ede4;
+  background: linear-gradient(135deg, #b5473a, #6e231c); box-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+  transform-origin: 50% 190%; rotate: calc(var(--j) * 5deg); translate: calc(var(--j) * 1.6px) 0; }
+
+/* typing a message: a bubble of dots, head tilted */
+.pod .typing { position: absolute; right: -18px; top: -6px; display: flex; gap: 3px; padding: 5px 7px; border-radius: 12px 12px 12px 3px;
+  background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
+.pod .typing i { width: 5px; height: 5px; border-radius: 50%; background: #6b6670; animation: dot 1s ease-in-out var(--ph, 0ms) infinite; }
+.pod .typing i:nth-child(2) { animation-delay: calc(var(--ph, 0ms) + 150ms); }
+.pod .typing i:nth-child(3) { animation-delay: calc(var(--ph, 0ms) + 300ms); }
+.pod.typing .face { animation: think 1.6s ease-in-out var(--ph, 0ms) infinite; }
+
+/* sent a message: chatters while the bubble is up */
+.pod.talking .face, .pod.talking.passed:not(.turn) .face { animation: chatter .3s ease-in-out var(--tel, 0ms) 8 alternate; }
+
+/* played cards: leans in and pushes the cards forward */
+.pod.fx-play .face { animation: lunge .7s cubic-bezier(.3, .7, .3, 1) var(--fel) both; }
+.pod.fx-play .fan { animation: toss .7s ease-out var(--fel) both; }
+
+/* out of the round (passed): shakes its head, then slumps, grey, cards lowered, until the trick is won */
+.pod.passed:not(.turn) .face { transform: translateY(4px) rotate(-7deg); filter: grayscale(.75) brightness(.8); animation: none; }
+.pod.passed:not(.turn) .fan { translate: 0 7px; opacity: .5; }
+.pod.fx-pass.passed:not(.turn) .face { animation: nope .9s ease-out var(--fel) both; }
+.pod.fx-pass:not(.passed) .face, .pod.fx-pass.turn .face { animation: shake .6s ease-out var(--fel) both; } /* the pass ended the trick: no slump */
+.pod.fx-pass.passed:not(.turn) .fan { animation: fold .9s ease-in var(--fel) both; }
+
+/* out of cards (finished the hand): jumps for joy, then steps back from the table and stays there, a bit smaller */
+html[data-cam] .ring .pod.out { scale: calc(var(--s, 1) * .88); }
+html[data-cam] .ring .pod.fx-out { animation: stepaway 1.5s ease-in-out var(--fel) both; }
+.pod.fx-out .face { animation: cheer-walk 1.5s ease-out var(--fel) both; }
+
+@keyframes breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.025, .985); } }
+@keyframes pool { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes dot { 0%, 60%, 100% { translate: 0 0; opacity: .45; } 30% { translate: 0 -3px; opacity: 1; } }
+@keyframes think { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-6deg) translateY(1px); } }
+@keyframes chatter { from { transform: none; } to { transform: translateY(-3px) rotate(3deg) scale(1.03); } }
+@keyframes lunge { 0% { transform: none; } 30% { transform: translateY(-8px) scale(1.14); } 60% { transform: translateY(2px) scale(.97); } 100% { transform: none; } }
+@keyframes toss { 0% { translate: 0 0; scale: 1; } 25% { translate: 0 -10px; scale: 1.2; } 100% { translate: 0 0; scale: 1; } }
+@keyframes nope { 0% { transform: none; filter: none; } 12% { transform: rotate(-11deg); } 26% { transform: rotate(10deg); } 40% { transform: rotate(-7deg); }
+  55% { transform: rotate(3deg); filter: none; } 100% { transform: translateY(4px) rotate(-7deg); filter: grayscale(.75) brightness(.8); } }
+@keyframes shake { 0%, 100% { transform: none; } 20% { transform: rotate(-11deg); } 45% { transform: rotate(10deg); } 70% { transform: rotate(-6deg); } }
+@keyframes fold { from { translate: 0 0; opacity: 1; } to { translate: 0 7px; opacity: .5; } }
+@keyframes stepaway { 0%, 40% { translate: var(--bx, 0) var(--by, 0); } 100% { translate: 0 0; } }
+@keyframes cheer-walk { 0%, 100% { transform: none; } 12% { transform: translateY(-14px) rotate(-6deg); } 24% { transform: none; } 34% { transform: translateY(-9px) rotate(6deg); } 42% { transform: none; }
+  52% { transform: rotate(-6deg) translateY(-2px); } 64% { transform: rotate(6deg); } 76% { transform: rotate(-6deg) translateY(-2px); } 88% { transform: rotate(4deg); } }
+@keyframes cheer { 0%, 100% { transform: none; } 20% { transform: translateY(-14px) rotate(-6deg); } 40% { transform: none; } 60% { transform: translateY(-10px) rotate(6deg); } 80% { transform: none; } }
+
+/* ---------- bomb, full screen (bombfx.js) ---------- */
+.bombfx { position: fixed; inset: 0; z-index: 1000; pointer-events: none; overflow: hidden; perspective: 900px; }
+.bombfx > div { position: absolute; }
+.bombfx .nuke { width: 56px; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .45)); }
+.bombfx :is(.nuke, .cloud) svg { display: block; width: 100%; height: auto; }
+.bombfx .flash { inset: 0; opacity: 0; background: radial-gradient(circle at var(--x) var(--y), #fff 0, #fff6c8 22%, rgba(255, 190, 90, .65) 50%, rgba(255, 140, 60, .2) 75%, transparent 100%); }
+.bombfx .wave { width: 60px; height: 26px; margin: -13px 0 0 -30px; border-radius: 50%; border: 5px solid rgba(255, 230, 170, .9); box-shadow: 0 0 30px rgba(255, 180, 80, .8), inset 0 0 20px rgba(255, 180, 80, .6); }
+.bombfx .cloud { width: min(62vw, 440px); translate: -50% -100%; transform-origin: 50% 100%; filter: drop-shadow(0 0 30px rgba(255, 140, 60, .5)); }
+.bombfx .bang { left: 0; right: 0; top: 14%; text-align: center; font: 900 clamp(3rem, 12vw, 8rem)/1 var(--display); color: #ffd23f; white-space: nowrap;
+  text-shadow: 0 4px 0 #c9392f, 0 10px 30px rgba(0, 0, 0, .6); }
+.bombfx .bang.flipsays { font: 800 clamp(2rem, 7vw, 4.5rem)/1 system-ui, sans-serif; }
+.bombfx .fliptable { border-radius: 50%; box-shadow: 0 30px 60px rgba(0, 0, 0, .5); }
+.bombfx .fxcard { width: 46px; }
+.bombfx .fxcard svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .5)); }
+html.fx-flip .ring > :is(.disc, .rimarc), html.fx-flip .ring :is(.pile, .mess, .caption, .deck) { visibility: hidden; }
+html.fx-flip-back .ring > .disc, html.fx-flip-back .ring .pile { animation: tableback .5s ease-out both; }
+@keyframes tableback { from { opacity: 0; } }
+.fxbtn[hidden] { display: none; }
+.fxbtn + .cambtn { margin-left: 6px; }
+
+@media (max-width: 600px) {
+  html[data-cam] .ring .pod .av { width: 46px; height: 46px; }
+  .pod .fan i { left: -4px; width: 9px; height: 13px; translate: calc(var(--j) * 1.2px) 0; }
+  .pod .typing { right: -14px; padding: 4px 6px; }
+  .pod .cnt { width: 17px; height: 24px; font-size: .72rem; right: calc(100% + 3px); }
+}
+@media (prefers-reduced-motion: reduce) { .pod .face, .pod .fan, .pod .typing i, html[data-cam] .ring .pod.turn .av::after { animation: none !important; } }
