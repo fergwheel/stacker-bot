@@ -34,10 +34,7 @@ const flat = (d, n) => { const a = (angle(d, n) * Math.PI) / 180; return [50 + 4
 // they aren't in the tilted plane: pos() projects each one with the same numbers and returns its depth scale too.
 export const CAMS = [
   ["", "Top-down", { tilt: 0, persp: 0, sq: 1, ar: 1, rim: 35 }],
-  ["tilt15", "75° camera", { tilt: 15, persp: 3, sq: 1, ar: 1.05, rim: 35 }],
-  ["tilt30", "60° camera", { tilt: 30, persp: 2.4, sq: 1, ar: 1.15, rim: 35 }],
   ["seated", "Seated", { tilt: 40, persp: 1.9, sq: 1, ar: 1.1, rim: 30 }],
-  ["oval", "Card-room oval", { tilt: 22, persp: 2.4, sq: 0.66, ar: 1.45, rim: 35 }],
 ];
 const camOf = () => (CAMS.find(([k]) => k === (globalThis.document?.documentElement.dataset.cam ?? "")) ?? CAMS[0])[2];
 const camStyle = () => { const c = camOf(); return `--tilt:${c.tilt}deg;--persp:${c.persp};--sq:${c.sq};--ar:${c.ar};--rim:${c.rim}`; };
@@ -532,7 +529,7 @@ export function roundStarts(history, cardsLeft) {
 
 // pile: [{ seat, cards }] plays of the current trick, oldest first (tracked by app.js); land: animate the top play.
 // ending: ms since the hand ended (its last play is on the table), else null.
-export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, pile = [], land = null, history = 24, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
+export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, sheetEl = 0, pmEl = null, pile = [], land = null, history = 24, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
   // watch (spectate): { view: the seat drawn at the bottom with its hand open, you: your own seat or null }.
   const n = lobby.seats.length;
   const me = watch ? watch.view : st.seat;
@@ -607,9 +604,12 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const actions = watch ? "" : out && st.hands && ending === null ? `<div class="actions start">${btn("watchAll", "Watch everyone's cards")}</div>`
     : `<div class="actions">${offTurn ? btn("premove", premoves.length ? "Premove next" : "Premove", { disabled: !canPremove }) : btn("play", "Play", { disabled: !canPlay, pending })}${passBtn}${sortBtn}${auto}</div>`;
   // Premoves: a row above the hand, oldest on the left, each new one added on the right; ✕ cancels them all.
+  // Only the newest chip pops in, and only once: pmEl is ms since it was queued (null: no recent one), so a re-render
+  // resumes the pop instead of replaying it.
+  const pmNew = (k) => k === premoves.length - 1 && pmEl !== null ? ` new" style="--pmel:${Math.round(pmEl)}ms` : "";
   const pmRow = premoves.length && !watch ? `<div class="premoves" aria-label="Premoves, in order">${premoves.map((p, k) => p === "pass"
-    ? `<span class="pm pass"><small>${k + 1}</small><em>Pass</em></span>`
-    : `<span class="pm"><small>${k + 1}</small><span class="mini">${cardsHtml(p, { small: true })}</span></span>`).join("")}<button type="button" class="pmx" data-act="unpremove" aria-label="Cancel ${premoves.length > 1 ? "all premoves" : "the premove"}">✕</button></div>` : "";
+    ? `<span class="pm pass${pmNew(k)}"><small>${k + 1}</small><em>Pass</em></span>`
+    : `<span class="pm${pmNew(k)}"><small>${k + 1}</small><span class="mini">${cardsHtml(p, { small: true })}</span></span>`).join("")}<button type="button" class="pmx" data-act="unpremove" aria-label="Cancel ${premoves.length > 1 ? "all premoves" : "the premove"}">✕</button></div>` : "";
   // The move clock: a bar down the left edge of the screen that drains as the turn runs out (amber on your turn,
   // red near the end); app.js keeps it moving between states. clockLeft: ms left now; the bar is that share of the
   // move time (a longer wait, like a solo table's, starts full).
@@ -627,7 +627,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const sheetBody = sheet === "stats"
     ? `<h3>Table ${esc(lobby.code)}</h3><ul class="rules">${rules.map((r) => `<li>${r}</li>`).join("")}</ul><h4>Scores</h4>${scoresHtml(lobby, you)}<h4>Recent plays</h4>${log ? `<ol class="log">${log}</ol>` : `<p class="aside">No plays yet.</p>`}`
     : sheet === "settings" ? quickSettingsHtml({ prefs, autoPass, watch }) : "";
-  const sheetHtml = sheetBody ? `<div class="sheetwrap" data-act="sheet" data-sheet=""><section class="sheet ${sheet}" role="dialog" aria-modal="true" aria-label="${sheet === "stats" ? "Game stats" : "Settings"}" data-act="noop">
+  const sheetHtml = sheetBody ? `<div class="sheetwrap" data-act="sheet" data-sheet="" style="--shel:${Math.round(sheetEl)}ms"><section class="sheet ${sheet}" role="dialog" aria-modal="true" aria-label="${sheet === "stats" ? "Game stats" : "Settings"}" data-act="noop">
 <button type="button" class="sheetx" data-act="sheet" data-sheet="" aria-label="Close">✕</button>${sheetBody}</section></div>` : "";
   return `${mbar}${chips([`Table ${esc(lobby.code)}`, `first to ${lobby.target}`, clockChip(lobby)], watch && you !== null ? btn("watchAll", "Back to my seat", { cls: "ghost chipbtn" }) : btn("leave", watch ? "Stop watching" : "Leave match", { cls: "ghost chipbtn" }))}<div class="tablegrid${ending !== null ? " ending" : ""}"${ending !== null ? ` style="--el:${Math.round(ending)}ms"` : ""}>
 <div class="tablecol">${ring(center + pods, st.turn === null ? null : (st.turn - me + n) % n, n, you !== null)}
@@ -653,7 +653,7 @@ ${watch ? "" : `<h4>Passing</h4>${tog("autopass", "Auto-pass when I can't beat i
 <h4>Sound</h4>${tog("soundpref", "Chime when it's my turn", prefs.sound)}
 <h4>Theme</h4>${seg("setSkin", prefs.skins ?? [], prefs.skin ?? "")}
 <h4>Camera</h4>${seg("setCam", CAMS.map(([k, label]) => [k, label]), prefs.cam ?? "")}
-${prefs.cam ? `<button type="button" class="btn ghost bombtry" data-act="bombPreview">💥 Preview a bomb</button>` : ""}`;
+`;
 }
 
 // el: ms since the results appeared, so the entrance animation survives re-renders.

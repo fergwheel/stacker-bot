@@ -7,7 +7,7 @@ const cheeks = (y, l = 18, r = 46) => `<circle cx="${l}" cy="${y}" r="2.6" fill=
 
 // [key, name, svg body]
 export const AVATARS = [
-  ["plain", "Default", `<path d="M8 64C8 51 18 45 32 45S56 51 56 64Z" fill="#fbfbfa" ${O}/><path d="M14 64C15 56 21 52 26 51" fill="none" stroke="#d9d8d4" stroke-width="2.5" stroke-linecap="round"/>
+  ["plain", "Default", `<path d="M8 64C8 51 18 45 32 45S56 51 56 64Z" fill="#fbfbfa" ${O}/>
     <circle cx="32" cy="29" r="14" fill="#fbfbfa" ${O}/><path d="M22 36Q26 41 33 41.5" fill="none" stroke="#e4e3df" stroke-width="2.5" stroke-linecap="round"/>`],
   ["doctor", "Doctor", `<path d="M8 64C8 51 18 45 32 45S56 51 56 64Z" fill="#f7f8fa" ${O}/><path d="M24 46L32 56L40 46Z" fill="#4fb3a6" ${O}/>
     <path d="M24 46L29 64M40 46L35 64" fill="none" stroke="#b9c2cc" stroke-width="1.6" stroke-linecap="round"/>

@@ -32,6 +32,8 @@ const S = {
   agents: [], models: [], handScores: new Map(), // your dealt hands' strength this match: hand key → score 0-100
   premoves: [], // queued premoves, oldest first: each a sorted card list (held out of the hand until it plays) or "pass"
   sheet: null, // the phone sheet open over the table: "settings", "stats" or null
+  sheetAt: 0, // when it opened: re-renders resume its open animation instead of replaying it
+  pmLen: 0, pmAt: -1e9, // premove count at the last draw, and when the newest one was queued (its chip pops in once)
   sound: pref.get("sound") !== "0", // the your-turn chime
   holdAt: null, // when a hold on Pass (off your turn) started
   joined: null, lobby: null, st: null, over: null, selected: new Set(), pile: [], trick: [], landAt: -1e9,
@@ -878,11 +880,13 @@ function drawScreen() {
     } else if (st) {
       const ending = (phase === "handOver" || phase === "matchOver") && S.final;
       const dealt = performance.now() - (S.dealAt ?? -1e9);
+      if (S.premoves.length > S.pmLen) S.pmAt = performance.now();
+      S.pmLen = S.premoves.length;
       const was = cardSpots();
       slideMarker(() => (screen.innerHTML = tableHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), fx: liveFx(), typing: liveTyping(),
         lobby, st: ending ? S.final : st, selected: S.selected, ...(ending ? { canPlay: false, canPass: false } : legality()), pending: S.pending,
         pile: ending ? [...S.pile, { seat: S.final.tableSeat, cards: S.final.table.cards }].slice(-6) : st.table || performance.now() < S.holdUntil ? S.pile : [], autoPass: S.autoPass, combos: S.combos, order: S.order, passAll: S.passAll,
-        sheet: S.sheet, prefs: { skins: SKINS, skin: root.dataset.skin ?? "", cam: root.dataset.cam ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
+        sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: SKINS, skin: root.dataset.skin ?? "", cam: root.dataset.cam ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
         land: performance.now() - S.landAt < LAND_MS ? performance.now() - S.landAt : null,
         dealt: !ending && dealt < 2500 ? dealt : null, ending: ending ? sinceReveal : null,
         watch: S.view !== null && st.hands ? { view: S.view, you: joined.seat } : null,
@@ -1198,10 +1202,9 @@ screen.addEventListener("click", (e) => {
   else if (act === "pass") send({ type: "move", action: "pass" });
   else if (act === "premove") { if (premoveable().canPremove) S.premoves.push([...S.selected].sort((a, b) => a - b)), S.selected.clear(); render(); }
   else if (act === "unpremove") { S.premoves = []; render(); }
-  else if (act === "sheet") { S.sheet = e.target.closest("[data-sheet]").dataset.sheet || null; render(); }
+  else if (act === "sheet") { const k = e.target.closest("[data-sheet]").dataset.sheet || null; if (k !== S.sheet) S.sheetAt = performance.now(); S.sheet = k; render(); }
   else if (act === "setSkin") { setSkin(e.target.closest("[data-k]").dataset.k); render(); }
   else if (act === "setCam") setCam(e.target.closest("[data-k]").dataset.k);
-  else if (act === "bombPreview") { S.sheet = null; render(); bombBtn?.click(); }
   else if (act === "holdHint") { /* handled by holdPass (pointer events) */ }
   else if (act === "howNext" || act === "howBack") { S.howto = Math.max(0, Math.min(GUIDES[route().howto].steps.length - 1, S.howto + (act === "howNext" ? 1 : -1))); render(); }
   else if (act === "review") { S.reviewing = !S.reviewing; S.scrollReview = S.reviewing; render(); }
@@ -1276,7 +1279,7 @@ function coachNow() {
   return null;
 }
 // Where a tip points: a name below, seatN (that seat's pod), or a CSS selector.
-const TARGETS = { cards: ".hand button.hint", play: '[data-act="play"]', pass: '[data-act="pass"]', pile: ".pile > *", scores: ".scores, .scoring", next: '[data-act="nextHand"]' };
+const TARGETS = { cards: ".hand button.hint", play: '[data-act="play"]', pass: '[data-act="pass"]', pile: ".pile > *", scores: ".scores, .scoring, .mlast", /* phones: the stats bar under the gear (the side panel is hidden) */ next: '[data-act="nextHand"]' };
 const targets = (at) => (at ? [...document.querySelectorAll(at.startsWith("seat") ? `.pod[data-seat="${at.slice(4)}"]` : TARGETS[at] ?? at)] : []);
 function updateCoach() {
   const c = coachNow();

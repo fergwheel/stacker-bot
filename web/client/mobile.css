@@ -15,10 +15,11 @@
 .premoves { justify-content: flex-start; flex-wrap: nowrap; align-items: center; gap: .45rem; overflow-x: auto; scrollbar-width: none; opacity: 1;
   margin: .3rem 0 -.6rem; padding: 4px 2px; position: relative; z-index: 1; }
 .premoves::-webkit-scrollbar { display: none; }
-.premoves .pm { flex: none; padding: 3px 6px 3px 4px; border-radius: 8px; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); animation: pmin .25s ease-out; }
+.premoves .pm { flex: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.premoves .pm.new { animation: pmin .25s ease-out calc(-1 * var(--pmel, 0ms)) both; } /* no chip box: just the number and the cards */
 .premoves .pm small { font-weight: 800; opacity: .75; }
 .premoves .pm.pass em { font: 800 .8rem var(--display); letter-spacing: .1em; text-transform: uppercase; font-style: normal; padding: 0 .3rem; color: var(--mute); }
-.premoves .pmx { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent; color: var(--mute); box-shadow: inset 0 0 0 1.5px var(--ghost-line); font-size: .8rem; }
+.premoves .pmx { flex: none; width: 30px; height: 30px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: transparent; color: var(--mute); box-shadow: inset 0 0 0 1.5px var(--ghost-line); font-size: .8rem; }
 @keyframes pmin { from { opacity: 0; transform: translateX(-10px) scale(.9); } }
 
 /* Throwing picked cards: they follow the pointer; above the hand they say what letting go does */
@@ -44,7 +45,6 @@
 .sheet h4 { margin: 16px 0 6px; font: 800 .78rem var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--mute); }
 .sheetx { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--field); font-size: 1rem; }
 .sheet .log { max-height: 15rem; overflow-y: auto; }
-.sheet .bombtry { margin-top: 16px; width: 100%; }
 .segrow { display: flex; flex-wrap: wrap; gap: 6px; }
 .segrow button { min-height: 36px; padding: .3rem .8rem; border-radius: 999px; border: 0; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); font-size: .85rem; }
 .segrow button[aria-pressed="true"] { background: var(--amber); color: #2e2c33; box-shadow: none; font-weight: 700; }
@@ -55,6 +55,8 @@
 .tog input:checked + i { background: var(--amber); }
 .tog input:checked + i::after { translate: 18px 0; background: #fff; }
 .tog input:focus-visible + i { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Re-renders resume the open animation (--shel: ms since it opened) rather than replaying it. */
+.sheetwrap[style], .sheetwrap[style] .sheet { animation-delay: calc(-1 * var(--shel, 0ms)); }
 @keyframes sheetfade { from { background: transparent; } }
 @keyframes sheetin { from { transform: translateY(-100%); } }
 
@@ -107,21 +109,27 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   @keyframes cardin { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
 }
 
-@media (max-width: 700px) and (orientation: portrait) {
+/* Phones, either way up: the stats panel moves into a sheet behind the last-move bar under the gear. */
+@media (max-width: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
   .tablegrid > aside.panel { display: none; }
-  #screen:has(.tablegrid) { padding: 0 10px; }
-  .mbar { padding-bottom: 0; }
   .mbrand svg { width: 30px; height: 30px; } .mbrand .wordmark { font-size: 1.55rem; }
-  .mstat { top: auto; bottom: -14px; }
   .mlast { display: flex; align-items: center; gap: 6px; max-width: 46vw; min-height: 32px; padding: 3px 6px 3px 10px; border: 0; border-radius: 10px; background: var(--panel);
     box-shadow: inset 0 0 0 1px var(--field-line); font-size: .74rem; }
   .mlast .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .mlast em { color: var(--mute); }
   .mlast .mini { display: flex; flex: none; --cws: 20px; } .mlast .mini .card + .card { margin-left: -12px; }
   .mlast i { font-style: normal; font-size: 1.1rem; color: var(--mute); }
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  #screen:has(.tablegrid) { padding: 0 10px; }
+  .mbar { padding-bottom: 0; }
+  .mstat { top: auto; bottom: -14px; }
   .tablegrid { gap: 0; }
   .tablecol { min-height: calc(100svh - 88px - env(safe-area-inset-top)); }
-  .tablecol .ring { width: 100%; margin-top: 6px; }
+  /* full width, unless the screen is short: then the height left over sets it (a square top-down table is the tallest) */
+  .tablecol .ring { width: min(100%, calc((100svh - 342px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * var(--ar, 1))); margin-top: 6px; }
+  html:not([data-cam]) .tablecol .ring { margin-top: 24px; } /* top-down: the top seat stands above the rim, clear of the bar */
   .turnbar { width: 5px; } .turnbar b { left: 7px; }
   .tablecol .hand { padding-top: 22px; min-height: 104px; }
   .tablecol .actions { flex-wrap: nowrap; gap: 8px; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
@@ -129,3 +137,24 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   .tablecol .actions .sortbtn { flex: 1.15 1 0; font-size: .82rem; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { .sheetwrap, .sheet, .premoves .pm, .turnbar b { animation: none; } }
+
+/* A phone on its side (short and wide): nothing scrolls. One slim bar on top (the last-move bar beside the gear),
+   then the table on the left at the full height left, and your side on the right: premoves and chat, hand, buttons. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #screen:has(.tablegrid) { max-width: none; padding: 0 max(12px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
+  body:has(.tablegrid) { overflow: hidden; }
+  .mbar { padding: calc(6px + env(safe-area-inset-top)) 0 4px; align-items: center; }
+  .mbrand { top: calc(6px + env(safe-area-inset-top)); }
+  .mstat { display: none; }
+  .mright { flex-direction: row-reverse; align-items: center; }
+  .tablegrid { display: block; gap: 0; }
+  .tablecol { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 52px; /* room for the side seats, which stand past the rim */
+    height: calc(100svh - 50px - env(safe-area-inset-top)); min-height: 0; }
+  .tablecol .ring { grid-column: 1; grid-row: 1 / -1; align-self: center; margin: 0 0 0 34px;
+    width: min(44vw, calc((100svh - 82px - env(safe-area-inset-top)) * var(--ar, 1))); }
+  html:not([data-cam]) .tablecol .ring { width: min(44vw, calc(100svh - 116px - env(safe-area-inset-top))); } /* top-down's seats stand off every side */
+  .tablecol > .handtop { grid-column: 2; grid-row: 1; margin: 0 0 -14px; align-self: end; }
+  .tablecol .hand { grid-column: 2; grid-row: 2; align-self: end; padding-top: 18px; min-height: 0; container-type: inline-size; } /* cards fan to fit this column, not the screen */
+  .tablecol .actions { grid-column: 2; grid-row: 3; flex-wrap: nowrap; gap: 8px; padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); }
+  .tablecol .actions .btn { flex: 1 1 0; min-width: 0; padding-inline: .4rem; font-size: .84rem; white-space: nowrap; }
+}

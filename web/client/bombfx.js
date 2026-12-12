@@ -6,7 +6,9 @@
 import { cardSvg } from "./cards-svg.js";
 import { RANK_NAMES, rankOf } from "/engine/cards.js";
 
-export const BOMB_FX = ["nuke", "flip", "crack"];
+// In rotation (a real bomb picks one at random; the header 💥 previews them in turn). "flip" is benched, not deleted:
+// bombFx("flip", …) still works, and putting it back in this list brings it back.
+export const BOMB_FX = ["nuke", "crack"];
 const INK = "#2e2c33";
 const NUKE = `<svg viewBox="0 0 40 80" aria-hidden="true"><g stroke="${INK}" stroke-width="2" stroke-linejoin="round">
   <path d="M8 52L1 70L11 64ZM32 52L39 70L29 64ZM16 64L20 78L24 64Z" fill="#c9392f"/>
