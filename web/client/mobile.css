@@ -201,15 +201,25 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   .home .field > span, .home .field > legend { margin-bottom: 4px; }
   html:root .home .panel input, html:root .home .panel .btn, html:root .home .seg span, html:root .home .panel .dd-btn { min-height: 44px; }
 }
-/* Phone home, standing up: the title row spans the screen; the title takes the width it needs and the demo table the
-   rest, less 18px for its left seat chip, which stands out past the table's edge (sized only by the screen, the table
-   let that chip run into the title). */
+/* Phone home, standing up: a header row. On the left, from the top: the theme toggle (named, as a pill), then the logo,
+   flush with the panel's left edge and big; on the right the demo table (cards dealt onto it), from the top of the
+   row, a little under the space left (its seat chips stand out past its rim). */
 @media (max-width: 860px) and (orientation: portrait) {
-  html:root .hero { grid-template-columns: auto minmax(0, 1fr); align-self: stretch; }
-  html:root .home .demo { justify-self: end; width: min(100% - 27px, 34vw, 190px); margin-right: 9px; } /* the right chip stands out too */
+  html:root body:has(.home) .skinbtn { top: 10px; min-height: 34px; padding: .2rem .8rem .2rem .55rem; }
+  html:root body:has(.home) .skinbtn span { display: inline; }
+  html:root .home .panel.tabbed { align-self: stretch; } /* full width on every tab, not just tabs whose content fills it */
+  html:root .hero { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto; column-gap: 10px; align-self: stretch; }
+  html:root .hero .kick { grid-column: 1; grid-row: 2; align-self: end; margin: 0 0 2px; }
+  html:root .hero h1 { grid-column: 1; grid-row: 3; align-self: end; margin: 0 0 6px; font-size: clamp(2.8rem, 12.5vw, 5rem); }
+  html:root .home .demo { grid-column: 2; grid-row: 1 / 4; justify-self: end; align-self: start; width: min(100% - 20px, 36vw, 200px); margin: 6px 10px 8px 0; }
 }
 @media (max-width: 860px) and (orientation: portrait) and (max-height: 760px) {
-  html:root .home .demo { width: min(100% - 27px, 28vw, 130px); }
+  html:root .hero h1 { font-size: clamp(2.5rem, 11vw, 4rem); }
+  html:root .home .demo { width: min(100% - 20px, 30vw, 120px); }
+}
+@media (max-width: 860px) and (orientation: portrait) and (max-height: 700px) {
+  html:root .hero h1 { font-size: clamp(2.4rem, 10.5vw, 3.4rem); }
+  html:root .home .demo { width: min(100% - 20px, 84px); margin-bottom: 4px; } /* the Play tab, Join box included, still fits */
 }
 /* notices (like "won't count toward ranked") clear the tab bar, as errors already do */
 @media (max-width: 860px), (orientation: landscape) and (max-height: 500px) { html:root body:has(.home) #notice { z-index: 70; bottom: calc(84px + env(safe-area-inset-bottom)); } }
