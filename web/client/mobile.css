@@ -298,3 +298,6 @@ body:has(.rvscreen) header.top, #screen:has(.rvscreen) > .topmeta { display: non
 }
 @media (max-width: 860px) and (max-height: 660px) { .joinbox { margin-top: 6px; } }
 @media (orientation: landscape) and (max-height: 500px) { #pane-play > .field, #pane-play > fieldset, #pane-play > .setrow { margin-bottom: 8px; } }
+
+/* The camera is picked in game settings; the home page has no camera button. */
+body:has(.home) #cam { display: none; }
