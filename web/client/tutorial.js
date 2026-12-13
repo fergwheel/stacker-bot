@@ -96,7 +96,7 @@ export const TIPS = {
 // tab: the step is done once that tab is open. tap: the step waits for a tap instead.
 export const TOUR = [
   { at: '[data-act="create"]', say: "Start a game here", tab: "play", tap: true },
-  { at: "#tab-join", say: "Got a table code? Tap Join", tab: "join" },
+  { at: ".joinbox", say: "Got a table code? Join here", tab: "play", tap: true },
   { at: "#tab-friends", say: "Tap Friends to play together", tab: "friends" },
   { at: "#tab-ranks", say: "Tap Ranks for the leaderboard", tab: "ranks" },
   { at: "#tab-profile", say: "Tap Profile for your stats", tab: "profile" },

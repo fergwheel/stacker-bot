@@ -177,7 +177,7 @@ export function seatBanner({ code, here, name, lobby, pending }) {
 
 // Home: hero on the left, one tabbed panel on the right. Every pane sits in the same grid cell, so the panel
 // is as tall as its tallest pane and switching tabs never moves the page.
-export const TABS = ["play", "join", "friends", "ranks", "profile", "learn"];
+export const TABS = ["play", "friends", "ranks", "profile", "learn"]; // Join lives on Play, in a box under Start a table
 // 24x24 line icons, shown on the phone's bottom tab bar (hidden in the web switch).
 const TAB_ICON = { play: '<path d="M8 5.5v13l10-6.5z"/>', join: '<path d="M10 4h8v16h-8M4 12h10M11 8.5 14.5 12 11 15.5"/>', friends: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2c2.6-.3 4.8 1.2 5.5 4.3"/>',
   ranks: '<path d="M5 20V12M12 20V5M19 20v-6"/>', profile: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/>', learn: '<path d="M4 5.5c3-1 5.5-1 8 1 2.5-2 5-2 8-1v13c-3-1-5.5-1-8 1-2.5-2-5-2-8-1zM12 6.5v13"/>' };
@@ -304,9 +304,8 @@ function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait
 <div class="row setrow"><label class="field"><span>Play to</span><input id="target" type="number" min="1" value="${esc(target)}"></label>
 <label class="field"><span>Time per move</span><select id="clock" class="clock">${[0, 10, 15, 20, 30, 45, 60].map((v) => `<option value="${v}"${String(v) === String(clock) ? " selected" : ""}>${v ? v + " seconds" : "No limit"}</option>`).join("")}</select></label>
 <label class="field"><span>Bot thinking time</span><select id="botwait" class="clock">${[["1", "1 second"], ["3-5", "3 to 5 seconds"], ["6-8", "6 to 8 seconds"]].map(([v, t]) => `<option value="${v}"${v === botWait ? " selected" : ""}>${t}</option>`).join("")}</select></label></div>
-<div class="row">${btn("create", "Start a table", { pending })}</div>${ferr(err, "create")}`,
-    join: `${nameField("jname", name, err)}
-<div class="row"><label class="field"><span>Table code</span><input id="code" value="${esc(code)}" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="PATIO7"${err.at === "code" ? ' aria-invalid="true"' : ""}></label>${btn("join", "Join", { pending })}</div>${ferr(err, "code")}`,
+<div class="row">${btn("create", "Start a table", { pending })}</div>${ferr(err, "create")}
+<section class="joinbox" aria-label="Join a table"><label class="field"><span>Got a table code? Join it</span></label><div class="row"><input id="code" value="${esc(code)}" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Table code" aria-label="Table code"${err.at === "code" ? ' aria-invalid="true"' : ""}>${btn("join", "Join", { pending, cls: "ghost" })}</div>${ferr(err, "code")}</section>`,
     friends: friendsPane(friends, err, openRow, myTable),
     ranks: board === undefined ? `<p class="aside">Loading…</p>`
       : `${top.length ? `<table class="standings board mini"><tbody>${top.map(row).join("")}${mine && !top.includes(mine) ? `<tr class="me gap"><td class="num">${board.indexOf(mine) + 1}</td><td>${esc(mine.name)}</td><td class="num">${mine.rating}</td></tr>` : ""}</tbody></table>`

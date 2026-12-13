@@ -904,7 +904,7 @@ function drawScreen() {
   const fin = $("fname"), fname = fin?.value, ffocus = fin && document.activeElement === fin && [fin.selectionStart, fin.selectionEnd]; // a half-typed friend name survives list pushes
   screen.innerHTML = r.lobbyCode
     ? joinHtml({ code: r.lobbyCode, name: form.name, pending: S.pending, peek: S.peek, mine: code === r.lobbyCode || S.peek?.yours >= 0, banner: code === r.lobbyCode ? "" : banner, err })
-    : homeHtml({ ...form, pending: S.pending, banner, err, tab: (S.tab = err.at === "code" ? "join" : err.at === "create" ? "play" : S.tab), fresh: performance.now() - S.tabAt < 250, board: S.board, profile: S.profile, friends: S.friends, from: S.tabFrom, openRow: S.openRow, myTable: tableCode() });
+    : homeHtml({ ...form, pending: S.pending, banner, err, tab: (S.tab = err.at === "code" || err.at === "create" ? "play" : S.tab), fresh: performance.now() - S.tabAt < 250, board: S.board, profile: S.profile, friends: S.friends, from: S.tabFrom, openRow: S.openRow, myTable: tableCode() });
   // the thumb was drawn at the last tab; move it two frames later so the slide plays across the re-render
   const tabsEl = screen.querySelector(".home .tabs"), tabNow = TABS.indexOf(S.tab);
   if (tabsEl && S.tabFrom !== S.tab) requestAnimationFrame(() => requestAnimationFrame(() => tabsEl.style.setProperty("--i", tabNow)));
