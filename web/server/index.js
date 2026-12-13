@@ -17,7 +17,8 @@ import { scenarioState, validateScenario } from "../engine/scenario.js";
 import { BOT_NAMES as TUTOR_NAMES, DEALS as TUTOR_DEALS, SCRIPTS as TUTOR_SCRIPTS } from "../client/tutorial.js";
 import { isEmote, isPhrase, isCustom, isText, NUTS } from "../client/emote.js";
 import { openGames } from "./games.js";
-import { openLeaderboard } from "./leaderboard.js";
+import { ahead, openLeaderboard } from "./leaderboard.js";
+import { openLocker } from "./locker.js";
 import { makePusher } from "./push.js";
 import { unsafeName, maskText } from "./names.js";
 import { netAgentsFromManifest } from "./netBot.js";
@@ -195,8 +196,10 @@ const withTimeout = (promise) => {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 };
 
-export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS } = {}) {
+export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS, lockerFile, crateRandom = Math.random } = {}) {
   const games = openGames(gamesFile);
+  // Crates, unlocks and looks (server/locker.js). By default next to the results file; none in memory-only runs.
+  const locker = openLocker(lockerFile !== undefined ? lockerFile : resultsFile ? path.join(path.dirname(resultsFile), "lockers.jsonl") : null);
   const board = openLeaderboard(resultsFile, [...Object.keys(agents), BOT_NAME, ...Object.values(rankedBots)],
     Object.fromEntries(Object.entries(rankedBots).map(([agent, name]) => ["bot:" + agent, name])), SEASON, now);
   // A failed write here must not take the server (and every live table) down.
@@ -264,7 +267,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     rated: rated(l),
     moveSecs: moveSecs(l),
     botWait: l.botWait,
-    seats: l.seats.map((s) => ({ kind: s.kind, name: s.name, lb: (s.kind === "human" && s.pid && board.nameOf(s.pid)) || null, agent: s.agent ?? null, connected: s.kind === "bot" ? true : s.kind === "human" && !!s.ws })),
+    seats: l.seats.map((s) => ({ kind: s.kind, name: s.name, lb: (s.kind === "human" && s.pid && board.nameOf(s.pid)) || null, agent: s.agent ?? null, look: (s.kind === "human" && s.pid && locker.lookOf(s.pid)) || null, deck: (s.kind === "human" && s.pid && locker.cardsOf(s.pid)) || null, connected: s.kind === "bot" ? true : s.kind === "human" && !!s.ws })),
     scores: [...l.scores],
     handNumber: l.handNumber,
     watchers: l.watchers.size,
@@ -577,6 +580,19 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     const lost = matchWinner === null ? [] : l.seats.flatMap((s, i) => (dq(s) ? [i] : []));
     if (lost.length) l.lastOver.lost = lost;
     if (matchWinner !== null) for (const s of l.seats) (s.dq = false), (s.awayFrom = 0); // the next match counts afresh
+    // Crates: first place gets a winner's crate, second a runner-up crate (ties share), for people with a pid, in a
+    // finished normal match. A disqualified seat gets none. lastOver.crates tells the table who got what.
+    if (matchWinner !== null && !l.scenario && !l.tutorial) {
+      const crates = l.seats.flatMap((s, i) => {
+        if (s.kind !== "human" || !s.pid || lost.includes(i)) return [];
+        const above = l.scores.filter((_, j) => ahead(l.scores, lost, j, i)).length;
+        const tier = above === 0 ? "win" : above === 1 ? "second" : null;
+        if (!tier) return [];
+        locker.grant(s.pid, tier, now());
+        return [{ seat: i, tier }];
+      });
+      if (crates.length) l.lastOver.crates = crates;
+    }
     if (matchWinner !== null && !l.scenario && l.seats.some((s) => s.kind === "human" && s.pid)) {
       l.lastOver.ratings = board.record({
         rated: rated(l),
@@ -1130,7 +1146,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     const v = Number(new URL(req.url, "http://x").searchParams.get("v") ?? 1);
     if (!(v >= MIN_CLIENT_VERSION)) { sendTo(ws, { type: "outdated", min: MIN_CLIENT_VERSION }); return ws.close(); }
     ws.binding = null;
-    sendTo(ws, { type: "hello", agents: Object.keys(agents), models, build: BUILD });
+    sendTo(ws, { type: "hello", agents: Object.keys(agents), models, build: BUILD, locker: true });
     ws.on("error", () => {});
     ws.on("close", () => {
       unwatch(ws);
@@ -1158,6 +1174,22 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         if (m.type === "leaderboard") return sendTo(ws, { type: "leaderboard", ...seasonMsg(), rows: board.top(typeof m.pid === "string" ? m.pid : null, 100, m.all === true ? 0 : BOARD_MIN_MATCHES) });
         if (m.type === "player") return sendTo(ws, { type: "player", ask: m.name, ...((typeof m.name === "string" && board.player(m.name)) || { missing: true }) });
         if (m.type === "profile") return typeof m.pid === "string" ? sendTo(ws, profileMsg(m.pid)) : fail(ws, "bad pid");
+        // Locker (PROTOCOL.md, "Locker"): your crates, unlocks and look; open a crate; wear a look.
+        if (m.type === "locker" || m.type === "openCrate" || m.type === "setLook") {
+          if (typeof m.pid !== "string" || m.pid.length < 8 || m.pid.length > 64) return fail(ws, "bad pid");
+          if (m.type === "openCrate") {
+            const r = locker.open(m.pid, m.tier, crateRandom, now());
+            if (r.error) return fail(ws, r.error);
+            return sendTo(ws, { type: "locker", ...locker.get(m.pid), opened: { tier: m.tier, item: r.item } });
+          }
+          if (m.type === "setLook") {
+            if (!m.look || typeof m.look !== "object" || JSON.stringify(m.look).length > 2000 || (m.cards != null && (typeof m.cards !== "object" || JSON.stringify(m.cards).length > 500))) return fail(ws, "bad look");
+            locker.setLook(m.pid, m.look, m.cards);
+            // Tables this person sits at show the new look now.
+            for (const l of lobbies.values()) if (!l.dead && l.seats.some((s) => s.kind === "human" && s.pid === m.pid)) sendLobby(l);
+          }
+          return sendTo(ws, { type: "locker", ...locker.get(m.pid) });
+        }
         // Profile edits: your season name (once a season) and your personal table code. Both answer with the fresh profile.
         if (m.type === "rename") {
           if (typeof m.pid !== "string") return fail(ws, "bad pid");

@@ -110,7 +110,9 @@ function jitter(seed) {
   return () => { t = (t + 0x6d2b79f5) >>> 0; let x = Math.imul(t ^ (t >>> 15), 1 | t); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 }
 // land: ms since the top play arrived (null: no animation). It slides in from the seat that played it.
-function pileHtml(pile, land, me = 0, n = 4) {
+// decks: each seat's card sets (lobby seat.deck): a play is drawn in its player's sets, so everyone sees them.
+// you: your own seat, drawn with your sets as you have them now (they reach the server a moment later).
+function pileHtml(pile, land, me = 0, n = 4, decks = [], you = null) {
   return pile.map((p, k) => {
     const top = k === pile.length - 1;
     const r = jitter(p.cards[0] * 31 + k);
@@ -121,7 +123,7 @@ function pileHtml(pile, land, me = 0, n = 4) {
       const [x, y] = flat((p.seat - me + n) % n, n);
       from = `;--fx:${(x - 50).toFixed(1)}cqw;--fy:${(y - 48).toFixed(1)}cqw;--el:${Math.round(land)}ms`;
     }
-    return `<div class="play${top ? " top" : " old"}${from ? " land" : ""}${from && p.fx ? ` fx-${p.fx}` : ""}" style="--dx:${dx.toFixed(1)}px;--dy:${dy.toFixed(1)}px;--rot:${rot.toFixed(1)}deg;z-index:${k}${from}">${cardsHtml(p.cards)}</div>`;
+    return `<div class="play${top ? " top" : " old"}${from ? " land" : ""}${from && p.fx ? ` fx-${p.fx}` : ""}" style="--dx:${dx.toFixed(1)}px;--dy:${dy.toFixed(1)}px;--rot:${rot.toFixed(1)}deg;z-index:${k}${from}">${cardsHtml(p.cards, { themes: p.seat === you ? undefined : decks[p.seat] ?? {} })}</div>`;
   }).join("");
 }
 
@@ -316,7 +318,7 @@ function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait
     profile: profile === undefined ? `<p class="aside">Loading…</p>`
       : `<p class="pname">${esc(profile.name ?? name ?? "") || "You"}${profile.rating === null ? ' <span class="tag">unranked</span>' : ""}</p>${statsHtml(profile)}
 ${profile.recent.length ? `<ol class="recent">${profile.recent.slice(0, 2).map(recentLi).join("")}</ol>` : ""}
-<div class="actions start"><a class="btn ghost" href="#profile">Full profile</a><a class="btn ghost" href="#games">Past games</a></div>`,
+<div class="actions start"><a class="btn ghost" href="#profile">Full profile</a><a class="btn ghost" href="#locker">Locker</a><a class="btn ghost" href="#games">Past games</a></div>`,
     learn: `<div class="learn"><a href="#howto"><b>How to play</b><span>The rules in seven short steps, with real cards.</span></a>
 ${banner ? "" : `<a href="#scenario="><b>Practice</b><span>Set up any position and see what the bot would play.</span></a>`}</div>`,
   };
@@ -355,7 +357,7 @@ export function profileHtml(p, pid, codeErr = "", saved = null) {
     : `<div class="pcol"><p class="pname">${esc(p.name ?? "") || "You"}${p.bot ? ` <span class="tag">bot</span>` : ""}</p>${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}${statsHtml(p, you)}</div>
 <div class="pcol">${p.recent.length ? `<h3 class="kick">Last ${p.recent.length === 1 ? "match" : `${p.recent.length} matches`}</h3><ol class="recent">${p.recent.map(recentLi).join("")}</ol>` : `<p class="aside">No finished matches yet.</p>`}</div>`;
   const nav = you
-    ? `<a class="btn ghost" href="#">Home</a><a class="btn ghost" href="#games">Past games</a><a class="btn ghost" href="#leaderboard">Leaderboard</a>`
+    ? `<a class="btn ghost" href="#">Home</a><a class="btn" href="#locker">Locker</a><a class="btn ghost" href="#games">Past games</a><a class="btn ghost" href="#leaderboard">Leaderboard</a>`
     : `<a class="btn ghost" href="#">Home</a><a class="btn ghost" href="#leaderboard">Leaderboard</a><a class="btn ghost" href="#profile">You</a>`;
   // Laptop: the page spans the screen, the main panel splits stats | matches, your settings sit in a side column (extras.css).
   const panel = `<div class="narrow profilepage${you ? " you" : ""}"><section class="panel pmain"><h2>${you ? "Profile" : "Player"}</h2><div class="pgrid">${body}</div><div class="actions start">${nav}</div></section>`;
@@ -566,7 +568,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     return [0, 1, 2].map((k) => `<span class="fly" style="--tx:${(x - 50).toFixed(1)}cqw;--ty:${(y - 50).toFixed(1)}cqw;--d:${(k * n + i) * 40}ms">${cardBackSvg()}</span>`).join("");
   }).join("");
   const deck = dealt === null ? "" : `<div class="deck" style="${el}" aria-hidden="true">${cardBackSvg()}${cardBackSvg()}${cardBackSvg()}${flies}</div>`;
-  const center = `${messHtml(seedOf(lobby.code), 11)}${deck}<div class="pile">${pileHtml(plays, land, me, n)}</div>`;
+  const center = `${messHtml(seedOf(lobby.code), 11)}${deck}<div class="pile">${pileHtml(plays, land, me, n, lobby.seats.map((s) => s.deck), you)}</div>`;
 
   const hist = st.history.slice(-history);
   const start = st.history.length - hist.length;
@@ -574,8 +576,9 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   // Newest first. The newest row slides in while its play lands.
   const log = hist.map((h, k) => `<li value="${start + k + 1}" class="${[k === hist.length - 1 && "cur", k === hist.length - 1 && land !== null && "fresh", starts.has(start + k) && "newround"].filter(Boolean).join(" ")}"${k === hist.length - 1 && land !== null ? ` style="--el:${Math.round(land)}ms"` : ""}><span>${esc(name(h.seat))}</span>${h.action === "pass" ? "<em>pass</em>" : `<span class="mini">${cardsHtml(h.action, { small: true })}</span>`}</li>`).reverse().join("");
 
-  // Watching, cards are for looking at: no data-card, so nothing selects them.
-  const button = (id) => watch ? `<span class="cbtn${gs.has(id) ? " gs" : ""}" style="--i:${myHand.indexOf(id)}" role="img" aria-label="${cardName(id)}">${cardSvg(id)}</span>`
+  // Watching, cards are for looking at: no data-card, so nothing selects them. A hand is drawn in its owner's card sets.
+  const themes = me === you ? undefined : lobby.seats[me]?.deck ?? {};
+  const button = (id) => watch ? `<span class="cbtn${gs.has(id) ? " gs" : ""}" style="--i:${myHand.indexOf(id)}" role="img" aria-label="${cardName(id)}">${cardSvg(id, { themes })}</span>`
     : `<button type="button" class="cbtn${gs.has(id) ? " gs" : ""}" style="--i:${myHand.indexOf(id)}" data-card="${id}" aria-pressed="${selected.has(id)}" aria-label="${cardName(id)}">${cardSvg(id, { selected: selected.has(id) })}</button>`;
   // Big hands split into two overlapping rows on narrow screens (CSS keeps one row when there is room).
   const half = myHand.length >= 14 ? Math.ceil(myHand.length / 2) : myHand.length;

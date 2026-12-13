@@ -3,6 +3,12 @@
 // (so a fanned or overlapped card still shows its rank), center pip or face letter.
 
 import { BAD_DECK, RANK_NAMES, SUIT_SYMBOLS, cardText, deckOf, rankOf, suitOf } from "/engine/cards.js";
+import { CARD_ART_CSS, themedCenter } from "./card-art.js";
+
+// The face-card sets this player has equipped, one theme (or null) per suit (cosmetics.js). Your own sets draw
+// every card you see, whoever holds it. setCardThemes() is called when your locker loads or changes.
+let THEMED = { 0: null, 1: null, 2: null, 3: null };
+export const setCardThemes = (t) => { THEMED = { ...THEMED, ...t }; };
 
 const rankName = (c) => RANK_NAMES[rankOf(c)];
 
@@ -25,7 +31,8 @@ export const cardName = (id) => cardText(id).replace("'", "") + (deckOf(id) === 
 
 // One card face as an <svg> string. The element carries data-card="<id>" for click handling.
 // options: selected (outlined), dim (greyed, e.g. placed elsewhere), small (log rows: bigger index, no pip).
-export function cardSvg(id, { selected = false, dim = false, small = false } = {}) {
+// themes: override the equipped sets (the locker's previews).
+export function cardSvg(id, { selected = false, dim = false, small = false, themes = THEMED } = {}) {
   const r = rankOf(id);
   const rank = RANK_NAMES[r];
   const suit = SUIT_SYMBOLS[suitOf(id)];
@@ -45,7 +52,9 @@ export function cardSvg(id, { selected = false, dim = false, small = false } = {
   const ix = (extra = "") =>
     `<g ${extra}><text class="rk" x="5" y="${17 * big}" font-size="${(rank === "10" ? 14 : 16) * big}">${rank}</text>` +
     `<text class="su" x="5.5" y="${30 * big + (small ? 3 : 0)}" font-size="${12 * big}">${suit}</text></g>`;
-  const center = small ? "" : FACES.has(r)
+  const theme = !small && r >= 8 ? themes[suitOf(id)] : null;
+  if (theme) classes.push("themed", `r${rank}`);
+  const center = small ? "" : theme ? themedCenter(theme, r, suitOf(id)) : FACES.has(r)
     ? `<text class="face" x="31" y="55" text-anchor="middle" font-size="30">${rank}</text>`
     : `<text class="pip" x="31" y="57" text-anchor="middle" font-size="${rank === "A" ? 34 : 26}">${suit}</text>`;
   return (
@@ -81,4 +90,4 @@ export const CARD_CSS = `
 .decks2 .card .cf { stroke: none; } .decks2 .card.selected .rim { stroke: #dca457; }
 .card.dim { opacity: .32; }
 .card.back .back-fill { fill: #5a3028; } .card.back .back-door { fill: #6e3a30; stroke: #dca457; stroke-width: 1; }
-`;
+${CARD_ART_CSS}`;

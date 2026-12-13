@@ -7,6 +7,7 @@ import { SCRIPTS, TIPS, TOUR } from "./tutorial.js";
 import { onTipAct, showTip } from "./coach.js";
 import { CARD_CSS, cardSvg } from "./cards-svg.js";
 import { BOMB_FX, bombFx } from "./bombfx.js";
+import { crateNote, lockerHtml, lockerOpen, onLocker, onLockerClick } from "./locker.js";
 import { CUSTOM, DEFAULT_EMOJI, emoteMs, isCustom, isEmote, isPhrase, isSaid, isText, parseFavs, PHRASES, serializeFavs, toggleFav } from "./emote.js";
 import { clearSession, createNet, inApp, isLive, loadSession, saveSession, serverOrigin, unlive } from "./net.js";
 import { CAMS, GUIDES, TABS, esc, invitesHtml, isRankedSetup, boardHtml, gamesHtml, handOverHtml, homeHtml, profileHtml, howtoHtml, joinHtml, keepReview, lobbyHtml, seatBanner, seasonNameHtml, tableHtml, updateHtml } from "./render.js";
@@ -15,6 +16,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>${CARD_CSS}</style>`);
 
 const HOLD_MS = 1600; // the last play of a hand stays on the table this long before the results
 const LAND_MS = 700; // a play slides from its seat onto the pile
+const PILE_FX_MS = 2600; // the top play keeps its landing clock this long: a themed 2 animates after it lands (card-art.js)
 const FX_MS = 1500; // a seat's move animation on its avatar (camera views)
 const TYPING_MS = 8000; // a typing bubble with no word from that seat after this long goes away
 const HOLD_PASS_MS = 650; // hold Pass this long, off your turn, to queue a pass for your next turn
@@ -225,6 +227,7 @@ function toggleFriendRow(name) {
   }
 }
 addEventListener("click", (e) => !e.target.closest?.('.seatmenu, [data-act="seatMenu"]') && closeMenu());
+addEventListener("lockerchange", () => render()); // the crate overlay equipped something
 addEventListener("keydown", (e) => e.key === "Escape" && closeMenu());
 // Mute is kept by leaderboard name, so it follows the person from table to table (their table name when they have none).
 const muteKey = (seat) => { const s = S.lobby?.seats[seat]; return s ? s.lb ?? s.name : null; };
@@ -363,6 +366,9 @@ const net = createNet({
       if (String(S.agents) !== String(m.agents)) shown = null; // remount the editor so its bot picker gets the list
       S.agents = m.agents;
       S.models = m.models ?? [];
+      // Your look and card sets, on every connect: your hand and plays wear them. Only a server that has lockers
+      // says so (an older one would answer "unknown message type").
+      if (m.locker) lockerOpen((x) => net.send({ ...x, pid }));
       startTutorial();
     } else if (m.type === "joined") {
       if (S.joined?.code !== m.code) S.handScores.clear(), S.invited.clear();
@@ -423,6 +429,8 @@ const net = createNet({
       const again = S.over && JSON.stringify(S.over.record) === JSON.stringify(m.record);
       S.over = m; S.selected.clear(); S.error = "";
       if (again) return render();
+      const crate = m.crates?.find((c) => c.seat === S.joined?.seat);
+      if (crate) crateNote(crate.tier); // you placed first or second: a crate is waiting in your Locker
       scoreMyHand(m.record);
       S.revealAt = performance.now();
       S.final = S.st ? finalState(S.st, m.record) : null;
@@ -467,6 +475,8 @@ const net = createNet({
       S.season = { season: m.season, seasonEnds: m.seasonEnds };
     } else if (m.type === "player") {
       S.player = m;
+    } else if (m.type === "locker") {
+      onLocker(m);
     } else if (m.type === "profile") {
       if (S.friends && S.friends.name !== m.name) net.send({ type: "friends", pid }); // a new name: friends can find you now
       S.profile = m;
@@ -546,6 +556,7 @@ const route = () => {
   if (h === "#leaderboard") return { board: true };
   if (h === "#profile") return { profile: true };
   if (h === "#games") return { games: true };
+  if (h === "#locker") return { locker: true };
   if (h.startsWith("#player=")) return { player: decodeURIComponent(h.slice(8)) };
   const lobbyCode = h.startsWith("#lobby=") ? h.slice(7).toUpperCase() : null;
   return { lobbyCode, home: !lobbyCode };
@@ -707,6 +718,7 @@ function screenKind() {
   if (r.howto) return "howto";
   if (r.board) return "board";
   if (r.profile) return "profile";
+  if (r.locker) return "locker";
   if (r.player) return "player";
   if (r.games) return "games";
   const { lobby, joined } = S;
@@ -786,6 +798,11 @@ function drawScreen() {
     S.justSaved = null;
     return;
   }
+  if (r.locker) {
+    shown = null;
+    screen.innerHTML = lockerHtml();
+    return;
+  }
   if (r.player) {
     shown = null;
     screen.innerHTML = profileHtml(S.player?.ask === r.player ? S.player : undefined, null);
@@ -854,7 +871,7 @@ function drawScreen() {
         lobby, st: ending ? S.final : st, selected: S.selected, ...(ending ? { canPlay: false, canPass: false } : legality()), pending: S.pending,
         pile: ending ? [...S.pile, { seat: S.final.tableSeat, cards: S.final.table.cards }].slice(-6) : st.table || performance.now() < S.holdUntil ? S.pile : [], autoPass: S.autoPass, combos: S.combos, order: S.order, passAll: S.passAll,
         sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: SKINS, skin: root.dataset.skin ?? "", cam: root.dataset.cam ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
-        land: performance.now() - S.landAt < LAND_MS ? performance.now() - S.landAt : null,
+        land: performance.now() - S.landAt < PILE_FX_MS ? performance.now() - S.landAt : null,
         dealt: !ending && dealt < 2500 ? dealt : null, ending: ending ? sinceReveal : null,
         watch: S.view !== null && st.hands ? { view: S.view, you: joined.seat } : null,
       })));
@@ -1091,6 +1108,7 @@ screen.addEventListener("click", (e) => {
   }
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (!act) return;
+  if (onLockerClick(act, e.target.closest("[data-act]"))) return render();
   if (act === "emote") return emotePicker(emotePop.hidden);
   if (act === "seatMenu" || act === "mute" || act === "report") {
     const seat = Number(e.target.closest("[data-seat]").dataset.seat), k = muteKey(seat);
