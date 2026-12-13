@@ -219,7 +219,7 @@ test("no card leaks: states to a seat hold only its own cards or already-played 
   const over = await host.type("handOver");
   await other.type("handOver");
 
-  const NOT_CARDS = new Set(["seat", "turn", "thinking", "clockMs", "tableSeat", "cardsLeft", "finishOrder", "numDecks", "groupSize", "numRanks"]);
+  const NOT_CARDS = new Set(["seat", "turn", "thinking", "clockMs", "thinkMs", "tableSeat", "cardsLeft", "finishOrder", "numDecks", "groupSize", "numRanks"]);
   const cardsIn = (value, key = "", out = []) => {
     if (NOT_CARDS.has(key)) return out;
     if (typeof value === "number") out.push(value);

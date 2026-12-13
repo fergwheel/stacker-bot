@@ -532,7 +532,7 @@ export function roundStarts(history, cardsLeft) {
 
 // pile: [{ seat, cards }] plays of the current trick, oldest first (tracked by app.js); land: animate the top play.
 // ending: ms since the hand ended (its last play is on the table), else null.
-export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, sheetEl = 0, pmEl = null, pile = [], land = null, history = 24, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
+export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, thinkLeft = null, thinkTotal = null, sheetEl = 0, pmEl = null, pile = [], land = null, history = 24, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
   // watch (spectate): { view: the seat drawn at the bottom with its hand open, you: your own seat or null }.
   const n = lobby.seats.length;
   const me = watch ? watch.view : st.seat;
@@ -615,15 +615,18 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     ? `<span class="pm pass${pmNew(k)}"><small>${k + 1}</small><em>Pass</em></span>`
     : `<span class="pm${pmNew(k)}"><small>${k + 1}</small><span class="mini">${cardsHtml(p, { small: true })}</span></span>`).join("")}<button type="button" class="pmx" data-act="unpremove" aria-label="Cancel ${premoves.length > 1 ? "all premoves" : "the premove"}">✕</button></div>` : "";
   // The move clock: a bar across the table column, between your seat and your premoves, that drains to the left as
-  // the turn runs out (amber on your turn, red near the end, gray on anyone else's). On a timed table it stays up every
-  // turn: a bot's turn has no clock, so there it stands full and gray. clockLeft: ms left now; the bar starts at that
-  // share of the move time (a longer wait, like a solo table's, starts full) and a CSS animation drains it from there
-  // over the ms left (--l0, --rem), so a redraw restarts it in the same place; app.js keeps the seconds counting.
+  // the turn runs out: amber on your turn (red near the end), gray on anyone else's. On a timed table it stays up
+  // every turn: a bot's turn drains over its thinking time (thinkLeft of thinkTotal). When auto-pass (or "pass every
+  // turn") is about to pass for you, your clock never starts: the bar stands full and gray. The bar starts at the share
+  // left and a CSS animation drains it from there over the ms left (--l0, --rem), so a redraw restarts it in the same
+  // place; app.js keeps your seconds counting.
   const total = (lobby.moveSecs || 0) * 1000;
-  const frac = clockLeft == null || !total ? 1 : Math.max(0, Math.min(1, clockLeft / total));
-  const run = clockLeft == null ? "" : ` run" style="--l0:${frac.toFixed(4)};--rem:${Math.round(clockLeft)}ms`;
+  const passing = mine && ((passAll && canPass) || (autoPass && stuck));
+  const [left, of] = passing ? [null, 0] : clockLeft != null ? [clockLeft, total] : thinkLeft != null && thinkTotal ? [thinkLeft, thinkTotal] : [null, 0];
+  const frac = left == null || !of ? 1 : Math.max(0, Math.min(1, left / of));
+  const run = left == null ? "" : ` run" style="--l0:${frac.toFixed(4)};--rem:${Math.round(left)}ms`;
   const turnbar = total && st.turn !== null && ending === null
-    ? `<div class="turnbar${mine ? " mine" : ""}${run}" id="turnclock" data-total="${total}" role="timer" aria-label="${mine ? "Your" : `${esc(name(st.turn))}'s`} time left"><i></i><b>${clockLeft == null ? "" : Math.ceil(clockLeft / 1000)}</b></div>` : "";
+    ? `<div class="turnbar${mine && !passing ? " mine" : ""}${run}" id="turnclock" data-total="${total}" role="timer" aria-label="${mine ? "Your" : `${esc(name(st.turn))}'s`} time left"><i></i><b>${clockLeft == null || passing ? "" : Math.ceil(clockLeft / 1000)}</b></div>` : "";
   // Top bar (the site header is hidden on the table): exit on the left, the logo, settings on the right. A phone held
   // upright also shows the last move under settings, which opens the game stats sheet (wide screens keep the panel).
   const lastH = st.history.at(-1);

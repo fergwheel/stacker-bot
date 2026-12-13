@@ -382,7 +382,9 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     if (seat !== g.state.turn) obs.openingCard = null;
     // Spectate: a seat already out this hand can no longer play, so it may see every hand.
     if (g.state.finishOrder.includes(seat)) obs.hands = clone(g.state.hands);
-    return { type: "state", ...obs, turn: g.state.turn, thinking: l.thinking, sweep: !!l.sweeping, clockMs: l.turnEnds ? Math.max(0, l.turnEnds - Date.now()) : null };
+    // thinkMs: [ms left, ms in all] of the bot thinking now, so the turn bar can count its turn down too
+    const thinkMs = l.thinking !== null && l.thinkEnds ? [Math.max(0, l.thinkEnds - Date.now()), l.thinkTotal] : null;
+    return { type: "state", ...obs, turn: g.state.turn, thinking: l.thinking, sweep: !!l.sweeping, clockMs: l.turnEnds ? Math.max(0, l.turnEnds - Date.now()) : null, thinkMs };
   };
   const sendState = (l, seat) => {
     const s = l.seats[seat];
@@ -674,10 +676,13 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
           await sleep(2 * botDelayMs); // the deal animation runs about 2s
           if (closed || l.dead || l.game !== g || g.state.turn !== seat) continue;
         }
-        l.thinking = seat;
-        sendStates(l);
         const [lo, hi] = l.tutorial ? TUTOR_WAITS[scriptedAction(l) ? "scripted" : "free"] : BOT_WAITS[l.botWait] ?? BOT_WAITS["3-5"];
-        await sleep((lo + Math.random() * (hi - lo)) * botDelayMs); // Math.random, not random: that one feeds the deals
+        const wait = (lo + Math.random() * (hi - lo)) * botDelayMs; // Math.random, not random: that one feeds the deals
+        l.thinking = seat;
+        l.thinkEnds = Date.now() + wait;
+        l.thinkTotal = Math.round(wait);
+        sendStates(l);
+        await sleep(wait);
         const actions = legalActions(g.state);
         let chosen = actions[0];
         const roll = calmRandom();
