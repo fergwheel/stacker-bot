@@ -201,6 +201,16 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   .home .field > span, .home .field > legend { margin-bottom: 4px; }
   html:root .home .panel input, html:root .home .panel .btn, html:root .home .seg span, html:root .home .panel .dd-btn { min-height: 44px; }
 }
+/* Phone home, standing up: the title row spans the screen; the title takes the width it needs and the demo table the
+   rest, less 18px for its left seat chip, which stands out past the table's edge (sized only by the screen, the table
+   let that chip run into the title). */
+@media (max-width: 860px) and (orientation: portrait) {
+  html:root .hero { grid-template-columns: auto minmax(0, 1fr); align-self: stretch; }
+  html:root .home .demo { justify-self: end; width: min(100% - 27px, 34vw, 190px); margin-right: 9px; } /* the right chip stands out too */
+}
+@media (max-width: 860px) and (orientation: portrait) and (max-height: 760px) {
+  html:root .home .demo { width: min(100% - 27px, 28vw, 130px); }
+}
 /* notices (like "won't count toward ranked") clear the tab bar, as errors already do */
 @media (max-width: 860px), (orientation: landscape) and (max-height: 500px) { html:root body:has(.home) #notice { z-index: 70; bottom: calc(84px + env(safe-area-inset-bottom)); } }
 /* phone on its side: the title and demo table stand to the left, the panel fills the right */
@@ -245,11 +255,18 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   html:root .lobbygrid .ring { width: min(100% - 70px, 100cqh - 96px, 420px); margin: 0; }
   .lobbygrid > div:not(.panel) { container-type: size; align-self: stretch; width: 100%; } /* size containment: it must be told its width */
 }
-/* Standing up, the table runs the screen's width (the side seats sit at its edges, inside it); the seat across lifts
-   a little so its bot picker clears the table code. */
+/* Standing up, the table runs the screen's width (the side seats sit at its edges, inside it). Your seat moves down
+   and the seat across moves up until both sit 8px clear of the table's edge: "You" below it, the across seat's bot
+   picker above it. A seat is a fixed size but the table scales, so each shift is a fixed part plus a share of the
+   table's width (a margin's % is that width). The table is also capped by height, so those seats fit above and below
+   it. Top-down draws a round table, taller than Seated's oval, so its seats go further out and the table is smaller. */
 @media (max-width: 700px) and (orientation: portrait) {
-  html:root .lobbygrid .ring { width: min(100% - 8px, (100cqh - 60px) * var(--ar, 1), 460px); }
-  html:root .lobbygrid :is(.ring[data-n="4"] .pod[data-pod="2"], .ring[data-n="2"] .pod[data-pod="1"]) { translate: 0 -16px; }
+  html:root .lobbygrid .ring { width: min(100% - 8px, (100cqh - 222px) * 2.15, 460px); }
+  html:root .lobbygrid :is(.ring[data-n="4"] .pod[data-pod="2"], .ring[data-n="2"] .pod[data-pod="1"]) { margin-top: calc(8.9% - 69px); }
+  html:root .lobbygrid .ring .pod.me { margin-top: calc(64px - 10.5%); }
+  html:root:not([data-cam]) .lobbygrid .ring { width: min(100% - 8px, (100cqh - 228px) / .7, 460px); }
+  html:root:not([data-cam]) .lobbygrid :is(.ring[data-n="4"] .pod[data-pod="2"], .ring[data-n="2"] .pod[data-pod="1"]) { margin-top: calc(-69px - 2%); }
+  html:root:not([data-cam]) .lobbygrid .ring .pod.me { margin-top: calc(59px - 2.75%); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   html:root .lobbygrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 16px; height: calc(100svh - 92px - env(safe-area-inset-bottom)); }
