@@ -82,18 +82,23 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
 .mchat svg { width: 23px; height: 23px; }
 .tablecol { display: flex; flex-direction: column; min-height: calc(100svh - 64px - env(safe-area-inset-top)); }
 /* the table takes the height left over above the hand: ring height = width / --ar, so width = that height × --ar */
-.tablecol .ring { width: min(100%, 860px, max(320px, calc((100svh - 292px) * var(--ar, 1)))); }
+.tablecol .ring { width: min(100%, 860px, max(320px, calc((100svh - 318px) * var(--ar, 1)))); } /* 318: the bars, the clock, the hand and the buttons */
 @media (min-width: 1300px) { body:has(.tablegrid) #screen { max-width: min(100vw, 88rem); } } /* big screens: room for a bigger table */
 /* the status line under the table is for screen readers only now; the turn clock is the bar on the left */
 .tablecol > .note { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tablecol > .handtop { margin-top: auto; }
-.turnbar { position: fixed; z-index: 4; left: 0; top: 64px; height: 50vh; width: 6px; border-radius: 0 4px 4px 0; overflow: visible; pointer-events: none; background: var(--field); } /* top / height: placeBar() in app.js */
-.turnbar i { border-radius: inherit; }
-.turnbar i { position: absolute; inset: 0; background: var(--mute); transform: scaleY(var(--left, 1)); transform-origin: bottom; transition: transform .2s linear, background .3s; }
+/* The move clock: a bar across the table column, between your seat and the premove row, that drains to the left. It
+   floats in the free space there (auto margins); the clear border keeps room for the seconds pill when there's none. */
+.tablecol > .turnbar { position: relative; flex: none; box-sizing: content-box; height: 6px; margin: auto 6px; border: 9px solid transparent;
+  border-inline-width: 0; border-radius: 999px; background: var(--field); background-clip: content-box; pointer-events: none; }
+.tablecol:has(> .turnbar) > .handtop { margin-top: 0; }
+.turnbar i { position: absolute; inset: 0; border-radius: 999px; background: var(--mute); transform: scaleX(var(--left, 1)); transform-origin: left;
+  transition: transform .2s linear, background .3s; }
 .turnbar.mine i { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
 .turnbar.low i { background: var(--error); box-shadow: 0 0 10px var(--error); }
-.turnbar b { position: absolute; left: 9px; bottom: calc(var(--left, 1) * 100%); translate: 0 50%; transition: bottom .2s linear; font: 800 .72rem var(--display);
-  font-variant-numeric: tabular-nums; padding: .05rem .35rem; border-radius: 999px; background: var(--panel); color: var(--mute); }
+.turnbar b { position: absolute; top: 50%; left: clamp(16px, calc(var(--left, 1) * 100%), calc(100% - 16px)); translate: -50% -50%;
+  transition: left .2s linear; font: 800 .72rem var(--display); font-variant-numeric: tabular-nums; padding: .05rem .4rem; border-radius: 999px;
+  background: var(--panel); color: var(--mute); box-shadow: 0 0 0 1px var(--field-line); }
 .turnbar.mine b { color: var(--amber); } .turnbar.low b { color: var(--error); animation: clockpulse 1s ease-in-out infinite; }
 .turnbar b:empty { display: none; }
 .tablecol .actions { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
@@ -126,14 +131,13 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   .mbar { padding-bottom: 0; }
   .mstat { top: auto; bottom: -14px; }
   .tablegrid { gap: 0; }
-  .tablecol { min-height: calc(100svh - 88px - env(safe-area-inset-top)); }
+  .tablecol { min-height: calc(100svh - 88px - env(safe-area-inset-top)); --abh: clamp(46px, 7.2svh, 68px); } /* --abh: Play / Pass / Sort height, taller on taller phones */
   /* full width, unless the screen is short: then the height left over sets it (a square top-down table is the tallest) */
-  .tablecol .ring { width: min(100%, calc((100svh - 342px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * var(--ar, 1))); margin-top: 6px; }
+  .tablecol .ring { width: min(100%, calc((100svh - 316px - var(--abh) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * var(--ar, 1))); margin-top: 6px; }
   html:not([data-cam]) .tablecol .ring { margin-top: 24px; } /* top-down: the top seat stands above the rim, clear of the bar */
-  .turnbar { width: 5px; } .turnbar b { left: 7px; }
   .tablecol .hand { padding-top: 22px; min-height: 104px; }
   .tablecol .actions { flex-wrap: nowrap; gap: 8px; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
-  .tablecol .actions .btn { flex: 1 1 0; min-width: 0; padding-inline: .4rem; font-size: .95rem; }
+  .tablecol .actions .btn { flex: 1 1 0; min-width: 0; min-height: var(--abh); padding-inline: .4rem; font-size: clamp(.95rem, 2.2svh, 1.2rem); border-radius: 16px; }
   .tablecol .actions .sortbtn { flex: 1.15 1 0; font-size: .82rem; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { .sheetwrap, .sheet, .premoves .pm, .turnbar b { animation: none; } }
@@ -148,14 +152,15 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   .mstat { display: none; }
   .mright { flex-direction: row-reverse; align-items: center; }
   .tablegrid { display: block; gap: 0; }
-  .tablecol { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 52px; /* room for the side seats, which stand past the rim */
+  .tablecol { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto auto; column-gap: 52px; /* room for the side seats, which stand past the rim */
     height: calc(100svh - 50px - env(safe-area-inset-top)); min-height: 0; }
   .tablecol .ring { grid-column: 1; grid-row: 1 / -1; align-self: center; margin: 0 0 0 34px;
     width: min(44vw, calc((100svh - 82px - env(safe-area-inset-top)) * var(--ar, 1))); }
   html:not([data-cam]) .tablecol .ring { width: min(44vw, calc(100svh - 116px - env(safe-area-inset-top))); } /* top-down's seats stand off every side */
-  .tablecol > .handtop { grid-column: 2; grid-row: 1; margin: 0 0 -14px; align-self: end; }
-  .tablecol .hand { grid-column: 2; grid-row: 2; align-self: end; padding-top: 18px; min-height: 0; container-type: inline-size; } /* cards fan to fit this column, not the screen */
-  .tablecol .actions { grid-column: 2; grid-row: 3; flex-wrap: nowrap; gap: 8px; padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); }
+  .tablecol > .turnbar { grid-column: 2; grid-row: 1; align-self: end; margin: 0 6px 4px; } /* the clock: over your cards, under the free space */
+  .tablecol > .handtop { grid-column: 2; grid-row: 2; margin: 0 0 -14px; align-self: end; }
+  .tablecol .hand { grid-column: 2; grid-row: 3; align-self: end; padding-top: 18px; min-height: 0; container-type: inline-size; } /* cards fan to fit this column, not the screen */
+  .tablecol .actions { grid-column: 2; grid-row: 4; flex-wrap: nowrap; gap: 8px; padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); }
   .tablecol .actions .btn { flex: 1 1 0; min-width: 0; padding-inline: .4rem; font-size: .84rem; white-space: nowrap; }
 }
 
@@ -299,5 +304,3 @@ body:has(.rvscreen) header.top, #screen:has(.rvscreen) > .topmeta { display: non
 @media (max-width: 860px) and (max-height: 660px) { .joinbox { margin-top: 6px; } }
 @media (orientation: landscape) and (max-height: 500px) { #pane-play > .field, #pane-play > fieldset, #pane-play > .setrow { margin-bottom: 8px; } }
 
-/* The camera is picked in game settings; the home page has no camera button. */
-body:has(.home) #cam { display: none; }

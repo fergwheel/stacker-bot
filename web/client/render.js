@@ -609,8 +609,8 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const pmRow = premoves.length && !watch ? `<div class="premoves" aria-label="Premoves, in order">${premoves.map((p, k) => p === "pass"
     ? `<span class="pm pass${pmNew(k)}"><small>${k + 1}</small><em>Pass</em></span>`
     : `<span class="pm${pmNew(k)}"><small>${k + 1}</small><span class="mini">${cardsHtml(p, { small: true })}</span></span>`).join("")}<button type="button" class="pmx" data-act="unpremove" aria-label="Cancel ${premoves.length > 1 ? "all premoves" : "the premove"}">✕</button></div>` : "";
-  // The move clock: a bar down the left edge of the screen that drains as the turn runs out (amber on your turn,
-  // red near the end); app.js keeps it moving between states. clockLeft: ms left now; the bar is that share of the
+  // The move clock: a bar across the table column, between your seat and your premoves, that drains to the left as
+  // the turn runs out (amber on your turn, red near the end); app.js keeps it moving between states. clockLeft: ms left now; the bar is that share of the
   // move time (a longer wait, like a solo table's, starts full).
   const total = (lobby.moveSecs || 0) * 1000;
   const frac = clockLeft == null || !total ? 1 : Math.max(0, Math.min(1, clockLeft / total));

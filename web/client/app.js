@@ -116,28 +116,18 @@ function setSkin(k) {
 skinBtn?.addEventListener("click", () => setSkin(SKINS[(SKINS.findIndex(([s]) => s === (root.dataset.skin ?? "")) + 1) % SKINS.length][0]));
 if (skinBtn) showSkin();
 
-// Camera (experimental, camera.css): the header button cycles the presets; index.html applies the saved one (or ?cam=).
+// Camera (camera.css): picked only in the table's settings sheet; index.html applies the saved one (or ?cam=).
 // Seat positions are projected in render.js, so a change redraws the screen.
-const camBtn = $("cam"), bombBtn = $("bombprev");
-const showCam = () => {
-  const name = (CAMS.find(([k]) => k === (root.dataset.cam ?? "")) ?? CAMS[0])[1];
-  camBtn.querySelector("span").textContent = name;
-  camBtn.setAttribute("aria-label", `Camera: ${name}. Change it`);
-  if (bombBtn) bombBtn.hidden = !root.dataset.cam;
-};
 function setCam(k) {
   if (k) root.dataset.cam = k; else delete root.dataset.cam;
   pref.set("cam", k);
-  if (camBtn) showCam();
   render();
 }
-camBtn?.addEventListener("click", () => setCam(CAMS[(CAMS.findIndex(([c]) => c === (root.dataset.cam ?? "")) + 1) % CAMS.length][0]));
-if (camBtn) showCam();
 
 // Bomb animations (mockup, bombfx.js), camera views only. A real bomb picks one at random: a nuke with the bomb's rank
 // in the cloud, the player who was winning the trick flipping the table (this trick's cards go flying), or the table
-// cracking under the bomb and falling apart. A bomb that leads a trick beat nobody, so nobody flips. The 💥 button in
-// the header previews them in turn.
+// cracking under the bomb and falling apart. A bomb that leads a trick beat nobody, so nobody flips. (There is no
+// preview button any more: bombFx(kind, …) still plays any of them.)
 const podOf = (seat) => (seat === null ? null : document.querySelector(`.pod[data-pod="${seat}"]`));
 function playBomb(bomb, winning) {
   if (!root.dataset.cam) return;
@@ -145,16 +135,6 @@ function playBomb(bomb, winning) {
   const trick = S.trick;
   requestAnimationFrame(() => bombFx(kind, { ring: document.querySelector(".ring"), seatEl: podOf(winning), cards: kind === "flip" ? trick : bomb }));
 }
-let previewKind = 0;
-bombBtn?.addEventListener("click", () => {
-  // the preview uses the table as it is: the top play's rank for the nuke, the trick's cards and its leader for the
-  // flip (a few random cards and the seat across from you on an empty table, so there's something to see)
-  const kind = BOMB_FX[previewKind++ % BOMB_FX.length];
-  const top = S.st?.table?.cards ?? [], others = [...document.querySelectorAll(".ring .pod:not(.me)")];
-  const random = (k) => Array.from({ length: k }, () => Math.floor(Math.random() * 104));
-  bombFx(kind, { ring: document.querySelector(".ring"), seatEl: podOf(S.st?.table ? S.st.tableSeat : null) ?? others[Math.floor(others.length / 2)] ?? null,
-    cards: kind === "flip" ? (S.trick.length ? S.trick : random(8)) : top.length ? top : random(4) });
-});
 
 // Emote picker (the 😀 in the table ring): the phone's own keyboard types into one field. An emoji on its own is
 // sent at once, so anything you can text works; a short message is sent on Enter / Send. Your last 8 emoji stay
@@ -703,21 +683,8 @@ function chime() {
 // The move clock picked on the Play tab survives switching tabs.
 screen.addEventListener("change", (e) => (e.target.id === "clock" && (S.clock = e.target.value), e.target.id === "botwait" && (S.botWait = e.target.value), e.target.id === "fillagent" && (S.fillAgent = e.target.value)));
 
-// The table's clock bar runs down the left edge from under Exit to the top of your cards (the layout moves with the
-// window and the hand, so it's measured, not set in CSS).
-function placeBar() {
-  const bar = document.querySelector(".turnbar"), exit = document.querySelector(".mexit"), hand = document.querySelector(".hand");
-  if (!bar || !exit || !hand) return;
-  const top = exit.getBoundingClientRect().bottom + 10;
-  const bottom = hand.getBoundingClientRect().top + parseFloat(getComputedStyle(hand).paddingTop) - 10; // where the cards rest (picked ones lift)
-  bar.style.top = `${Math.round(top)}px`;
-  bar.style.height = `${Math.max(40, Math.round(bottom - top))}px`;
-}
-addEventListener("resize", placeBar);
-
 // The move clock counts down between server states (each state carries the time left).
 setInterval(() => {
-  placeBar();
   const el = $("turnclock");
   if (!el || S.turnEnds == null) return;
   const ms = Math.max(0, S.turnEnds - performance.now()), left = Math.ceil(ms / 1000), total = Number(el.dataset.total);
