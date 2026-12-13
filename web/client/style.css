@@ -115,7 +115,7 @@ body:has(.home) .brand { visibility: hidden; } /* the big wordmark is right ther
 .pod .dd { display: flex; min-width: 5.4rem; margin-top: 4px; }
 .pod .dd-btn { min-height: 32px; font-size: .72rem; padding: .2rem .35rem .2rem .5rem; }
 @media (max-width: 600px) { .pod { width: 70px; } .pod .nm { font-size: .74rem; } .pod .ct { font-size: .64rem; } }
-@media (max-width: 600px) { .pod .dd { min-width: 0; } .pod .dd-btn { padding: .2rem .2rem .2rem .35rem; gap: .15rem; font-size: .68rem; } .pod .dd-chev { width: 10px; height: 10px; } }
+@media (max-width: 600px) { .pod .dd { min-width: 0; max-width: 38vw; } /* a long bot name ellipsizes instead of running off the screen */ .pod .dd-btn { padding: .2rem .2rem .2rem .35rem; gap: .15rem; font-size: .68rem; } .pod .dd-chev { width: 10px; height: 10px; } }
 .center { position: absolute; inset: 30%; display: grid; place-content: center; text-align: center; z-index: 2; color: var(--mute); }
 .code { font-size: 3rem; line-height: 1; letter-spacing: .08em; margin-bottom: .3rem; color: var(--ink); }
 @media (max-width: 600px) { .code { font-size: 2.1rem; } }

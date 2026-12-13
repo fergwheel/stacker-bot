@@ -7,19 +7,6 @@
 .cambtn i::after { content: ""; position: absolute; inset: 2px 3px; border-radius: 50%; border: 1.5px solid currentColor; }
 .cambtn + .skinbtn { margin-left: 6px; }
 
-/* ---------- the table plane ---------- */
-[data-cam] .ring { aspect-ratio: var(--ar); }
-/* the ring is no longer square, so the round (or oval) things are sized from its width */
-[data-cam] .ring > :is(.disc, .rimarc) { inset: auto; left: calc(50cqw - var(--rim) * 1cqw); width: calc(var(--rim) * 2cqw);
-  height: calc(var(--rim) * 2cqw * var(--sq)); top: calc(50% - var(--rim) * 1cqw * var(--sq)); }
-[data-cam] .ring .mess { inset: auto; left: calc(50cqw - var(--rim) / 35 * 50cqw); width: calc(var(--rim) / 35 * 100cqw);
-  height: calc(var(--rim) / 35 * 100cqw * var(--sq)); top: calc(50% - var(--rim) / 35 * 50cqw * var(--sq)); }
-[data-cam] .ring .pile { top: 50%; }
-[data-cam] .ring > :is(.disc, .rimarc), [data-cam] .ring :is(.mess, .pile, .deck) { transform: perspective(calc(var(--persp) * 100cqw)) rotateX(var(--tilt)); }
-
-/* keep the table's height what it was and let it use the extra width */
-[data-cam] .lobbygrid .ring { width: min(100%, calc(560px * var(--ar)), max(320px, calc((100svh - 290px) * var(--ar)))); }
-
 /* ---------- seats: name above, avatar holding its cards, cards left below ---------- */
 /* every view, top-down included (html + .ring outranks the skins' plaque rules, which this replaces) */
 html:root .ring .pod { display: flex; flex-direction: column; align-items: center; scale: var(--s, 1); }

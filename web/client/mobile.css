@@ -44,7 +44,6 @@
 .sheet h3 { margin: 0 44px 10px 0; }
 .sheet h4 { margin: 16px 0 6px; font: 800 .78rem var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--mute); }
 .sheetx { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--field); font-size: 1rem; }
-.sheet .log { max-height: 15rem; overflow-y: auto; }
 .segrow { display: flex; flex-wrap: wrap; gap: 6px; }
 .segrow button { min-height: 36px; padding: .3rem .8rem; border-radius: 999px; border: 0; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); font-size: .85rem; }
 .segrow button[aria-pressed="true"] { background: var(--amber); color: #2e2c33; box-shadow: none; font-weight: 700; }
@@ -63,7 +62,7 @@
 /* The table screen, every size: the site header gives way to an exit / logo / settings bar; the table on top, then
    everything you touch at the bottom (premoves and chat, hand, buttons). Wide screens keep the stats panel on the
    right; a phone held upright moves it into a sheet behind the last-move bar. */
-body:has(.tablegrid) { padding-bottom: 0; }
+body:has(.tablegrid) { padding-top: 0; padding-bottom: 0; } /* the bar below pads for the notch itself (extras.css pads the body for it on other screens) */
 body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid .actions .autopass, .tablecol .ring .emotebtn { display: none; }
 .mbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 0 12px; position: relative; z-index: 3; }
 .mexit, .mgear { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 40px; border: 0; border-radius: 999px; background: var(--panel);
@@ -98,7 +97,7 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   background: linear-gradient(rgba(0, 0, 0, .34), rgba(0, 0, 0, .16)) content-box; box-shadow: inset 0 0 0 1px var(--field-line); }
 .tablecol:has(> .turnbar) > .handtop { margin-top: 0; }
 /* the fill: a rounded rectangle with diagonal stripes, shrinking toward the left (by width, so the corners keep their shape).
-   Your turn: amber, glowing, stripes sliding; red when time is low. Anyone else's: the same bar in a quiet gray. */
+   Amber, glowing, stripes sliding; red when time is low. Gray and full when auto-pass is about to pass for you. */
 .turnbar i { position: absolute; left: 0; top: 0; bottom: 0; width: max(18px, calc(var(--left, 1) * 100%)); border-radius: 7px;
   background-color: var(--mute); opacity: .5; transition: background-color .3s, opacity .3s;
   background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .22) 0 7px, rgba(255, 255, 255, 0) 7px 14px),
@@ -110,7 +109,7 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
 .turnbar b { position: absolute; top: 50%; left: clamp(20px, calc(var(--left, 1) * 100%), calc(100% - 20px)); translate: -50% -50%;
   min-width: 1.9em; text-align: center; font: 800 .82rem/1 var(--display); font-variant-numeric: tabular-nums;
   padding: .3rem .45rem; border-radius: 8px; background: var(--panel); color: var(--mute); box-shadow: 0 0 0 1.5px currentColor, 0 2px 6px rgba(0, 0, 0, .35); }
-.turnbar:not(.mine) b { display: none; } /* someone else's turn: the gray bar drains, without the seconds */
+.turnbar:not(.mine) b { display: none; } /* about to auto-pass: no seconds */
 .turnbar.mine b { color: var(--amber); } .turnbar.mine.low b { color: var(--error); animation: clockpulse 1s ease-in-out infinite; }
 .turnbar b:empty { display: none; }
 /* the drain: one animation from the share left when the bar was drawn (--l0) to empty over the ms left (--rem). --left
@@ -160,7 +159,7 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   html:not([data-cam]) .tablecol { --ringh: calc(100vw - 84px + 24px); }
   /* full width, unless the screen is short: then the height left over sets it (a square top-down table is the tallest) */
   .tablecol .ring { width: min(100% - 44px, calc((100svh - var(--room)) * var(--ar, 1))); margin-top: 6px; } /* the side seats stand past the rim: room for them */
-  html:not([data-cam]) .tablecol .ring { margin-top: 24px; } /* top-down: the top seat stands above the rim, clear of the bar */
+  html:not([data-cam]) .tablecol .ring { margin-top: 34px; } /* top-down: the top seat stands above the rim, clear of the bar and the last-move chip */
   html:not([data-cam]) .tablecol .ring { width: min(100% - 64px, calc((100svh - var(--room)) * var(--ar, 1))); } /* top-down: the side seats stand off the rim, so the table leaves them room */
   .tablecol .hand { --cw: var(--hcw); padding-top: 22px; min-height: calc(var(--hcw) * 1.4 + 30px); } /* your cards: as big as the screen allows */
   .tablecol .actions { flex-wrap: nowrap; gap: 8px; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
@@ -261,7 +260,7 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
 /* Lobby on a phone: one screen tall. The share panel tightens up on top and the table takes the height left below it
    (the ring is sized by that height, seats included). On its side: the panel on the left, the table on the right. */
 @media (max-width: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
-  body:has(.lobbygrid) { overflow: hidden; padding-bottom: 0; }
+  body:has(.lobbygrid) { overflow: clip; padding-bottom: 0; } /* clip, not hidden: a focused dropdown near the edge can't scroll the page sideways */
   /* no theme button or settings chips up top: the theme is in the in-game settings, the rules under the gear */
   body:has(.lobbygrid) header.top .skinbtn, #screen:has(.lobbygrid) > .topmeta { display: none; }
   html:root .lobbygrid { display: flex; flex-direction: column; gap: 6px; height: calc(100svh - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 2px 0 0; }
@@ -276,6 +275,10 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   /* square ring, as big as the leftover box allows once the seats around it (≈48px each side) have room */
   html:root .lobbygrid .ring { width: min(100% - 70px, 100cqh - 96px, 420px); margin: 0; }
   .lobbygrid > div:not(.panel) { container-type: size; align-self: stretch; width: 100%; } /* size containment: it must be told its width */
+  /* the seat shifts below assume a one-line name and status: a long bot name ellipsizes instead of growing the seat into the panel */
+  .lobbygrid .pod { width: 84px; }
+  .lobbygrid .pod :is(.nm, .st) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lobbygrid .pod .dd { max-width: 84px; } /* the side seats sit at the screen's edge: a seat-wide picker stays on screen */
 }
 /* Standing up, the table runs the screen's width (the side seats sit at its edges, inside it). Your seat moves down
    and the seat across moves up until both sit 8px clear of the table's edge: "You" below it, the across seat's bot
@@ -286,8 +289,8 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   html:root .lobbygrid .ring { width: min(100% - 8px, (100cqh - 222px) * 2.15, 460px); }
   html:root .lobbygrid :is(.ring[data-n="4"] .pod[data-pod="2"], .ring[data-n="2"] .pod[data-pod="1"]) { margin-top: calc(8.9% - 69px); }
   html:root .lobbygrid .ring .pod.me { margin-top: calc(64px - 10.5%); }
-  html:root:not([data-cam]) .lobbygrid .ring { width: min(100% - 8px, (100cqh - 228px) / .7, 460px); }
-  html:root:not([data-cam]) .lobbygrid :is(.ring[data-n="4"] .pod[data-pod="2"], .ring[data-n="2"] .pod[data-pod="1"]) { margin-top: calc(-69px - 2%); }
+  html:root:not([data-cam]) .lobbygrid .ring { width: min(100% - 8px, (100cqh - 248px) / .7, 460px); }
+  html:root:not([data-cam]) .lobbygrid :is(.ring[data-n="4"] .pod[data-pod="2"], .ring[data-n="2"] .pod[data-pod="1"]) { margin-top: calc(-32px - 2%); }
   html:root:not([data-cam]) .lobbygrid .ring .pod.me { margin-top: calc(59px - 2.75%); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
