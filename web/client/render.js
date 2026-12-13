@@ -49,9 +49,11 @@ function onTable(r, a) {
 // A seat sits a fixed distance (on screen) outside the rim, so a tilt never pushes the near seat onto the table.
 // Top-down this is the old ring: rim 35 + 9 = 44.
 // extra: more gap, for a seat that has gone out and stepped back from the table (camera views).
+// extra: a seat that went out steps back by this much, up or down only: a side seat sits near the screen's edge on a
+// phone, so stepping sideways would put it off screen.
 function pos(d, n, extra = 0) {
-  const a = (angle(d, n) * Math.PI) / 180, [x, y, s] = onTable(camOf().rim, a), g = 9 + extra;
-  return [x + g * Math.cos(a), y + g * Math.sin(a) * camOf().ar, s];
+  const a = (angle(d, n) * Math.PI) / 180, [x, y, s] = onTable(camOf().rim, a);
+  return [x + 9 * Math.cos(a), y + (9 + extra) * Math.sin(a) * camOf().ar, s];
 }
 const camOn = () => !!globalThis.document?.documentElement.dataset.cam;
 
