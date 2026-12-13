@@ -126,13 +126,11 @@ function setCam(k) {
   render();
 }
 
-// Bomb animations (mockup, bombfx.js), camera views only. A real bomb picks one at random: a nuke with the bomb's rank
-// in the cloud, the player who was winning the trick flipping the table (this trick's cards go flying), or the table
-// cracking under the bomb and falling apart. A bomb that leads a trick beat nobody, so nobody flips. (There is no
-// preview button any more: bombFx(kind, …) still plays any of them.)
+// Bomb animations (bombfx.js), in every view, top-down too. A real bomb picks one at random from BOMB_FX: a nuke with
+// the bomb's rank in the cloud, or the table cracking under the bomb and falling apart ("flip", the player who was
+// winning the trick flipping the table, is benched; a bomb that leads a trick beat nobody, so it never flips).
 const podOf = (seat) => (seat === null ? null : document.querySelector(`.pod[data-pod="${seat}"]`));
 function playBomb(bomb, winning) {
-  if (!root.dataset.cam) return;
   const kinds = winning === null ? BOMB_FX.filter((k) => k !== "flip") : BOMB_FX, kind = kinds[Math.floor(Math.random() * kinds.length)];
   const trick = S.trick;
   requestAnimationFrame(() => bombFx(kind, { ring: document.querySelector(".ring"), seatEl: podOf(winning), cards: kind === "flip" ? trick : bomb }));
@@ -421,7 +419,7 @@ const net = createNet({
           const winning = S.pile.at(-1)?.seat ?? null; // who held the trick before this play
           S.pile = [...S.pile, { seat: m.tableSeat, cards: m.table.cards, fx: fx(m.table.cards, m.table.pattern.kind) }].slice(-6); S.landAt = performance.now();
           S.trick = [...S.trick, ...m.table.cards];
-          if (m.table.pattern.kind === BOMB) playBomb(m.table.cards, winning); // camera views: full screen, after this render
+          if (m.table.pattern.kind === BOMB) playBomb(m.table.cards, winning); // full screen, after this render
         }
       }
       S.selected = new Set([...S.selected].filter((c) => m.hand?.includes(c)));

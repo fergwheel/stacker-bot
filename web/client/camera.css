@@ -104,6 +104,13 @@ html:root .ring .pod.fx-out { animation: stepaway 1.5s ease-in-out var(--fel) bo
 .bombfx .bang { left: 0; right: 0; top: 14%; text-align: center; font: 900 clamp(3rem, 12vw, 8rem)/1 var(--display); color: #ffd23f; white-space: nowrap;
   text-shadow: 0 4px 0 #c9392f, 0 10px 30px rgba(0, 0, 0, .6); }
 .bombfx .bang.low { top: auto; bottom: 22%; } /* the nuke's: under the table, clear of the cloud and its rank */
+/* the shatter's BOMB!: two copies clipped to either side of a jagged crack, with the crack drawn over them */
+.bombfx .bang.cracked .bw { position: relative; display: inline-block; }
+.bombfx .bang.cracked .half { display: block; }
+.bombfx .bang.cracked .half + .half { position: absolute; inset: 0; }
+.bombfx .bang.cracked svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.bombfx .bang.cracked polyline { fill: none; stroke: #2e2c33; stroke-width: 4; vector-effect: non-scaling-stroke; stroke-linejoin: miter; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.bombfx .bang.cracked polyline + polyline { stroke-width: 2.5; }
 .bombfx .bang.flipsays { font: 800 clamp(2rem, 7vw, 4.5rem)/1 system-ui, sans-serif; }
 .bombfx .fliptable { border-radius: 50%; box-shadow: 0 30px 60px rgba(0, 0, 0, .5); }
 /* crack: pieces are copies of the table clipped to a wedge; the wrapper's drop-shadow outlines the broken edges */
