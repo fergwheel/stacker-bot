@@ -657,7 +657,9 @@ ${watch ? "" : `<h4>Passing</h4>${tog("autopass", "Auto-pass when I can't beat i
 }
 
 // el: ms since the results appeared, so the entrance animation survives re-renders.
-export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pending, el = 1e5, friends }) {
+// reviewing: the hand review is open, as its own screen that slides in from the right (Back on its bar slides the
+// summary back). swing: { el, back } ms since the last open/close (back: it was a close), so a redraw resumes the slide.
+export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pending, el = 1e5, friends, swing = null }) {
   const name = (i) => (i === seat ? "You" : seatName(lobby, i));
   const out = (i) => (over.lost?.includes(i) ? 1 : 0); // away 1+ minute: ranked below everyone who stayed
   const order = lobby.seats.map((_, i) => i).sort((a, b) => out(a) - out(b) || over.scores[b] - over.scores[a] || over.points[b] - over.points[a]);
@@ -685,11 +687,19 @@ export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pe
       : (lobby.ready ?? []).includes(seat) ? `<span class="aside">You're ready. Waiting for others: ${readyTally}.</span>`
       : btn("nextHand", `Ready for next hand (${readyTally})`, { pending })
     : btn("leave", "Back to home");
-  return `${chips([`Table ${esc(lobby.code)}`])}<div class="overgrid reveal" style="--el:${Math.round(el)}ms"><section class="panel">
+  // the review screen's bar: Back (left), the title, and the same next step as the summary, compact (right)
+  const barNext = won ? btn("leave", "Home", { cls: "rvnext" })
+    : seat === null ? `<span class="rvnext aside">${readyTally}</span>`
+    : (lobby.ready ?? []).includes(seat) ? `<span class="rvnext aside">Ready · ${readyTally}</span>`
+    : btn("nextHand", `Ready (${readyTally})`, { pending, cls: "rvnext" });
+  const sw = swing && swing.el < 600 ? ` swing${swing.back ? " back" : ""}" style="--el:${Math.round(el)}ms;--swel:${Math.round(swing.el)}ms` : `" style="--el:${Math.round(el)}ms`;
+  const review = reviewing ? `<section class="rvscreen" aria-label="Hand review"><div class="rvbar"><button type="button" class="btn ghost rvback" data-act="review"><span aria-hidden="true">‹</span> Back</button><b>Hand review</b>${barNext}</div>
+<div class="rvbody"><div id="review"></div></div></section>` : "";
+  return `${chips([`Table ${esc(lobby.code)}`])}<div class="overgrid reveal${reviewing ? " reviewing" : ""}${sw}"><section class="panel"${reviewing ? " inert" : ""}>
 ${stamp}<span class="kick">${won ? "Match over" : "Hand over"}</span><p class="winner">${esc(title)}</p>${sub ? `<p>${sub}</p>` : ""}${avg}${how}
 <table class="standings"><thead><tr><th class="num">#</th><th>Player</th><th class="num">Hand</th><th>To ${lobby.target}</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
-<div class="actions start">${next}${btn("review", reviewing ? "Hide review" : "Review hand", { cls: "ghost" })}</div></section>
-<div id="review"></div></div>`;
+<div class="actions start">${next}${btn("review", "Review hand", { cls: "ghost" })}</div></section>
+${review}</div>`;
 }
 
 // The hand-over screen redraws on every message (someone leaving, a ready tally). A review already open

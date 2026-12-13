@@ -874,7 +874,7 @@ function drawScreen() {
       screen.innerHTML = lobbyHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), typing: liveTyping(), lobby, seat: joined.seat, agents: S.agents, models: S.models, link: `${serverOrigin()}/#lobby=${lobby.code}`, pending: S.pending, fillAgent: S.fillAgent, friends: S.friends, invited: S.invited, settings: !!S.settings, fsheet: !!S.fsheet, openRow: S.openRow, err: S.errAt === "friend" ? { at: "friend", msg: S.error } : {} });
     } else if ((phase === "handOver" || phase === "matchOver") && over && !(S.final && sinceReveal < HOLD_MS)) {
       const open = $("review");
-      screen.innerHTML = handOverHtml({ lobby, over, seat: joined.seat, handScores: [...S.handScores.values()].filter((x) => x !== null), reviewing: S.reviewing, pending: S.pending, friends: S.friends, el: Math.max(0, sinceReveal - (S.final ? HOLD_MS : 0)) });
+      screen.innerHTML = handOverHtml({ lobby, over, seat: joined.seat, handScores: [...S.handScores.values()].filter((x) => x !== null), reviewing: S.reviewing, swing: S.swingAt == null ? null : { el: performance.now() - S.swingAt, back: !S.reviewing }, pending: S.pending, friends: S.friends, el: Math.max(0, sinceReveal - (S.final ? HOLD_MS : 0)) });
       if (S.reviewing) keepReview(open, $("review"), JSON.stringify(over.record), (el) => mountExtra("review", el, { record: over.record, names: lobby.seats.map((s) => s.name), agents: S.agents, askRank, askStrength, askControl, editorLink: phase === "matchOver", me: joined.seat }, "mountReview",
         () => S.scrollReview && ((S.scrollReview = false), $("review").scrollIntoView({ behavior: "smooth", block: "start" }))));
     } else if (st) {
@@ -1207,7 +1207,7 @@ screen.addEventListener("click", (e) => {
   else if (act === "setCam") setCam(e.target.closest("[data-k]").dataset.k);
   else if (act === "holdHint") { /* handled by holdPass (pointer events) */ }
   else if (act === "howNext" || act === "howBack") { S.howto = Math.max(0, Math.min(GUIDES[route().howto].steps.length - 1, S.howto + (act === "howNext" ? 1 : -1))); render(); }
-  else if (act === "review") { S.reviewing = !S.reviewing; S.scrollReview = S.reviewing; render(); }
+  else if (act === "review") { S.reviewing = !S.reviewing; S.swingAt = performance.now(); render(); }
   else if (act === "spectate") send({ type: "spectate", code: route().lobbyCode });
   else if (act === "view") { S.view = Number(e.target.closest("[data-seat]").dataset.seat); render(); }
   else if (act === "watchAll") { S.view = S.view === null ? S.st?.turn ?? 0 : null; render(); }
@@ -1366,6 +1366,7 @@ screen.addEventListener("change", (e) => {
   if (e.target.id === "stbot") send({ type: "setTable", botWait: e.target.value });
 });
 addEventListener("keydown", (e) => e.key === "Escape" && S.sheet && ((S.sheet = null), render()));
+addEventListener("keydown", (e) => e.key === "Escape" && !S.sheet && S.reviewing && ((S.reviewing = false), (S.swingAt = performance.now()), render())); // Escape = Back
 screen.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.id === "fname") return void screen.querySelector("[data-act=addFriend]:not([data-name])")?.click();
   if (e.key === "Enter" && e.target.id === "pastcode") return void screen.querySelector("[data-act=pastCode]")?.click();
