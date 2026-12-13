@@ -89,19 +89,25 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
 .tablecol > .handtop { margin-top: auto; }
 /* The move clock: a bar across the table column, between your seat and the premove row, that drains to the left. It
    floats in the free space there (auto margins); the clear border keeps room for the seconds pill when there's none. */
-.tablecol > .turnbar { position: relative; flex: none; box-sizing: content-box; height: 12px; margin: auto 8px; border: 10px solid transparent;
-  border-inline-width: 0; border-radius: 999px; pointer-events: none;
-  background: linear-gradient(rgba(0, 0, 0, .32), rgba(0, 0, 0, .14)) content-box; box-shadow: inset 0 0 0 1px var(--field-line); }
+.tablecol > .turnbar { position: relative; flex: none; box-sizing: content-box; height: 18px; margin: auto 8px; border: 8px solid transparent;
+  border-inline-width: 0; border-radius: 9px; pointer-events: none;
+  background: linear-gradient(rgba(0, 0, 0, .34), rgba(0, 0, 0, .16)) content-box; box-shadow: inset 0 0 0 1px var(--field-line); }
 .tablecol:has(> .turnbar) > .handtop { margin-top: 0; }
-/* the fill: a rounded bar with a soft top highlight, shrinking toward the left (scaleX would squash the round ends) */
-.turnbar i { position: absolute; left: 0; top: 0; bottom: 0; width: max(12px, calc(var(--left, 1) * 100%)); border-radius: 999px;
-  background: linear-gradient(rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 60%), var(--mute); transition: width .2s linear, background-color .3s; }
-.turnbar.mine i { background-color: var(--amber); background-image: linear-gradient(rgba(255, 255, 255, .35), rgba(255, 255, 255, 0) 60%); box-shadow: 0 0 12px color-mix(in srgb, var(--amber) 55%, transparent); }
-.turnbar.low i { background-color: var(--error); background-image: linear-gradient(rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 60%); box-shadow: 0 0 12px color-mix(in srgb, var(--error) 60%, transparent); }
+/* the fill: a rounded rectangle with diagonal stripes, shrinking toward the left (by width, so the corners keep their shape).
+   Your turn: amber, glowing, stripes sliding; red when time is low. Anyone else's: the same bar in a quiet gray. */
+.turnbar i { position: absolute; left: 0; top: 0; bottom: 0; width: max(18px, calc(var(--left, 1) * 100%)); border-radius: 7px;
+  background-color: var(--mute); opacity: .5; transition: width .2s linear, background-color .3s, opacity .3s;
+  background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .22) 0 7px, rgba(255, 255, 255, 0) 7px 14px),
+    linear-gradient(rgba(255, 255, 255, .25), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .12)); background-size: 19.8px 19.8px, auto; }
+.turnbar.mine i { background-color: var(--amber); opacity: 1; box-shadow: 0 0 12px color-mix(in srgb, var(--amber) 55%, transparent);
+  animation: stripes 1s linear infinite; }
+.turnbar.mine.low i { background-color: var(--error); box-shadow: 0 0 12px color-mix(in srgb, var(--error) 60%, transparent); }
+@keyframes stripes { to { background-position: 19.8px 0, 0 0; } }
 .turnbar b { position: absolute; top: 50%; left: clamp(20px, calc(var(--left, 1) * 100%), calc(100% - 20px)); translate: -50% -50%;
   transition: left .2s linear; min-width: 1.9em; text-align: center; font: 800 .82rem/1 var(--display); font-variant-numeric: tabular-nums;
-  padding: .28rem .45rem; border-radius: 999px; background: var(--panel); color: var(--mute); box-shadow: 0 0 0 1.5px currentColor, 0 2px 6px rgba(0, 0, 0, .35); }
-.turnbar.mine b { color: var(--amber); } .turnbar.low b { color: var(--error); animation: clockpulse 1s ease-in-out infinite; }
+  padding: .3rem .45rem; border-radius: 8px; background: var(--panel); color: var(--mute); box-shadow: 0 0 0 1.5px currentColor, 0 2px 6px rgba(0, 0, 0, .35); }
+.turnbar:not(.mine) b { opacity: .7; box-shadow: 0 0 0 1px currentColor; }
+.turnbar.mine b { color: var(--amber); } .turnbar.mine.low b { color: var(--error); animation: clockpulse 1s ease-in-out infinite; }
 .turnbar b:empty { display: none; }
 .tablecol .actions { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
 .tablegrid aside .rules { margin-bottom: 4px; }
@@ -139,7 +145,9 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   .tablecol { min-height: calc(100svh - 88px - env(safe-area-inset-top)); --abh: clamp(46px, 7.2svh, 68px);
     --room: calc(316px + var(--abh) + env(safe-area-inset-top) + env(safe-area-inset-bottom));
     --ringh: calc((100vw - 64px) / 1.1 + 6px);
-    --hcw: clamp(52px, 52px + (100svh - var(--room) - var(--ringh) - 24px) / 1.4, 104px); }
+    --hcw: clamp(52px, min(52px + (100svh - var(--room) - var(--ringh) - 24px) / 1.4, (100vw - 44px) / 4.25), 104px); }
+  /* (100vw - 44px) / 4.25: the widest card that still shows a whole "10" in its corner when 13 cards share the row (the
+     index ends 27% of the way across a card; each card shows (row - card) / 12 of itself, plus 2px to spare) */
   html:not([data-cam]) .tablecol { --ringh: calc(100vw - 84px + 24px); }
   /* full width, unless the screen is short: then the height left over sets it (a square top-down table is the tallest) */
   .tablecol .ring { width: min(100% - 44px, calc((100svh - var(--room)) * var(--ar, 1))); margin-top: 6px; } /* the side seats stand past the rim: room for them */
@@ -150,7 +158,7 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   .tablecol .actions .btn { flex: 1 1 0; min-width: 0; min-height: var(--abh); padding-inline: .4rem; font-size: clamp(.95rem, 2.2svh, 1.2rem); }
   .tablecol .actions .sortbtn { flex: 1.15 1 0; font-size: .82rem; white-space: nowrap; }
 }
-@media (prefers-reduced-motion: reduce) { .sheetwrap, .sheet, .premoves .pm, .turnbar b { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sheetwrap, .sheet, .premoves .pm, .turnbar b, .turnbar i { animation: none; } }
 
 /* A phone on its side (short and wide): nothing scrolls. One slim bar on top (the last-move bar beside the gear),
    then the table on the left at the full height left, and your side on the right: premoves and chat, hand, buttons. */
