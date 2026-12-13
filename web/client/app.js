@@ -860,7 +860,6 @@ function drawScreen() {
       })));
       hintCards();
       slideCards(was);
-      placeBar();
     } else screen.innerHTML = "<p>Loading the table…</p>";
     return;
   }
@@ -928,8 +927,11 @@ addEventListener("pointermove", (e) => {
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (Math.hypot(dx, dy) > 6) clearTimeout(drag.hold); // moving early: a sweep or a throw, not a lift
+  // Pulling up out of the hand throws: from a picked card, the picked cards; from an unpicked one, the card the press
+  // just picked joins them. (A sweep that has already crossed other cards stays a sweep.)
+  const up = dy < -14 && -dy > Math.abs(dx) && drag.el.closest(".hand");
+  if (up && (drag.wait || drag.seen.size <= 1) && S.selected.size) return startThrow(e);
   if (drag.wait) {
-    if (dy < -14 && -dy > Math.abs(dx)) return startThrow(e);
     if (Math.hypot(dx, dy) <= 6) return;
     drag.wait = false;
     dragTo(drag.el);
@@ -951,7 +953,7 @@ addEventListener("pointercancel", (e) => { if (thrown) thrown.cancel = true; let
 // queue as a premove (off it). Anywhere else, or if they can't go, they slide back into the hand.
 let thrown = null; // { ghost, cards, x, y (start), act: "play" | "premove" | null, ready }
 function startThrow(e) {
-  clearTimeout(drag.hold);
+  clearTimeout(drag?.hold);
   drag = null;
   const cards = [...S.selected].sort((a, b) => a - b);
   const ghost = document.createElement("div");
@@ -1040,6 +1042,14 @@ function liftCard(id, d) {
 }
 function moveLift(e) {
   Object.assign(lift, { px: e.clientX, py: e.clientY });
+  // A held card carried up out of the hand is a throw, not a rearrange: it plays with whatever else is picked.
+  const top = screen.querySelector(".hand")?.getBoundingClientRect().top;
+  if (top != null && e.clientY < top - 24) {
+    S.selected.add(lift.id);
+    lift = null;
+    render();
+    return startThrow(e);
+  }
   const cards = handCards(), at = cards.findIndex((c) => Number(c.dataset.card) === lift.id);
   if (at < 0) return;
   const x = lift.ox + lift.px - lift.sx, y = lift.oy + lift.py - lift.sy;

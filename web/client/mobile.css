@@ -135,6 +135,7 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   /* full width, unless the screen is short: then the height left over sets it (a square top-down table is the tallest) */
   .tablecol .ring { width: min(100%, calc((100svh - 316px - var(--abh) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * var(--ar, 1))); margin-top: 6px; }
   html:not([data-cam]) .tablecol .ring { margin-top: 24px; } /* top-down: the top seat stands above the rim, clear of the bar */
+  html:not([data-cam]) .tablecol .ring { width: min(100% - 64px, calc((100svh - 316px - var(--abh) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * var(--ar, 1))); } /* top-down: the side seats stand off the rim, so the table leaves them room */
   .tablecol .hand { padding-top: 22px; min-height: 104px; }
   .tablecol .actions { flex-wrap: nowrap; gap: 8px; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
   .tablecol .actions .btn { flex: 1 1 0; min-width: 0; min-height: var(--abh); padding-inline: .4rem; font-size: clamp(.95rem, 2.2svh, 1.2rem); border-radius: 16px; }

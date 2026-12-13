@@ -2,7 +2,7 @@
    in localStorage. No attribute is the original top-down view, untouched. The presets' numbers live in render.js (CAMS)
    and reach the ring as --tilt, --persp, --sq, --ar and --rim, so the seats render.js projects line up with the plane
    tilted here. Only the table plane tilts (felt, turn arc, mess, pile, deal); seats, names and your hand stay upright.
-   The camera views also swap the seat numbers for avatars (mockup, avatars.js). */
+   Every view, top-down too, shows avatars in place of the seat numbers (avatars.js). */
 .cambtn i { background: none; border: 1.5px solid currentColor; border-radius: 3px; width: 13px; height: 10px; box-shadow: none; position: relative; }
 .cambtn i::after { content: ""; position: absolute; inset: 2px 3px; border-radius: 50%; border: 1.5px solid currentColor; }
 .cambtn + .skinbtn { margin-left: 6px; }
@@ -21,26 +21,26 @@
 [data-cam] .lobbygrid .ring { width: min(100%, calc(560px * var(--ar)), max(320px, calc((100svh - 290px) * var(--ar)))); }
 
 /* ---------- seats: name above, avatar holding its cards, cards left below ---------- */
-:root:not([data-cam]) .pod :is(.face, .fan, .typing) { display: none; }
-html[data-cam] .ring .pod { display: flex; flex-direction: column; align-items: center; scale: var(--s, 1); }
-html[data-cam] .ring .pod .nm { order: -1; margin-bottom: 1px; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
+/* every view, top-down included (html + .ring outranks the skins' plaque rules, which this replaces) */
+html:root .ring .pod { display: flex; flex-direction: column; align-items: center; scale: var(--s, 1); }
+html:root .ring .pod .nm { order: -1; margin-bottom: 1px; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
 /* (html + .ring outranks the skins' plaque rules, which this replaces) */
-html[data-cam] .ring .pod .av { all: unset; position: relative; display: block; width: 60px; height: 60px; margin: 0 auto 8px; color: var(--mute); }
-html[data-cam] .ring .pod .av::before, html[data-cam] .ring .pod .num { display: none; }
+html:root .ring .pod .av { all: unset; position: relative; display: block; width: 60px; height: 60px; margin: 0 auto 8px; color: var(--mute); }
+html:root .ring .pod .av::before, html:root .ring .pod .num { display: none; }
 /* cards left: a little card-back chip to the avatar's left (keeps the seat short, so the far seat clears the table) */
-html[data-cam] .ring .pod .ct { display: none; }
+html:root .ring .pod .ct { display: none; }
 .pod .cnt { position: absolute; right: calc(100% + 5px); top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 20px; height: 28px;
   border-radius: 3px; border: 1.5px solid #f2ede4; background: linear-gradient(135deg, #b5473a, #6e231c); box-shadow: 0 2px 4px rgba(0, 0, 0, .45);
   color: #fff; font: 800 .8rem/1 var(--display); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
 .pod.right .cnt { right: auto; left: calc(100% + 5px); } /* seats on the right side: the chip goes on the outside */
-html[data-cam] .ring .pod:is(.passed:not(.turn), .out) { opacity: .85; } /* the avatar shows it now */
+html:root .ring .pod:is(.passed:not(.turn), .out) { opacity: .85; } /* the avatar shows it now */
 
 .pod .face { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: default;
   transform-origin: 50% 100%; animation: breathe 3.2s ease-in-out var(--ph, 0ms) infinite; }
 .pod button.face { cursor: pointer; }
 .pod .face svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .35)); }
 /* whose turn: a pool of light at their feet */
-html[data-cam] .ring .pod.turn .av::after { content: ""; position: absolute; z-index: -1; left: 50%; bottom: -6px; width: 84px; height: 20px; translate: -50% 0;
+html:root .ring .pod.turn .av::after { content: ""; position: absolute; z-index: -1; left: 50%; bottom: -6px; width: 84px; height: 20px; translate: -50% 0;
   border-radius: 50%; background: radial-gradient(closest-side, var(--amber), transparent); animation: pool 1.6s ease-in-out var(--ph, 0ms) infinite; }
 
 /* the cards they hold, fanned in front of the chest (one per card, up to 13) */
@@ -72,8 +72,8 @@ html[data-cam] .ring .pod.turn .av::after { content: ""; position: absolute; z-i
 .pod.fx-pass.passed:not(.turn) .fan { animation: fold .9s ease-in var(--fel) both; }
 
 /* out of cards (finished the hand): jumps for joy, then steps back from the table and stays there, a bit smaller */
-html[data-cam] .ring .pod.out { scale: calc(var(--s, 1) * .88); }
-html[data-cam] .ring .pod.fx-out { animation: stepaway 1.5s ease-in-out var(--fel) both; }
+html:root .ring .pod.out { scale: calc(var(--s, 1) * .88); }
+html:root .ring .pod.fx-out { animation: stepaway 1.5s ease-in-out var(--fel) both; }
 .pod.fx-out .face { animation: cheer-walk 1.5s ease-out var(--fel) both; }
 
 @keyframes breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.025, .985); } }
@@ -124,10 +124,10 @@ html.fx-table-back .ring > .disc, html.fx-table-back .ring .pile { animation: ta
 .fxbtn + .cambtn { margin-left: 6px; }
 
 @media (max-width: 600px) {
-  html[data-cam] .ring .pod .av { width: 46px; height: 46px; }
+  html:root .ring .pod .av { width: 46px; height: 46px; }
   .pod .fan i { left: -4px; width: 9px; height: 13px; translate: calc(var(--j) * 1.2px) 0; }
   .pod .typing { right: -14px; padding: 4px 6px; }
   .pod .cnt { width: 17px; height: 24px; font-size: .72rem; right: calc(100% + 3px); }
   .pod.right .cnt { right: auto; left: calc(100% + 3px); }
 }
-@media (prefers-reduced-motion: reduce) { .pod .face, .pod .fan, .pod .typing i, html[data-cam] .ring .pod.turn .av::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .pod .face, .pod .fan, .pod .typing i, html:root .ring .pod.turn .av::after { animation: none !important; } }
