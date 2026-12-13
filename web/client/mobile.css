@@ -232,6 +232,8 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
 /* Hand review: its own screen over the hand summary, sliding in from the right. A bar on top (Back · title · Ready);
    only the review under it scrolls. --swel: ms since it opened or closed, so a redraw resumes the slide. */
 body:has(.rvscreen) { overflow: hidden; }
+/* the review is its own screen: no camera / bomb / theme buttons, no table code chip */
+body:has(.rvscreen) header.top, #screen:has(.rvscreen) > .topmeta { display: none; }
 .rvscreen { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); }
 .rvbar { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
   background: var(--panel); box-shadow: 0 1px 0 var(--line), 0 6px 16px rgba(0, 0, 0, .18); }
