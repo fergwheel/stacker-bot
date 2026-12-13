@@ -142,7 +142,7 @@ const seedOf = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0))
 
 // canEmote: a seated player gets the emoji button in the ring's empty top-right corner (the popover is in index.html).
 const ring = (inner, turnSlot, n, canEmote = false) =>
-  `<div class="ring" data-n="${n}" style="${camStyle()}">${canEmote ? `<button type="button" data-act="emote" class="emotebtn" aria-label="Send an emoji">😀</button>` : ""}<div class="disc"></div>${turnSlot === null ? "" : `<div class="rimarc" style="--a:${angle(turnSlot, n) + 90}deg" aria-hidden="true"></div>`}${inner}</div>`;
+  `<div class="ring" data-n="${n}" style="${camStyle()}">${canEmote ? `<button type="button" data-act="emote" class="emotebtn" aria-label="Chat: send an emoji or a message">${CHAT}</button>` : ""}<div class="disc"></div>${turnSlot === null ? "" : `<div class="rimarc" style="--a:${angle(turnSlot, n) + 90}deg" aria-hidden="true"></div>`}${inner}</div>`;
 
 const chips = (list, extra = "") => `<div class="topmeta">${list.map((c) => `<span class="chip">${c}</span>`).join("")}${extra}</div>`;
 
@@ -615,12 +615,15 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     ? `<span class="pm pass${pmNew(k)}"><small>${k + 1}</small><em>Pass</em></span>`
     : `<span class="pm${pmNew(k)}"><small>${k + 1}</small><span class="mini">${cardsHtml(p, { small: true })}</span></span>`).join("")}<button type="button" class="pmx" data-act="unpremove" aria-label="Cancel ${premoves.length > 1 ? "all premoves" : "the premove"}">✕</button></div>` : "";
   // The move clock: a bar across the table column, between your seat and your premoves, that drains to the left as
-  // the turn runs out (amber on your turn, red near the end); app.js keeps it moving between states. clockLeft: ms left now; the bar is that share of the
-  // move time (a longer wait, like a solo table's, starts full).
+  // the turn runs out (amber on your turn, red near the end, gray on anyone else's). On a timed table it stays up every
+  // turn: a bot's turn has no clock, so there it stands full and gray. clockLeft: ms left now; the bar starts at that
+  // share of the move time (a longer wait, like a solo table's, starts full) and a CSS animation drains it from there
+  // over the ms left (--l0, --rem), so a redraw restarts it in the same place; app.js keeps the seconds counting.
   const total = (lobby.moveSecs || 0) * 1000;
   const frac = clockLeft == null || !total ? 1 : Math.max(0, Math.min(1, clockLeft / total));
-  const turnbar = st.clockMs != null && st.turn !== null && ending === null
-    ? `<div class="turnbar${mine ? " mine" : ""}" id="turnclock" data-total="${total}" style="--left:${frac.toFixed(3)}" role="timer" aria-label="${mine ? "Your" : `${esc(name(st.turn))}'s`} time left"><i></i><b>${clockLeft == null ? "" : Math.ceil(clockLeft / 1000)}</b></div>` : "";
+  const run = clockLeft == null ? "" : ` run" style="--l0:${frac.toFixed(4)};--rem:${Math.round(clockLeft)}ms`;
+  const turnbar = total && st.turn !== null && ending === null
+    ? `<div class="turnbar${mine ? " mine" : ""}${run}" id="turnclock" data-total="${total}" role="timer" aria-label="${mine ? "Your" : `${esc(name(st.turn))}'s`} time left"><i></i><b>${clockLeft == null ? "" : Math.ceil(clockLeft / 1000)}</b></div>` : "";
   // Top bar (the site header is hidden on the table): exit on the left, the logo, settings on the right. A phone held
   // upright also shows the last move under settings, which opens the game stats sheet (wide screens keep the panel).
   const lastH = st.history.at(-1);

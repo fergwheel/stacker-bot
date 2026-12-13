@@ -80,6 +80,10 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
 .mchat { display: inline-flex; align-items: center; justify-content: center; flex: none; margin-left: auto; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%;
   background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ghost-line), 0 3px 8px rgba(0, 0, 0, .18); }
 .mchat svg { width: 23px; height: 23px; }
+/* the table's chat button (the lobby's, and the desktop table's) wears the same chat bubble, round and quiet */
+html:root .emotebtn { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 0;
+  background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ghost-line), 0 3px 8px rgba(0, 0, 0, .18); }
+html:root .emotebtn svg { width: 23px; height: 23px; }
 .tablecol { display: flex; flex-direction: column; min-height: calc(100svh - 64px - env(safe-area-inset-top)); }
 /* the table takes the height left over above the hand: ring height = width / --ar, so width = that height × --ar */
 .tablecol .ring { width: min(100%, 860px, max(320px, calc((100svh - 318px) * var(--ar, 1)))); } /* 318: the bars, the clock, the hand and the buttons */
@@ -96,7 +100,7 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
 /* the fill: a rounded rectangle with diagonal stripes, shrinking toward the left (by width, so the corners keep their shape).
    Your turn: amber, glowing, stripes sliding; red when time is low. Anyone else's: the same bar in a quiet gray. */
 .turnbar i { position: absolute; left: 0; top: 0; bottom: 0; width: max(18px, calc(var(--left, 1) * 100%)); border-radius: 7px;
-  background-color: var(--mute); opacity: .5; transition: width .2s linear, background-color .3s, opacity .3s;
+  background-color: var(--mute); opacity: .5; transition: background-color .3s, opacity .3s;
   background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .22) 0 7px, rgba(255, 255, 255, 0) 7px 14px),
     linear-gradient(rgba(255, 255, 255, .25), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .12)); background-size: 19.8px 19.8px, auto; }
 .turnbar.mine i { background-color: var(--amber); opacity: 1; box-shadow: 0 0 12px color-mix(in srgb, var(--amber) 55%, transparent);
@@ -104,11 +108,16 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
 .turnbar.mine.low i { background-color: var(--error); box-shadow: 0 0 12px color-mix(in srgb, var(--error) 60%, transparent); }
 @keyframes stripes { to { background-position: 19.8px 0, 0 0; } }
 .turnbar b { position: absolute; top: 50%; left: clamp(20px, calc(var(--left, 1) * 100%), calc(100% - 20px)); translate: -50% -50%;
-  transition: left .2s linear; min-width: 1.9em; text-align: center; font: 800 .82rem/1 var(--display); font-variant-numeric: tabular-nums;
+  min-width: 1.9em; text-align: center; font: 800 .82rem/1 var(--display); font-variant-numeric: tabular-nums;
   padding: .3rem .45rem; border-radius: 8px; background: var(--panel); color: var(--mute); box-shadow: 0 0 0 1.5px currentColor, 0 2px 6px rgba(0, 0, 0, .35); }
-.turnbar:not(.mine) b { opacity: .7; box-shadow: 0 0 0 1px currentColor; }
+.turnbar:not(.mine) b { display: none; } /* someone else's turn: the gray bar drains, without the seconds */
 .turnbar.mine b { color: var(--amber); } .turnbar.mine.low b { color: var(--error); animation: clockpulse 1s ease-in-out infinite; }
 .turnbar b:empty { display: none; }
+/* the drain: one animation from the share left when the bar was drawn (--l0) to empty over the ms left (--rem). --left
+   is typed so it can animate (an untyped custom property would jump); the fill's width and the seconds chip follow it. */
+@property --left { syntax: "<number>"; inherits: true; initial-value: 1; }
+.turnbar.run { animation: drain var(--rem) linear both; }
+@keyframes drain { from { --left: var(--l0); } to { --left: 0; } }
 .tablecol .actions { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
 .tablegrid aside .rules { margin-bottom: 4px; }
 .rules { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
@@ -208,6 +217,9 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   html:root body:has(.home) .skinbtn { top: 10px; min-height: 34px; padding: .2rem .8rem .2rem .55rem; }
   html:root body:has(.home) .skinbtn span { display: inline; }
   html:root .home .panel.tabbed { align-self: stretch; } /* full width on every tab, not just tabs whose content fills it */
+  /* the tab's scroll box leaves its buttons room for their shadows and focus rings (a full-width button's offset shadow
+     was cut off at its right edge), without moving anything */
+  html:root .home .panes { padding: 3px 6px 8px; margin: -3px -6px 0; }
   html:root .hero { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto; column-gap: 10px; align-self: stretch; }
   html:root .hero .kick { grid-column: 1; grid-row: 2; align-self: end; margin: 0 0 2px; }
   html:root .hero h1 { grid-column: 1; grid-row: 3; align-self: end; margin: 0 0 6px; font-size: clamp(2.8rem, 12.5vw, 5rem); }
