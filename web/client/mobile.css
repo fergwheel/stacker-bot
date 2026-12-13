@@ -89,16 +89,18 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
 .tablecol > .handtop { margin-top: auto; }
 /* The move clock: a bar across the table column, between your seat and the premove row, that drains to the left. It
    floats in the free space there (auto margins); the clear border keeps room for the seconds pill when there's none. */
-.tablecol > .turnbar { position: relative; flex: none; box-sizing: content-box; height: 6px; margin: auto 6px; border: 9px solid transparent;
-  border-inline-width: 0; border-radius: 999px; background: var(--field); background-clip: content-box; pointer-events: none; }
+.tablecol > .turnbar { position: relative; flex: none; box-sizing: content-box; height: 12px; margin: auto 8px; border: 10px solid transparent;
+  border-inline-width: 0; border-radius: 999px; pointer-events: none;
+  background: linear-gradient(rgba(0, 0, 0, .32), rgba(0, 0, 0, .14)) content-box; box-shadow: inset 0 0 0 1px var(--field-line); }
 .tablecol:has(> .turnbar) > .handtop { margin-top: 0; }
-.turnbar i { position: absolute; inset: 0; border-radius: 999px; background: var(--mute); transform: scaleX(var(--left, 1)); transform-origin: left;
-  transition: transform .2s linear, background .3s; }
-.turnbar.mine i { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
-.turnbar.low i { background: var(--error); box-shadow: 0 0 10px var(--error); }
-.turnbar b { position: absolute; top: 50%; left: clamp(16px, calc(var(--left, 1) * 100%), calc(100% - 16px)); translate: -50% -50%;
-  transition: left .2s linear; font: 800 .72rem var(--display); font-variant-numeric: tabular-nums; padding: .05rem .4rem; border-radius: 999px;
-  background: var(--panel); color: var(--mute); box-shadow: 0 0 0 1px var(--field-line); }
+/* the fill: a rounded bar with a soft top highlight, shrinking toward the left (scaleX would squash the round ends) */
+.turnbar i { position: absolute; left: 0; top: 0; bottom: 0; width: max(12px, calc(var(--left, 1) * 100%)); border-radius: 999px;
+  background: linear-gradient(rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 60%), var(--mute); transition: width .2s linear, background-color .3s; }
+.turnbar.mine i { background-color: var(--amber); background-image: linear-gradient(rgba(255, 255, 255, .35), rgba(255, 255, 255, 0) 60%); box-shadow: 0 0 12px color-mix(in srgb, var(--amber) 55%, transparent); }
+.turnbar.low i { background-color: var(--error); background-image: linear-gradient(rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 60%); box-shadow: 0 0 12px color-mix(in srgb, var(--error) 60%, transparent); }
+.turnbar b { position: absolute; top: 50%; left: clamp(20px, calc(var(--left, 1) * 100%), calc(100% - 20px)); translate: -50% -50%;
+  transition: left .2s linear; min-width: 1.9em; text-align: center; font: 800 .82rem/1 var(--display); font-variant-numeric: tabular-nums;
+  padding: .28rem .45rem; border-radius: 999px; background: var(--panel); color: var(--mute); box-shadow: 0 0 0 1.5px currentColor, 0 2px 6px rgba(0, 0, 0, .35); }
 .turnbar.mine b { color: var(--amber); } .turnbar.low b { color: var(--error); animation: clockpulse 1s ease-in-out infinite; }
 .turnbar b:empty { display: none; }
 .tablecol .actions { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
@@ -131,12 +133,14 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
   .mbar { padding-bottom: 0; }
   .mstat { top: auto; bottom: -14px; }
   .tablegrid { gap: 0; }
-  .tablecol { min-height: calc(100svh - 88px - env(safe-area-inset-top)); --abh: clamp(46px, 7.2svh, 68px); } /* --abh: Play / Pass / Sort height, taller on taller phones */
+  .tablecol { min-height: calc(100svh - 88px - env(safe-area-inset-top)); --abh: clamp(46px, 7.2svh, 68px); --hcw: clamp(54px, 11.6svh - 10px, 104px);
+    --room: calc(316px + var(--abh) + (var(--hcw) - 52px) * 1.4 + env(safe-area-inset-top) + env(safe-area-inset-bottom)); }
+  /* --abh: Play / Pass / Sort height; --hcw: your cards' width; both grow on taller phones. --room: what the table leaves below and above it */
   /* full width, unless the screen is short: then the height left over sets it (a square top-down table is the tallest) */
-  .tablecol .ring { width: min(100%, calc((100svh - 316px - var(--abh) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * var(--ar, 1))); margin-top: 6px; }
+  .tablecol .ring { width: min(100%, calc((100svh - var(--room)) * var(--ar, 1))); margin-top: 6px; }
   html:not([data-cam]) .tablecol .ring { margin-top: 24px; } /* top-down: the top seat stands above the rim, clear of the bar */
-  html:not([data-cam]) .tablecol .ring { width: min(100% - 64px, calc((100svh - 316px - var(--abh) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * var(--ar, 1))); } /* top-down: the side seats stand off the rim, so the table leaves them room */
-  .tablecol .hand { padding-top: 22px; min-height: 104px; }
+  html:not([data-cam]) .tablecol .ring { width: min(100% - 64px, calc((100svh - var(--room)) * var(--ar, 1))); } /* top-down: the side seats stand off the rim, so the table leaves them room */
+  .tablecol .hand { --cw: var(--hcw); padding-top: 22px; min-height: calc(var(--hcw) * 1.4 + 30px); } /* your cards: as big as the screen allows */
   .tablecol .actions { flex-wrap: nowrap; gap: 8px; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
   .tablecol .actions .btn { flex: 1 1 0; min-width: 0; min-height: var(--abh); padding-inline: .4rem; font-size: clamp(.95rem, 2.2svh, 1.2rem); border-radius: 16px; }
   .tablecol .actions .sortbtn { flex: 1.15 1 0; font-size: .82rem; white-space: nowrap; }
