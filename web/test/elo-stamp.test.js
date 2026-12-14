@@ -28,9 +28,9 @@ test("match over: casual stamp on an unrated table, no filler lines, average han
   assert.match(casual, /class="elostamp casual"[^>]*><b>Casual<\/b><span>not rated<\/span>/);
   assert.doesNotMatch(casual, /Good game|went out first/);
   assert.match(casual, /class="avgstat"><span class="kick">Average hand score<\/span><b>59<\/b><small>\/100 over 2 hands<\/small>/);
-  // A rated table whose ratings didn't arrive shows no stamp rather than a wrong "casual"; a hand end keeps its explainer.
+  // A rated table whose ratings didn't arrive shows no stamp rather than a wrong "casual"; a hand end has no stamp.
   assert.doesNotMatch(handOverHtml({ lobby: { code: "ABCD", target: 6, seats, rated: true }, over, seat: 1 }), /elostamp/);
   const hand = handOverHtml({ lobby: { code: "ABCD", target: 6, seats, rated: false, ready: [], readyNeeded: 1 }, over: { ...over, matchWinner: null, scores: [2, 1, 0] }, seat: 1 });
-  assert.match(hand, /went out first \(\+2\)/);
+  assert.doesNotMatch(hand, /went out first/);
   assert.doesNotMatch(hand, /elostamp/);
 });

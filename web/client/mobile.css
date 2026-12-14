@@ -351,12 +351,15 @@ body:has(.rvscreen) { overflow: hidden; }
 /* Hand summary on a phone: one screen. Tighter rows (a bot's "(bot)" tag stays on the name's line); on its side, the
    result and buttons on the left and the standings on the right. */
 @media (max-width: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
-  body:has(.overgrid) { overflow: hidden; padding-bottom: 0; }
+  body:has(.overgrid) { padding-bottom: 0; } /* no overflow: hidden here: the page scrolls and the buttons stick */
   .overgrid { padding: 6px 0 0; }
   .overgrid > .panel .standings td, .overgrid > .panel .standings th { padding-top: 6px; padding-bottom: 6px; }
   .overgrid > .panel .standings td small { display: inline; white-space: nowrap; }
   .overgrid > .panel .winner { margin-bottom: 4px; }
   .overgrid > .panel > .actions { margin-bottom: 0; }
+  /* a long summary (the match end's starting-hands table) scrolls under the buttons; they stay on screen */
+  .overgrid > .panel > .actions { position: sticky; bottom: 0; z-index: 2; margin-inline: -18px;
+    padding: 18px 18px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 16px); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .overgrid { max-width: none; }

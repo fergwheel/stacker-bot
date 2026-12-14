@@ -694,9 +694,6 @@ export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pe
   const stamp = mine ? `<div class="elostamp ${mine.change > 0 ? "up" : mine.change < 0 ? "down" : ""}" role="status"><b>${signed(mine.change)}</b><span>rating ${mine.rating}</span></div>`
     : won && seat !== null && lobby.rated === false ? `<div class="elostamp casual" role="status"><b>Casual</b><span>not rated</span></div>` : "";
   const sub = won ? "" : tied ? "Tied at the top, so there's another hand." : `Nobody has reached ${lobby.target} yet.`;
-  const byPlace = placePoints({ numDecks: over.record?.numDecks ?? lobby.numDecks });
-  const outs = byPlace.map((p, k) => [over.points.indexOf(p), p, ["first", "second", "third"][k]]).filter(([i]) => i >= 0);
-  const how = won || !outs.length ? "" : `<p class="aside scoring">${outs.map(([i, p, w]) => `${esc(name(i))} ${w === "first" ? "went out first" : w} (+${p})`).join(", ")}. Everyone else scores 0. The hand ends as soon as ${byPlace.length === 3 ? "three" : "two"} players are out.</p>`;
   // The next hand deals once lobby.readyNeeded of the people here are ready (server rule: 3/4, rounded up).
   const readyTally = `${(lobby.ready ?? []).length}/${lobby.readyNeeded ?? 1} ready`;
   const next = !won
@@ -713,7 +710,7 @@ export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pe
   const review = reviewing ? `<section class="rvscreen" aria-label="Hand review"><div class="rvbar"><button type="button" class="btn ghost rvback" data-act="review"><span aria-hidden="true">‹</span> Back</button><b>Hand review</b>${barNext}</div>
 <div class="rvbody"><div id="review"></div></div></section>` : "";
   return `${chips([`Table ${esc(lobby.code)}`])}<div class="overgrid reveal${reviewing ? " reviewing" : ""}${sw}"><section class="panel"${reviewing && !inlineReview() ? " inert" : ""}>
-${stamp}<span class="kick">${won ? "Match over" : "Hand over"}</span><p class="winner">${esc(title)}</p>${sub ? `<p>${sub}</p>` : ""}${avg}${how}
+${stamp}<span class="kick">${won ? "Match over" : "Hand over"}</span><p class="winner">${esc(title)}</p>${sub ? `<p>${sub}</p>` : ""}${avg}
 <table class="standings"><thead><tr><th class="num">#</th><th>Player</th><th class="num">Hand</th><th>To ${lobby.target}</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
 <div id="hostr" class="hostr"></div>
 <div class="actions start">${next}${btn("review", "Review hand", { cls: "ghost" })}</div></section>
