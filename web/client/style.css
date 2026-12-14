@@ -76,9 +76,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 .home .field > span, .home .field > legend { font-size: .82rem; } .home .learn { gap: 14px; } .home .learn a { padding: 24px 26px; gap: 6px; } .home .learn b { font-size: 1.6rem; } .home .learn span { font-size: 1.05rem; }
 .home .panes { flex: 1; }
 /* Desktop: the panel never outgrows the window (header 58 + home padding 48 + body padding 16), so the page doesn't scroll;
-   a long tab (friends, ranks, profile) scrolls inside itself. Play is left out: its dropdowns must not be clipped. */
+   a long tab (friends, ranks, profile; Play under the seat banner) scrolls inside itself. Play's dropdowns are native selects, which overflow never clips. */
 @media (min-width: 861px) { .home .panel.tabbed { max-height: calc(100svh - 122px); } .home .panes { min-height: 0; grid-template-rows: minmax(0, 1fr); }
-  .home .pane:not(#pane-play) { overflow-y: auto; } .home .pane:not(#pane-play) > * { flex-shrink: 0; }
+  .home .pane { overflow-y: auto; } .home .pane > * { flex-shrink: 0; }
   /* the panel is as tall as the title and table beside it, and Play spreads its groups evenly down that height */
   .home .panel.tabbed { align-self: stretch; padding-bottom: 36px; } .home .panel.tabbed::before { -webkit-mask: none; mask: none; }
   #pane-play { justify-content: space-between; } #pane-play > * { margin-bottom: 0; } }
