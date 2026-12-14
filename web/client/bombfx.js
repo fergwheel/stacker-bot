@@ -9,8 +9,8 @@
 import { cardSvg } from "./cards-svg.js";
 import { RANK_NAMES, rankOf } from "/engine/cards.js";
 
-// In rotation (a real bomb picks one at random). "flip" is benched, not deleted:
-// bombFx("flip", …) still works, and putting it back in this list brings it back.
+// The ones a bomb can play: Locker items (cosmetics.js BOMBS, "bomb:<kind>"), the bomber's pick. "flip" is benched,
+// not deleted: bombFx("flip", …) still works (?bombfx=flip).
 export const BOMB_FX = ["nuke", "crack", "milk"];
 const INK = "#2e2c33";
 const NUKE = `<svg viewBox="0 0 40 80" aria-hidden="true"><g stroke="${INK}" stroke-width="2" stroke-linejoin="round">

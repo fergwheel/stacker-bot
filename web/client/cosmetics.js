@@ -82,7 +82,7 @@ export const themeOf = (key) => THEMES.find((t) => t.key === key) ?? null;
 export const themeSuitName = (t, s) => t?.suits?.[s] ?? SUIT_NAMES[s];
 export const RANK_NAMES = ["3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A", "2"];
 
-// Backgrounds: whole scenes (client/skins.css). The host's background is the table's, for everyone there.
+// Backgrounds: whole scenes (client/skins.css). Yours alone: nobody else sees it, at a table either.
 // [key, name, rarity]; "patio" is the default (no data-skin attribute).
 export const BACKGROUNDS = [["patio", "Patio", "free"], ["notebook", "Notebook", "common"], ["beach", "Beach Sunset", "rare"], ["alpine", "Alpine", "rare"], ["rooftop", "Rooftop", "epic"]];
 // Emotes: [token, name, rarity]. The token is what goes on the wire: a picture (client/emote.js CUSTOM draws it) or
@@ -91,6 +91,14 @@ export const EMOTES = [["Keep it calm", "Keep it calm", "free"], ["Lay it down",
   ["beech", "beech", "common"], ["chajo", "chajo", "common"], ["cyp", "cyp", "common"], ["water", "water", "common"], ["nudie watch", "nudie watch", "rare"],
   ["drop-sack", "Drop sack", "rare"]];
 // TODO: more picture emotes (Mic drop, Salty and Big brain were cut; new ones to come).
+
+// Bomb animations: what everyone at the table sees when you play a bomb (client/bombfx.js; milk is drawn by the
+// table itself, render.js milkHtml). [key, name, rarity, blurb]; "normal" is everyone's default: the bomb drops onto
+// the pile with a shake and its Bomb tag (extras.css .fx-bomb), nothing more.
+export const BOMBS = [["normal", "Normal", "free", "The bomb drops onto the pile with a shake and its Bomb tag. Everyone has it."],
+  ["crack", "Shatter", "rare", "It slams down and the table cracks apart."],
+  ["nuke", "Nuke", "epic", "A drop, a flash and a mushroom cloud."],
+  ["milk", "Milk", "legendary", "You hop and a puddle of milk splashes under the cards."]];
 
 // Kept from before the Locker: what was free to everyone before it (the four scenes, the phrases, Drop sack) stays
 // with every account named by the end of server season KEEP_SEASON (shown as Season 1). Anyone after unlocks them.
@@ -101,7 +109,7 @@ export const KEPT = new Set(["bg:notebook", "bg:beach", "bg:alpine", "bg:rooftop
 // Season-pass items: only from that season's pass, never from a crate. id → season ("YYYY-MM").
 export const EXCLUSIVE = { "hat:frostcrown": "2026-12" };
 
-// id → { id, kind: "part" | "base" | "deck" | "bg" | "emote", slot?, key, name, rarity, exclusive? }; a deck piece also
+// id → { id, kind: "part" | "base" | "deck" | "bg" | "emote" | "bomb", slot?, key, name, rarity, exclusive? }; a deck piece also
 // has theme and suit.
 export const ITEMS = new Map();
 for (const [slot, list] of Object.entries(PARTS)) for (const [key, name, rarity] of list) ITEMS.set(`${slot}:${key}`, { id: `${slot}:${key}`, kind: "part", slot, key, name, rarity });
@@ -113,6 +121,7 @@ for (const t of THEMES)
   }
 for (const [key, name, rarity] of BACKGROUNDS) ITEMS.set(`bg:${key}`, { id: `bg:${key}`, kind: "bg", key, name, rarity });
 for (const [key, name, rarity] of EMOTES) ITEMS.set(`emote:${key}`, { id: `emote:${key}`, kind: "emote", key, name, rarity });
+for (const [key, name, rarity, blurb] of BOMBS) ITEMS.set(`bomb:${key}`, { id: `bomb:${key}`, kind: "bomb", key, name, rarity, blurb });
 for (const [id, season] of Object.entries(EXCLUSIVE)) ITEMS.get(id).exclusive = season;
 export const deckId = (theme, suit) => `deck:${theme}:${suit}`;
 // A deck's four pieces, which of them you hold, and whether you hold them all (then you can play with it).
@@ -157,6 +166,8 @@ export function cleanCards(cards, owned = new Set()) {
 }
 // The background worn: an owned one, else the default.
 export const cleanBg = (bg, owned = new Set()) => (typeof bg === "string" && ITEMS.has(`bg:${bg}`) && owns(owned, `bg:${bg}`) ? bg : "patio");
+// The bomb animation played: an owned one, else the normal landing.
+export const cleanBomb = (bomb, owned = new Set()) => (typeof bomb === "string" && ITEMS.has(`bomb:${bomb}`) && owns(owned, `bomb:${bomb}`) ? bomb : "normal");
 // Whether a look shows a hat: not on a premade skin that already wears one.
 export const hatAllowed = (look) => ITEMS.get(`base:${look.base}`)?.hat !== false;
 // ---- crates ----

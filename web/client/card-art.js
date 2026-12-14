@@ -2,8 +2,8 @@
 // deck is full-art (card-full.js): the art covers the whole face, and cards-svg.js draws the corner indexes over it.
 // The 2s animate when they land on the pile (CARD_ART_CSS; it runs off the pile's --el, so a re-render resumes it,
 // never restarts it). Pure: theme, rank, suit in, SVG markup out.
-import { FULL_CSS, fullFace, isFullArt } from "./card-full.js";
-export { isFullArt };
+import { FULL_CSS, fullBack, fullFace, isFullArt } from "./card-full.js";
+export { fullBack, isFullArt };
 
 // The face of a themed card: rank 8-12 (J Q K A 2), suit 0-3. Returns "" when the theme is unknown or the rank is
 // not a face card.

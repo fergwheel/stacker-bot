@@ -272,7 +272,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     rated: rated(l),
     moveSecs: moveSecs(l),
     botWait: l.botWait,
-    seats: l.seats.map((s) => ({ kind: s.kind, name: s.name, lb: (s.kind === "human" && s.pid && board.nameOf(s.pid)) || null, agent: s.agent ?? null, look: (s.kind === "human" && s.pid && locker.lookOf(s.pid)) || null, frame: (s.kind === "human" && s.pid && board.frameOf(s.pid)) || null, connected: s.kind === "bot" ? true : s.kind === "human" && !!s.ws })),
+    seats: l.seats.map((s) => ({ kind: s.kind, name: s.name, lb: (s.kind === "human" && s.pid && board.nameOf(s.pid)) || null, agent: s.agent ?? null, look: (s.kind === "human" && s.pid && locker.lookOf(s.pid)) || null, bomb: (s.kind === "human" && s.pid && locker.bombOf(s.pid)) || "normal", frame: (s.kind === "human" && s.pid && board.frameOf(s.pid)) || null, connected: s.kind === "bot" ? true : s.kind === "human" && !!s.ws })),
     scores: [...l.scores],
     handNumber: l.handNumber,
     watchers: l.watchers.size,
@@ -1269,8 +1269,8 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
             return r.error ? fail(ws, r.error) : reply({ claimed: { tier: m.tier, ...r } });
           }
           if (m.type === "setLook") {
-            if ((m.look != null && (typeof m.look !== "object" || JSON.stringify(m.look).length > 2000)) || (m.cards != null && (typeof m.cards !== "object" || JSON.stringify(m.cards).length > 500)) || (m.bg != null && typeof m.bg !== "string")) return fail(ws, "bad look");
-            locker.setLook(m.pid, m.look, m.cards, m.bg);
+            if ((m.look != null && (typeof m.look !== "object" || JSON.stringify(m.look).length > 2000)) || (m.cards != null && (typeof m.cards !== "object" || JSON.stringify(m.cards).length > 500)) || (m.bg != null && typeof m.bg !== "string") || (m.bomb != null && typeof m.bomb !== "string")) return fail(ws, "bad look");
+            locker.setLook(m.pid, m.look, m.cards, m.bg, m.bomb);
             // Tables this person sits at show the new look now.
             for (const l of lobbies.values()) if (!l.dead && l.seats.some((s) => s.kind === "human" && s.pid === m.pid)) sendLobby(l);
           }

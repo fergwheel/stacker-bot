@@ -584,12 +584,13 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const plays = pile.length ? pile : st.table ? [{ seat: st.tableSeat, cards: st.table.cards }] : [];
   const what = st.table ? describePlay(st.table.cards, st.table.pattern) : "";
   // Deal: card backs fly from a deck in the middle to every seat, then your hand lands one card at a time.
+  const back = deckOf(lobby.deck); // the table's deck: its back's pattern (null: classic)
   const el = dealt === null ? "" : `--el:${Math.round(dealt)}ms`;
   const flies = dealt === null ? "" : lobby.seats.map((_, i) => {
     const [x, y] = flat((i - me + n) % n, n);
-    return [0, 1, 2].map((k) => `<span class="fly" style="--tx:${(x - 50).toFixed(1)}cqw;--ty:${(y - 50).toFixed(1)}cqw;--d:${(k * n + i) * 40}ms">${cardBackSvg()}</span>`).join("");
+    return [0, 1, 2].map((k) => `<span class="fly" style="--tx:${(x - 50).toFixed(1)}cqw;--ty:${(y - 50).toFixed(1)}cqw;--d:${(k * n + i) * 40}ms">${cardBackSvg(back)}</span>`).join("");
   }).join("");
-  const deck = dealt === null ? "" : `<div class="deck" style="${el}" aria-hidden="true">${cardBackSvg()}${cardBackSvg()}${cardBackSvg()}${flies}</div>`;
+  const deck = dealt === null ? "" : `<div class="deck" style="${el}" aria-hidden="true">${cardBackSvg(back)}${cardBackSvg(back)}${cardBackSvg(back)}${flies}</div>`;
   const center = `${messHtml(seedOf(lobby.code), 11)}${deck}<div class="pile">${milkHtml(milk, me, n)}${pileHtml(plays, land, me, n, lobby.deck ?? {})}</div>`;
 
   const hist = st.history.slice(-history);
@@ -639,14 +640,15 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   // The move clock, on your turn only (a timed table): a bar just above your cards, beside the chat button, that drains to the left as the turn runs out, amber (red near the end). When auto-pass (or "pass every
   // turn") is about to pass for you, your clock never starts: the bar stands full and gray. The bar starts at the share
   // left and a CSS animation drains it from there over the ms left (--l0, --rem), so a redraw restarts it in the same
-  // place; app.js keeps your seconds counting.
+  // place; app.js keeps your seconds counting. The drain only moves things (transform, mobile.css), so a busy frame
+  // can't make it hitch.
   const total = (lobby.moveSecs || 0) * 1000;
   const passing = mine && ((passAll && canPass) || (autoPass && stuck));
   const left = passing ? null : clockLeft;
   const frac = left == null ? 1 : Math.max(0, Math.min(1, left / total));
   const run = left == null ? "" : ` run" style="--l0:${frac.toFixed(4)};--rem:${Math.round(left)}ms`;
   const turnbar = total && mine && ending === null
-    ? `<div class="turnbar${passing ? "" : " mine"}${run}" id="turnclock" data-total="${total}" role="timer" aria-label="Your time left"><i></i><b>${left == null ? "" : Math.ceil(left / 1000)}</b></div>` : "";
+    ? `<div class="turnbar${passing ? "" : " mine"}${run}" id="turnclock" data-total="${total}" role="timer" aria-label="Your time left"><i><u></u></i><span class="tk"><b>${left == null ? "" : Math.ceil(left / 1000)}</b></span></div>` : "";
   // Top bar (the site header is hidden on the table): exit on the left, the logo, settings on the right. A phone held
   // upright also shows the last move under settings, which opens the game stats sheet (wide screens keep the panel).
   const lastH = st.history.at(-1);

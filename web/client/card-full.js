@@ -899,6 +899,21 @@ const BG = {
   contours: (S, two) => `<g class="ca-rings${two ? " ripple" : ""}"><use href="#ca-topo" stroke="${S.mid}"/></g>`,
   spots: (S, two) => `<g class="ca-rays${two ? " spin" : ""}"><use href="#ca-spots" stroke="${S.mid}"/></g>`,
 };
+// A deck's back: its faces' background as line work, centred on the card (the rings, the contour lines, the spots);
+// "" for a deck that isn't full-art. No colours of its own: the strokes come from cards-svg.js .back-pat, so the
+// background theme you wear colours it.
+const BACKS = {
+  rings: () => Array.from({ length: 12 }, (_, i) => `<circle cx="30" cy="42" r="${r2(2.4 * 1.32 ** i)}"/>`).join(""),
+  contours: () => `<use href="#ca-topo"/>`,
+  spots: () => `<use href="#ca-spots"/>`,
+  rays: () => `<g stroke="none" fill="currentColor" opacity=".5">${RAYS}</g>`,
+};
+export function fullBack(theme) {
+  const t = FULL[theme];
+  if (!t) return "";
+  ensureDefs();
+  return BACKS[t.bg ?? "rays"]();
+}
 const RANKS = ["J", "Q", "K", "A", "2"];
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const FLIP = `transform="rotate(180 30 42)"`;

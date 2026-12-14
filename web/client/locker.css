@@ -276,3 +276,8 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 .pcbar { display: block; height: 6px; border-radius: 3px; background: rgba(0, 0, 0, .45); overflow: hidden; }
 .pcbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--amber), #ffd27a); }
 @media (prefers-reduced-motion: reduce) { .pprew.claim, .ppgem.now::before { animation: none !important; } }
+
+/* the deck shown: its name, and the back every one of its cards has (coloured by your background) */
+.lkdeckhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lkback { display: flex; align-items: center; gap: 8px; } .lkback .card { --cw: 34px; } .lkback .lkname { color: var(--mute); font-size: .8rem; }
+.lkbombnow { margin-top: 10px; } .lkbombnow b { color: var(--ink); }

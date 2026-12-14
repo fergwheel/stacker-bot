@@ -3,7 +3,7 @@
 // (so a fanned or overlapped card still shows its rank), center pip or face letter.
 
 import { BAD_DECK, RANK_NAMES, SUIT_SYMBOLS, cardText, deckOf, rankOf, suitOf } from "/engine/cards.js";
-import { CARD_ART_CSS, isFullArt, themedCenter } from "./card-art.js";
+import { CARD_ART_CSS, fullBack, isFullArt, themedCenter } from "./card-art.js";
 
 // The deck you play with, as a cards map { 0..3: theme | null } (cosmetics.js cleanCards): it draws cards off the
 // table (reviews, the tutorial). At a table every card is drawn in the table's deck, the host's (render.js passes
@@ -72,10 +72,14 @@ export function cardSvg(id, { selected = false, dim = false, small = false, them
   );
 }
 
-// A face-down card: brick back with a door plaque.
-export const cardBackSvg = () =>
-  `<svg class="card back" viewBox="0 0 60 84" role="img" aria-label="face-down card"><rect class="cf" x=".6" y=".6" width="58.8" height="82.8" rx="5"/>` +
-  `<rect x="4" y="4" width="52" height="76" rx="3" class="back-fill"/><rect x="20" y="30" width="20" height="26" rx="2" class="back-door"/></svg>`;
+// A face-down card. The pattern follows the deck: a deck's back is its faces' background in line work (card-full.js
+// fullBack), the classic deck's a diamond grid. The colours follow your background theme (.back-fill, --back-ink in
+// skins.css). theme: the deck's theme key, or null for classic.
+const DIAMONDS = `<path d="${Array.from({ length: 21 }, (_, i) => { const x = -80 + i * 7; return `M${x} 4L${x + 76} 80M${x + 76} 4L${x} 80`; }).join("")}"/>`;
+export const cardBackSvg = (theme = null) =>
+  `<svg class="card back" viewBox="0 0 60 84" role="img" aria-label="face-down card"><defs><clipPath id="cb-in"><rect x="4" y="4" width="52" height="76" rx="3"/></clipPath></defs>` +
+  `<rect class="cf" x=".6" y=".6" width="58.8" height="82.8" rx="5"/><rect x="4" y="4" width="52" height="76" rx="3" class="back-fill"/>` +
+  `<g class="back-pat" clip-path="url(#cb-in)">${fullBack(theme) || DIAMONDS}</g><rect class="back-rim" x="4" y="4" width="52" height="76" rx="3"/></svg>`;
 
 // Several cards in a row, lowest first.
 export function cardsSvg(ids, options = {}) {
@@ -97,5 +101,6 @@ export const CARD_CSS = `
 .card.selected .cf { stroke: #dca457; stroke-width: 3.5; }
 .decks2 .card .cf { stroke: none; } .decks2 .card.selected .rim { stroke: #dca457; }
 .card.dim { opacity: .32; }
-.card.back .back-fill { fill: #5a3028; } .card.back .back-door { fill: #6e3a30; stroke: #dca457; stroke-width: 1; }
+.card.back .back-fill { fill: #5a3028; } .card.back { --back-ink: #dca457; color: var(--back-ink); }
+.card.back .back-pat { fill: none; stroke: var(--back-ink); stroke-width: .9; opacity: .55; } .card.back .back-rim { fill: none; stroke: var(--back-ink); stroke-width: 1.2; }
 ${CARD_ART_CSS}`;

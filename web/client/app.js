@@ -122,9 +122,10 @@ function applySkin() {
   if ((root.dataset.skin ?? "") !== k) { if (k) root.dataset.skin = k; else delete root.dataset.skin; pref.set("skin", k); }
 }
 
-// Bomb animations (bombfx.js), in every view, top-down too. A real bomb picks one at random from BOMB_FX: a nuke with
-// the bomb's rank in the cloud, or the table cracking under the bomb and falling apart ("flip", the player who was
-// winning the trick flipping the table, is benched; a bomb that leads a trick beat nobody, so it never flips).
+// Bomb animations (bombfx.js), in every view, top-down too. A bomb plays the bomber's own, picked in their Locker
+// (lobby seat .bomb): "normal" (everyone's default) is just the pile's bomb drop and shake; "crack" (Shatter), "nuke"
+// and "milk" are Locker items from crates. Everyone at the table sees the bomber's. ("flip", the player who was winning
+// the trick flipping the table, is benched: no item plays it; a bomb that leads a trick beat nobody, so it never flips.)
 // Easter eggs: now and then an ordinary play lands some other way (extras.css, "Rare landings"). Each browser rolls its
 // own, once per play, so other players mostly see the plain slide. Odds per play; ?playfx=ufo (or spin, boomerang, or a list: ufo,spin) forces one (from the list at random).
 const RARE_FX = [["spin", 0.015], ["boomerang", 0.01], ["ufo", 0.005]];
@@ -137,11 +138,13 @@ function rareFx() {
 }
 
 const podOf = (seat) => (seat === null ? null : document.querySelector(`.pod[data-pod="${seat}"]`));
-// ?bombfx=milk (or nuke, crack) forces one. "milk" is drawn by the table (render.js milkHtml): the bomber hops, then a puddle splashes under the cards.
+// ?bombfx=milk (or nuke, crack, flip) forces one for every bomb on this page. "milk" is drawn by the table (render.js
+// milkHtml): the bomber hops, then a puddle splashes under the cards.
 const FORCE_BOMB = new URLSearchParams(location.search).get("bombfx");
 function playBomb(bomb, winning, seat) {
-  const kinds = winning === null ? BOMB_FX.filter((k) => k !== "flip") : BOMB_FX;
-  const kind = kinds.includes(FORCE_BOMB) ? FORCE_BOMB : kinds[Math.floor(Math.random() * kinds.length)];
+  const own = S.lobby?.seats?.[seat]?.bomb;
+  const kind = [...BOMB_FX, "flip"].includes(FORCE_BOMB) && !(FORCE_BOMB === "flip" && winning === null) ? FORCE_BOMB : BOMB_FX.includes(own) ? own : "normal";
+  if (kind === "normal") return; // the pile's own bomb drop (extras.css .fx-bomb) is the show
   if (kind === "milk") { // no bomb drop, blast or "Bomb" on the pile: the cards slide in plain, the puddle is the show
     const at = performance.now();
     S.milk = [...S.milk, { seat, at }]; S.seatFx.set(seat, { kind: "hop", at });
@@ -721,10 +724,10 @@ screen.addEventListener("change", (e) => (e.target.id === "clock" && (S.clock = 
 setInterval(() => {
   const el = $("turnclock");
   if (!el || S.turnEnds == null) return;
-  const ms = Math.max(0, S.turnEnds - performance.now()), left = Math.ceil(ms / 1000), total = Number(el.dataset.total);
-  if (el.classList.contains("turnbar")) { // the table's bar: drains, with the seconds riding on top of it
-    if (total) el.style.setProperty("--left", Math.min(1, ms / total).toFixed(3));
-    el.querySelector("b").textContent = left;
+  const ms = Math.max(0, S.turnEnds - performance.now()), left = Math.ceil(ms / 1000);
+  if (el.classList.contains("turnbar")) { // the table's bar drains by itself (mobile.css): only the seconds change here
+    const b = el.querySelector("b");
+    if (b.textContent !== String(left)) b.textContent = left;
   } else el.textContent = `${left}s`;
   el.classList.toggle("low", left <= 5);
 }, 200);
