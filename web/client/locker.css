@@ -227,3 +227,9 @@
 .pcbar { display: block; height: 6px; border-radius: 3px; background: rgba(0, 0, 0, .45); overflow: hidden; }
 .pcbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--amber), #ffd27a); }
 @media (prefers-reduced-motion: reduce) { .pprew.claim, .ppgem.now::before { animation: none !important; } }
+/* The one-time gift popup. */
+.cvbox.gfbox { width: min(460px, 100%); padding: 22px 18px 16px; }
+.gfmsg { margin: 4px 0 14px; font: 900 1.6rem var(--display); color: var(--amber); }
+.gfcrates { display: flex; justify-content: center; gap: 14px; margin-bottom: 14px; }
+.gfcrates > span { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 800 .8rem var(--display); text-transform: uppercase; letter-spacing: .06em; color: var(--rc); }
+.gfcrates .lkbox { width: 84px; }

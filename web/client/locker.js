@@ -128,6 +128,7 @@ export function onLocker(m) {
   if (m.opened) reveal(m.opened);
   if (m.claimed) claimed(m.claimed);
   if (m.daily) crateNote(m.daily, "Your daily crate. Tap to open it in your Locker.");
+  if (m.gift) giftPop(m.gift);
   redraw();
 }
 // Every change saves after a short pause (the server drops anything you don't own).
@@ -189,7 +190,7 @@ function layer(id, onClick) {
   v.addEventListener("click", (e) => { if (e.target === v) v.hidden = true; else onClick?.(e); });
   return v;
 }
-let lookView = null, passView = null, view = null;
+let lookView = null, passView = null, giftView = null, view = null;
 // It sits outside #screen, so its clicks don't reach app.js: route them to onLockerClick here.
 const look = () => (lookView ??= layer("lookview", (e) => {
   const b = e.target.closest("[data-act]");
@@ -203,6 +204,20 @@ function openLook() {
   v.firstChild.className = "cvbox lkpop";
   v.hidden = false;
   v.firstChild.innerHTML = lockerHtml(true);
+}
+
+// The one-time gift (PROTOCOL.md, "Locker"): its message and crates, with a way to open them.
+function giftPop(g) {
+  giftView ??= layer("giftview", (e) => {
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "gfClose" || act === "gfOpen") giftView.hidden = true;
+    if (act === "gfOpen") { L.tab = "crates"; location.hash = "#locker"; }
+  });
+  giftView.firstChild.className = "cvbox gfbox";
+  giftView.firstChild.innerHTML = `<span class="kick">${esc(g.title)}</span><h2 class="gfmsg">${esc(g.message)}</h2>
+<div class="gfcrates">${g.crates.filter((t) => CRATES[t]).map((t) => `<span class="r-${t}"><span class="lkbox" aria-hidden="true">${crateArt(t)}</span>${esc(CRATES[t].name)}</span>`).join("")}</div>
+<div class="actions"><button type="button" class="btn" data-act="gfOpen">Open them</button><button type="button" class="btn ghost" data-act="gfClose">Later</button></div>`;
+  giftView.hidden = false;
 }
 
 // ---------- season pass ----------

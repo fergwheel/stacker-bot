@@ -80,6 +80,9 @@ const REPORTS_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_D
 // The season a fresh deploy starts: an older results file is reset to it once. Later seasons start by themselves
 // (each calendar month, leaderboard.js), so this only moves for a reset by hand.
 const SEASON = 2;
+// A one-time gift: every player code gets these crates on its next locker ask, once (PROTOCOL.md, "Locker"). Only the
+// live server hands it out (startServer's gift option). ponytail: one hard-coded gift; a new key for the next one.
+const GIFT = { key: "xmas-s1", crates: ["common", "rare", "epic"], title: "Season 1 early Christmas gift", message: "Grateful for those who stack." };
 
 const wire = (action) => (action === PASS ? PASS : action.cards);
 const wireKey = (w) => (w === PASS ? PASS : w.join(","));
@@ -200,7 +203,7 @@ const withTimeout = (promise) => {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 };
 
-export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS, lockerFile, crateRandom = Math.random } = {}) {
+export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS, lockerFile, crateRandom = Math.random, gift = null } = {}) {
   const games = openGames(gamesFile);
   const board = openLeaderboard(resultsFile, [...Object.keys(agents), BOT_NAME, ...Object.values(rankedBots)],
     Object.fromEntries(Object.entries(rankedBots).map(([agent, name]) => ["bot:" + agent, name])), SEASON, now);
@@ -1294,12 +1297,17 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
             for (const l of lobbies.values()) if (!l.dead && l.seats.some((s) => s.kind === "human" && s.pid === m.pid)) sendLobby(l);
           }
           // The day's first locker ask (any page load does one) brings that day's daily crate, quality by DROP_ODDS.
+          const extra = {};
           if (m.type === "locker" && !locker.dailyDone(m.pid, dayOf(now()))) {
-            const daily = rollDrop(crateRandom);
-            locker.grant(m.pid, daily, now(), dayOf(now()));
-            return reply({ daily });
+            extra.daily = rollDrop(crateRandom);
+            locker.grant(m.pid, extra.daily, now(), dayOf(now()));
           }
-          return reply();
+          // The gift, once per player code.
+          if (m.type === "locker" && gift && !locker.giftDone(m.pid, gift.key)) {
+            for (const tier of gift.crates) locker.grant(m.pid, tier, now(), null, gift.key);
+            extra.gift = { title: gift.title, message: gift.message, crates: gift.crates };
+          }
+          return reply(extra);
         }
         // Profile edits: your season name (once a season) and your personal table code. Both answer with the fresh profile.
         if (m.type === "rename") {
@@ -1393,6 +1401,6 @@ if (entry === fileURLToPath(import.meta.url) || entry === path.dirname(fileURLTo
   // The live site offers only the served nets; the scripted bots (engine/agents.js) stay for tests.
   const models = readModels();
   const agents = netAgentsFromManifest(models, path.resolve(WEB, ".."));
-  const { port } = await startServer({ port: Number(process.env.PORT) || 8080, agents, models });
+  const { port } = await startServer({ port: Number(process.env.PORT) || 8080, agents, models, gift: GIFT });
   console.log(`Big Two server listening on http://localhost:${port}`);
 }
