@@ -6,6 +6,7 @@
 import { CONFIGS, buildDeck, cardText, deal } from "../engine/cards.js";
 import { encodeScenario, validateScenario } from "../engine/scenario.js";
 import { serverOrigin } from "./net.js";
+import { helpTip } from "./help.js";
 import { mountControl, mountRankPanel, mountStrength } from "./review.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -174,18 +175,23 @@ export async function mountScenarioEditor(container, { scenario, agents = [], as
     const zoneName = (z) => (z === "table" ? "Table" : z === "played" ? "Played" : seatLabel(Number(z.slice(5))));
     if (!zones.includes(target)) target = "seat:0";
     const leadHand = s.turn !== null && !s.table.length && !(blind && s.turn > 0) ? s.hands[s.turn] : [];
+    // Help text sits behind "?" buttons (help.js): how to deal, and what the two modes mean.
+    const setupHelp = helpTip("help-setup", "Set up a position", ["Pick who you're dealing to, then tap cards to give them. Tap a placed card to take it back."]);
+    const modeHelp = helpTip("help-mode", "Other players' hands", [
+      blind ? "Blind: like a real game, you see only your own cards. The rest are dealt to the others at random." : "Deal them: place every player's cards yourself.",
+      `${cfg.numDecks} deck${cfg.numDecks > 1 ? "s" : ""}, up to ${cfg.handSize} cards each.`,
+    ]);
 
     form.innerHTML =
-      `<h2>Set up a position</h2><p class="se-help">Pick who you're dealing to, then tap cards to give them. Tap a placed card to take it back.</p>` +
+      `<h2>Set up a position ${setupHelp[0]}</h2>${setupHelp[1]}` +
       `<div class="row se-top">` +
       `<label class="field"><span>Players</span><select class="se-n">${[3, 4, 5, 6, 7, 8].map((k) => opt(k, k, n)).join("")}</select></label>` +
       `<label class="field"><span>To play</span><select class="se-turn">${s.turn === null ? opt("", "choose…", "") : ""}${seats.map((k) => opt(k, seatLabel(k), s.turn)).join("")}</select></label>` +
       `<label class="field"><span>Must include</span><select class="se-open"${leadHand.length ? "" : " disabled"}>${opt("", "—", s.openingCard ?? "")}${leadHand.map((c) => opt(c, cardText(c), s.openingCard)).join("")}</select></label></div>` +
-      `<fieldset class="field se-mode"><legend>Other players' hands</legend><div class="seg seg2">` +
+      `<fieldset class="field se-mode"><legend>Other players' hands ${modeHelp[0]}</legend>${modeHelp[1]}<div class="seg seg2">` +
       `<label><input type="radio" name="se-mode" value="blind"${blind ? " checked" : ""}><span>Blind</span></label>` +
       `<label><input type="radio" name="se-mode" value="deal"${blind ? "" : " checked"}><span>Deal them</span></label></div>` +
-      `<p class="aside">${blind ? "Like a real game: you see only your own cards. The rest are dealt to the others at random." : "Place every player's cards yourself."} ` +
-      `${cfg.numDecks} deck${cfg.numDecks > 1 ? "s" : ""}, up to ${cfg.handSize} cards each.</p></fieldset>` +
+      `</fieldset>` +
       `<div class="zones" role="group" aria-label="Deal cards to">${zones
         .map((z) => `<button type="button" data-target="${z}" class="${target === z ? "on" : ""}" aria-pressed="${target === z}">${esc(zoneName(z))} · ${list(z).length}</button>`)
         .join("")}</div>` +

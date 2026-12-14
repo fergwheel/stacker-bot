@@ -142,12 +142,13 @@ function spin(tier) {
   const v = overlay();
   v.hidden = false;
   v.dataset.tier = tier;
-  v.innerHTML = `<div class="cvbox"><h2>${CRATES[tier].name}</h2><div class="cvreel"><div class="cvstrip"></div><i class="cvline"></i></div><p class="aside cvsub">Opening…</p></div>`;
+  v.innerHTML = `<div class="cvbox"><h2>${CRATES[tier].name}</h2><div class="cvreel"><div class="cvstrip"></div><i class="cvline"></i></div><p class="aside cvsub">Opening…</p><div class="actions cvwait"><button type="button" class="btn ghost" data-act="cvClose">Close</button></div></div>`;
   L.send({ type: "openCrate", tier });
 }
 function reveal({ tier, item }) {
   const v = overlay();
   if (v.hidden || v.dataset.tier !== tier) return;
+  v.querySelector(".cvwait")?.remove(); // the Close shown while waiting (an error or a dropped socket never reveals)
   if (!item) {
     v.querySelector(".cvsub").textContent = "You already own everything in this crate. Nice.";
     v.querySelector(".cvbox").insertAdjacentHTML("beforeend", `<div class="actions"><button type="button" class="btn" data-act="cvClose">Close</button></div>`);

@@ -20,7 +20,7 @@ test("review.js still marks the acting seat in the seats grid, and .rv-net holds
   assert.doesNotMatch(js, /Table: \$\{/, "no second 'Table:' row");
 });
 
-test("extras.css keeps the rv-net / rv-controls ordering rules", () => {
+test("extras.css orders narrow review as controls, bot's view, then the position", () => {
   const css = read("extras.css");
-  assert.match(css, /\.rv-controls \{ order: 0; \} \.rv-main > \* \{ order: 1; \} \.rv-net \{ order: 3; \}/);
+  assert.match(css, /\.rv-controls \{ order: 0; \} \.rv-net \{ order: 1; \} \.rv-main > \* \{ order: 2; \}/);
 });

@@ -12,6 +12,7 @@ import { CRATES, cleanCards, cleanLook, rollCrate } from "../client/cosmetics.js
 
 export function openLocker(file) {
   const lockers = new Map(); // id → { crates: { win, second }, owned: Set, look, cards }
+  const isTier = (tier) => typeof tier === "string" && Object.hasOwn(CRATES, tier); // not "constructor" and the like
   const of = (id) => {
     let l = lockers.get(id);
     if (!l) lockers.set(id, (l = { crates: { win: 0, second: 0 }, owned: new Set(), look: null, cards: null }));
@@ -21,8 +22,8 @@ export function openLocker(file) {
   function apply(line) {
     if (typeof line.id !== "string" || !line.id) return;
     const l = of(line.id);
-    if (line.type === "crate" && CRATES[line.tier]) l.crates[line.tier]++;
-    else if (line.type === "open" && CRATES[line.tier]) {
+    if (line.type === "crate" && isTier(line.tier)) l.crates[line.tier]++;
+    else if (line.type === "open" && isTier(line.tier)) {
       l.crates[line.tier] = Math.max(0, l.crates[line.tier] - 1);
       if (typeof line.item === "string") l.owned.add(line.item);
     } else if (line.type === "look") {
@@ -44,10 +45,10 @@ export function openLocker(file) {
   };
 
   return {
-    grant: (id, tier, t = Date.now()) => CRATES[tier] && write({ type: "crate", id, tier, t }),
+    grant: (id, tier, t = Date.now()) => isTier(tier) && write({ type: "crate", id, tier, t }),
     // Opens one crate: { item } (null if you own everything), or { error }.
     open(id, tier, rand = Math.random, t = Date.now()) {
-      if (!CRATES[tier]) return { error: "no such crate" };
+      if (!isTier(tier)) return { error: "no such crate" };
       const l = of(id);
       if (l.crates[tier] < 1) return { error: "no crate to open" };
       const item = rollCrate(tier, l.owned, rand);

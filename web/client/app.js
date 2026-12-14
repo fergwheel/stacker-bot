@@ -118,14 +118,6 @@ function setSkin(k) {
 skinBtn?.addEventListener("click", () => setSkin(SKINS[(SKINS.findIndex(([s]) => s === (root.dataset.skin ?? "")) + 1) % SKINS.length][0]));
 if (skinBtn) showSkin();
 
-// Camera (camera.css): picked only in the table's settings sheet; index.html applies the saved one (or ?cam=).
-// Seat positions are projected in render.js, so a change redraws the screen.
-function setCam(k) {
-  if (k) root.dataset.cam = k; else delete root.dataset.cam;
-  pref.set("cam", k);
-  render();
-}
-
 // Bomb animations (mockup, bombfx.js), camera views only. A real bomb picks one at random: a nuke with the bomb's rank
 // in the cloud, the player who was winning the trick flipping the table (this trick's cards go flying), or the table
 // cracking under the bomb and falling apart. A bomb that leads a trick beat nobody, so nobody flips. (There is no
@@ -400,8 +392,6 @@ const net = createNet({
       }
       S.st = m; S.error = "";
       S.turnEnds = m.clockMs == null ? null : performance.now() + m.clockMs;
-      S.thinkEnds = m.thinkMs ? performance.now() + m.thinkMs[0] : null; // a bot's thinking time, for the turn bar
-      S.thinkTotal = m.thinkMs?.[1] ?? null;
       // The pile is this trick's plays, oldest first; the server only sends the top one.
       const key = (c) => [...c].sort((a, b) => a - b).join(",");
       const fx = (cards, kind) => cards.includes(TOP_CARD) ? "crown" : kind === BOMB ? "bomb" : "";
@@ -859,8 +849,10 @@ function drawScreen() {
     if (phase === "lobby") {
       screen.innerHTML = lobbyHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), typing: liveTyping(), lobby, seat: joined.seat, agents: S.agents, models: S.models, link: `${serverOrigin()}/#lobby=${lobby.code}`, pending: S.pending, fillAgent: S.fillAgent, friends: S.friends, invited: S.invited, settings: !!S.settings, fsheet: !!S.fsheet, openRow: S.openRow, err: S.errAt === "friend" ? { at: "friend", msg: S.error } : {} });
     } else if ((phase === "handOver" || phase === "matchOver") && over && !(S.final && sinceReveal < HOLD_MS)) {
-      const open = $("review");
+      const open = $("review"), openStr = $("hostr");
       screen.innerHTML = handOverHtml({ lobby, over, seat: joined.seat, handScores: [...S.handScores.values()].filter((x) => x !== null), reviewing: S.reviewing, swing: S.swingAt == null ? null : { el: performance.now() - S.swingAt, back: !S.reviewing }, pending: S.pending, friends: S.friends, el: Math.max(0, sinceReveal - (S.final ? HOLD_MS : 0)) });
+      // the starting-hands table is kept across redraws like the review, so its scores aren't asked for again
+      keepReview(openStr, $("hostr"), JSON.stringify(over.record.hands), (el) => mountExtra("review", el, { record: over.record, names: lobby.seats.map((s) => s.name), agents: S.agents, askStrength, askControl, me: joined.seat }, "mountStartingHands"));
       if (S.reviewing) keepReview(open, $("review"), JSON.stringify(over.record), (el) => mountExtra("review", el, { record: over.record, names: lobby.seats.map((s) => s.name), agents: S.agents, askRank, askStrength, askControl, editorLink: phase === "matchOver", me: joined.seat }, "mountReview",
         () => S.scrollReview && ((S.scrollReview = false), $("review").scrollIntoView({ behavior: "smooth", block: "start" }))));
     } else if (st) {
@@ -872,7 +864,7 @@ function drawScreen() {
       slideMarker(() => (screen.innerHTML = tableHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), fx: liveFx(), typing: liveTyping(),
         lobby, st: ending ? S.final : st, selected: S.selected, ...(ending ? { canPlay: false, canPass: false } : legality()), pending: S.pending,
         pile: ending ? [...S.pile, { seat: S.final.tableSeat, cards: S.final.table.cards }].slice(-6) : st.table || performance.now() < S.holdUntil ? S.pile : [], autoPass: S.autoPass, combos: S.combos, order: S.order, passAll: S.passAll,
-        sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: SKINS, skin: root.dataset.skin ?? "", cam: root.dataset.cam ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, thinkLeft: S.thinkEnds == null ? null : Math.max(0, S.thinkEnds - performance.now()), thinkTotal: S.thinkTotal, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
+        sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: SKINS, skin: root.dataset.skin ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
         land: performance.now() - S.landAt < PILE_FX_MS ? performance.now() - S.landAt : null,
         dealt: !ending && dealt < 2500 ? dealt : null, ending: ending ? sinceReveal : null,
         watch: S.view !== null && st.hands ? { view: S.view, you: joined.seat } : null,
@@ -1201,7 +1193,6 @@ screen.addEventListener("click", (e) => {
   else if (act === "unpremove") { S.premoves = []; render(); }
   else if (act === "sheet") { const k = e.target.closest("[data-sheet]").dataset.sheet || null; if (k !== S.sheet) S.sheetAt = performance.now(); S.sheet = k; render(); }
   else if (act === "setSkin") { setSkin(e.target.closest("[data-k]").dataset.k); render(); }
-  else if (act === "setCam") setCam(e.target.closest("[data-k]").dataset.k);
   else if (act === "holdHint") { /* handled by holdPass (pointer events) */ }
   else if (act === "howNext" || act === "howBack") { S.howto = Math.max(0, Math.min(GUIDES[route().howto].steps.length - 1, S.howto + (act === "howNext" ? 1 : -1))); render(); }
   else if (act === "review") { S.reviewing = !S.reviewing; S.swingAt = performance.now(); render(); }

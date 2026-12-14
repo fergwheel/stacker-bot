@@ -8,6 +8,7 @@ import { CUSTOM, isCustom, isPhrase, isSaid } from "./emote.js";
 import { rankOf } from "./ranks.js";
 import { avatarSvg, tableAvatars } from "./avatars.js";
 import { cardBackSvg, cardName, cardSvg, describePlay } from "./cards-svg.js";
+import { helpTip } from "./help.js";
 export { describePlay };
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -27,14 +28,11 @@ const angle = (d, n) => 90 + (d * 360) / n; // display slot d; slot 0 (you) at t
 // A seat's spot on the flat table, in % of the ring (square). The pile and the dealt cards fly in this plane.
 const flat = (d, n) => { const a = (angle(d, n) * Math.PI) / 180; return [50 + 44 * Math.cos(a), 50 + 44 * Math.sin(a)]; };
 
-// Camera (experimental): <html data-cam="…">, picked with the header button. camera.css tilts the table plane back by
-// `tilt` degrees with a perspective of `persp` ring widths; `sq` squashes the table into an oval (1 = round); `ar` is
-// the ring's width / height, so a tilted table doesn't leave empty space above and below; `rim` is the table's radius
-// (ring widths × 100; the seats sit 9 outside it). The seats stand up, so
-// they aren't in the tilted plane: pos() projects each one with the same numbers and returns its depth scale too.
+// Camera: top-down only (a tilted "Seated" view was tried and dropped). `tilt` degrees with a perspective of `persp`
+// ring widths; `sq` squashes the table into an oval (1 = round); `ar` is the ring's width / height; `rim` is the
+// table's radius (ring widths × 100; the seats sit 9 outside it). pos() projects each seat with these numbers.
 export const CAMS = [
   ["", "Top-down", { tilt: 0, persp: 0, sq: 1, ar: 1, rim: 35 }],
-  ["seated", "Seated", { tilt: 40, persp: 1.9, sq: 1, ar: 1.1, rim: 30 }],
 ];
 const camOf = () => (CAMS.find(([k]) => k === (globalThis.document?.documentElement.dataset.cam ?? "")) ?? CAMS[0])[2];
 const camStyle = () => { const c = camOf(); return `--tilt:${c.tilt}deg;--persp:${c.persp};--sq:${c.sq};--ar:${c.ar};--rim:${c.rim}`; };
@@ -80,9 +78,12 @@ function avatarHtml({ i, avatar, fan, typing, count }) {
   const k = Math.min(fan ?? 0, FAN_MAX);
   const cards = k ? `<span class="fan" aria-hidden="true">${Array.from({ length: k }, (_, j) => `<i style="--j:${(j - (k - 1) / 2).toFixed(1)}"></i>`).join("")}</span>` : "";
   const dots = typing ? `<span class="typing" aria-label="typing"><i></i><i></i><i></i></span>` : "";
-  const chip = count ? `<span class="cnt" title="${count} card${count === 1 ? "" : "s"} left">${count}</span>` : "";
+  const chip = count ? `<span class="cnt${count <= 2 ? " low" : ""}" title="${count} card${count === 1 ? "" : "s"} left">${count}</span>` : "";
   return `${face}${cards}${dots}${chip}`;
 }
+// Wide screens show the review inline under the hand-over summary (mobile.css, >= 1100px), so the summary's buttons stay live there.
+const inlineReview = () => typeof matchMedia === "function" && matchMedia("(min-width: 1100px)").matches;
+
 function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap = false, menu = null, avatar, fan = null, fx = null, typing = false, count = null, out = false }) {
   const away = out && camOn() ? 7 : 0;
   const [x, y, sc] = pos(d, n, away);
@@ -229,7 +230,7 @@ function friendsPane(fr, err, openRow, mine) {
   const textInvite = `<button type="button" data-act="shareApp" class="btn ghost">Text someone an invite</button>`;
   if (!fr.name) return `<p>Friends find you by your leaderboard name, so pick one first.</p><div class="actions start"><a class="btn" href="#profile">Pick a name</a>${textInvite}</div>`;
   return `${friendList(fr, err, openRow, null, mine)}
-<p class="aside">You show up to them as <b>${esc(fr.name)}</b>. Friends see when you're on and which table you're at.</p>
+${(([b, pop]) => `<p class="aside">You show up to them as <b>${esc(fr.name)}</b> ${b}</p>${pop}`)(helpTip("help-friends", "Friends", ["Friends see when you're on and which table you're at."]))}
 <div class="actions start">${textInvite}</div>`;
 }
 // Lobby: a Friends button, and the sheet it opens: the same list as the Friends tab, with Invite on each row.
@@ -273,8 +274,9 @@ function statsHtml(p, you = true) {
   const seats = p.bot && p.matches != null && p.played !== p.matches;
   const chance = p.chance == null ? "" : `${Math.round(100 * p.chance)}%`;
   const even = chance ? ` Even players at the same tables would win about ${chance}.` : "";
-  const note = !p.played ? "" : `<p class="aside">${seats ? `Counted per seat: ${p.played} seats over ${p.matches} match${p.matches === 1 ? "" : "es"}. A match where it held 3 seats counts as 3 tries and at most 1 win. ` : ""}Wins are matches finished in first place.${even}</p>`;
-  return `<div class="pstats">${stat(p.rating ?? "—", "Rating")}${stat(tierChip(p.rating, p.rated?.matches), "Rank")}${stat(p.rank ? "#" + p.rank : "—", p.rank ? `Place, of ${p.ranked}` : "Place")}${stat(trophiesHtml(p.medals), "Trophy case")}${stat(seats ? p.played : (p.matches ?? p.played), seats ? "Seats played" : "Matches")}${stat(p.won, "Wins")}${stat(rate, "Win rate")}${stat(p.finish ? `#${p.finish.place}<small> S${sn(p.finish.season)}</small>` : "—", "Best finish")}${stat(p.streak ?? 0, "Best streak")}</div>${note}${p.bot ? "" : valueHtml(p.value)}`;
+  // How wins are counted: behind a "?" on the Wins label; its popover sits outside .pstats, whose span rules would restyle it.
+  const [winsBtn, winsPop] = !p.played ? ["", ""] : helpTip("help-wins", "Wins", (seats ? [`Counted per seat: ${p.played} seats over ${p.matches} match${p.matches === 1 ? "" : "es"}. A match where it held 3 seats counts as 3 tries and at most 1 win.`] : []).concat(`Wins are matches finished in first place.${even}`), "How wins are counted");
+  return `<div class="pstats">${stat(p.rating ?? "—", "Rating")}${stat(tierChip(p.rating, p.rated?.matches), "Rank")}${stat(p.rank ? "#" + p.rank : "—", p.rank ? `Place, of ${p.ranked}` : "Place")}${stat(trophiesHtml(p.medals), "Trophy case")}${stat(seats ? p.played : (p.matches ?? p.played), seats ? "Seats played" : "Matches")}${stat(p.won, `Wins ${winsBtn}`)}${stat(rate, "Win rate")}${stat(p.finish ? `#${p.finish.place}<small> S${sn(p.finish.season)}</small>` : "—", "Best finish")}${stat(p.streak ?? 0, "Best streak")}</div>${winsPop}${p.bot ? "" : valueHtml(p.value)}`;
 }
 // Value score: the share of the best-to-worst Q gap this person's own choices kept, 0-100 (server: leaderboard.js
 // valueOf). Shown as a stat row; the "?" opens a native popover in the panel style.
@@ -284,10 +286,8 @@ export const VALUE_HELP = [
   "Forced moves don't count. It shows after 20 choices.",
 ];
 function valueHtml(v) {
-  const help = `<button class="vq" type="button" popovertarget="vhelp" aria-label="How value score works">?</button>`;
-  // Outside .pstats: its div and span rules would otherwise show the closed popover and restyle its text.
-  const pop = `<div id="vhelp" class="panel vpop" popover><h3>Value score</h3>${VALUE_HELP.map((t) => `<p>${esc(t)}</p>`).join("")}`
-    + `<button class="btn ghost" type="button" popovertarget="vhelp" popovertargetaction="hide">Got it</button></div>`;
+  // The popover goes outside .pstats: its div and span rules would otherwise show the closed popover and restyle its text.
+  const [help, pop] = helpTip("vhelp", "Value score", VALUE_HELP, "How value score works");
   const moves = v?.moves ?? 0;
   const left = Math.max(0, (v?.min ?? 20) - moves);
   const score = v?.score != null ? `${v.score}<small>/100</small>` : "—";
@@ -365,15 +365,13 @@ export function profileHtml(p, pid, codeErr = "", saved = null) {
   const ok = (what) => (saved === what ? ` <span class="aside">Saved</span>` : "");
   const edit = `
 <section class="panel"><h2>Name, bio and table</h2>
-<label class="field" for="pname"><span>Leaderboard name</span></label><div class="linkrow"><input id="pname" class="link" maxlength="24" autocomplete="nickname" value="${esc(p?.name ?? "")}"${p?.named ? " disabled" : ""}>${p?.named ? "" : btn("rename", "Save", { cls: "ghost" })}</div>${ok("rename")}
-<p class="aside">${p?.named ? `Locked until Season ${p.season ?? 1}${p.seasonEnds ? ` (${day(p.seasonEnds)})` : ""}.` : `Your name for ${p?.season ? `Season ${sn(p.season)}` : "this season"}. Once you save it, it is locked until the season ends.`} The name you use at a table is set on the Play page.</p>
-<label class="field" for="pbio"><span>Bio</span></label><div class="linkrow"><input id="pbio" class="link" maxlength="120" autocomplete="off" placeholder="A line about you, for anyone who opens your profile" value="${esc(p?.bio ?? "")}">${btn("setBio", "Save", { cls: "ghost" })}</div>${ok("setBio")}
-<p class="aside">Up to 120 characters. Anyone can see it, so keep it friendly. Clear it and save to remove it.</p>
-<label class="field" for="pcode"><span>Your table code</span></label><div class="linkrow"><input id="pcode" class="link" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="Picked when you first host" value="${esc(p?.code ?? "")}">${btn("setCode", "Save", { cls: "ghost" })}</div>${ok("setCode")}
-<p class="aside">Every table you start opens at this code, so your group can keep the same link. 3 to 8 letters or digits, and nobody else can take it.</p></section>`;
+${(([b, pop]) => `<label class="field" for="pname"><span>Leaderboard name ${b}</span></label>${pop}`)(helpTip("help-pname", "Leaderboard name", [`Your name for ${p?.season ? `Season ${sn(p.season)}` : "this season"}. Once you save it, it is locked until the season ends.`, "The name you use at a table is set on the Play page."]))}<div class="linkrow"><input id="pname" class="link" maxlength="24" autocomplete="nickname" value="${esc(p?.name ?? "")}"${p?.named ? " disabled" : ""}>${p?.named ? "" : btn("rename", "Save", { cls: "ghost" })}</div>${ok("rename")}
+${p?.named ? `<p class="aside">Locked until Season ${p.season ?? 1}${p.seasonEnds ? ` (${day(p.seasonEnds)})` : ""}.</p>` : ""}
+${(([b, pop]) => `<label class="field" for="pbio"><span>Bio ${b}</span></label>${pop}`)(helpTip("help-pbio", "Bio", ["Up to 120 characters. Anyone can see it, so keep it friendly. Clear it and save to remove it."]))}<div class="linkrow"><input id="pbio" class="link" maxlength="120" autocomplete="off" placeholder="A line about you, for anyone who opens your profile" value="${esc(p?.bio ?? "")}">${btn("setBio", "Save", { cls: "ghost" })}</div>${ok("setBio")}
+${(([b, pop]) => `<label class="field" for="pcode"><span>Your table code ${b}</span></label>${pop}`)(helpTip("help-pcode", "Table code", ["Every table you start opens at this code, so your group can keep the same link. 3 to 8 letters or digits, and nobody else can take it."]))}<div class="linkrow"><input id="pcode" class="link" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="Picked when you first host" value="${esc(p?.code ?? "")}">${btn("setCode", "Save", { cls: "ghost" })}</div>${ok("setCode")}</section>`;
   return panel + `<div class="pside">` + edit + `
-<section class="panel"><h2>Your player code</h2>
-<p class="aside">There are no accounts. This code is how Stacker knows you: it holds your name and rating. Save it somewhere private. If you clear your browser, reinstall the app or switch devices, paste it below to get them back. Anyone with the code can play as you.</p>
+<section class="panel">${(([b, pop]) => `<h2>Your player code ${b}</h2>${pop}`)(helpTip("help-mycode", "Player code", ["There are no accounts. This code is how Stacker knows you: it holds your name and rating.", "If you clear your browser, reinstall the app or switch devices, paste it below to get them back."]))}
+<p class="aside">Keep it private: anyone with the code can play as you.</p>
 <div class="linkrow"><input id="mycode" readonly value="${esc(pid)}" class="link" aria-label="Your player code" onfocus="this.select()"><button type="button" data-act="copy" data-src="mycode" class="btn ghost">Copy</button></div>
 <label class="field" for="usecode"><span>Use a saved code</span></label><div class="linkrow"><input id="usecode" class="link" autocomplete="off"${codeErr ? ' aria-invalid="true"' : ""}><button type="button" data-act="useCode" class="btn ghost">Use</button></div>
 ${codeErr ? `<p class="ferr">${esc(codeErr)}</p>` : ""}</section>
@@ -460,13 +458,12 @@ export function joinHtml({ code, name, pending, peek, mine, banner = "", err = {
 function settingsHtml(lobby, bots) {
   const n = lobby.numPlayers, people = lobby.seats.filter((s) => s.kind === "human").length;
   const opts = (list, cur) => list.map(([v, t]) => `<option value="${v}"${String(v) === String(cur) ? " selected" : ""}>${t}</option>`).join("");
-  return `<div class="sthd"><b>Table settings</b><button type="button" class="xbtn" data-act="settings" aria-label="Close">✕</button></div>
+  return `<div class="sthd">${(([b, pop]) => `<b>Table settings ${b}</b>${pop}`)(helpTip("help-tablesettings", "Table settings", ["Only the host can change these.", "Ranked needs 4 players, first to 6, 30 seconds."]))}<button type="button" class="xbtn" data-act="settings" aria-label="Close">✕</button></div>
 <fieldset class="field"><legend>Players</legend><div class="seg">${[3, 4, 5, 6, 7, 8].map((k) => `<label><input type="radio" name="tableSize" value="${k}"${k === n ? " checked" : ""}${k < people ? " disabled" : ""}><span>${k}</span></label>`).join("")}</div></fieldset>
 ${DECK_CHOICE.includes(n) ? `<fieldset class="field"><legend>Decks</legend><div class="seg seg2">${[1, 2].map((d) => `<label><input type="radio" name="tableDecks" value="${d}"${d === lobby.numDecks ? " checked" : ""}><span>${d} deck${d > 1 ? "s" : ""}</span></label>`).join("")}</div></fieldset>` : ""}
 <label class="field"><span>Play to</span><input id="sttarget" type="number" min="1" max="1000" value="${lobby.target}"></label>
 <label class="field"><span>Time per move</span><select id="stclock" class="stclock">${opts([0, 10, 15, 20, 30, 45, 60].map((v) => [v, v ? `${v} seconds` : "No limit"]), lobby.moveSecs)}</select></label>
-${bots ? `<label class="field"><span>Bot thinking time</span><select id="stbot" class="stbot">${opts([["1", "1 second"], ["3-5", "3 to 5 seconds"], ["6-8", "6 to 8 seconds"]], lobby.botWait)}</select></label>` : ""}
-<p class="aside">Only the host can change these. Ranked needs 4 players, first to 6, 30 seconds.</p>`;
+${bots ? `<label class="field"><span>Bot thinking time</span><select id="stbot" class="stbot">${opts([["1", "1 second"], ["3-5", "3 to 5 seconds"], ["6-8", "6 to 8 seconds"]], lobby.botWait)}</select></label>` : ""}`;
 }
 const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
 export function lobbyHtml({ lobby, seat, agents, models = [], link, pending, fillAgent, friends, invited = new Set(), emotes = {}, menu = null, settings = false, fsheet = false, openRow = null, err = {}, typing = new Set() }) {
@@ -532,7 +529,7 @@ export function roundStarts(history, cardsLeft) {
 
 // pile: [{ seat, cards }] plays of the current trick, oldest first (tracked by app.js); land: animate the top play.
 // ending: ms since the hand ended (its last play is on the table), else null.
-export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, thinkLeft = null, thinkTotal = null, sheetEl = 0, pmEl = null, pile = [], land = null, history = 24, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
+export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, sheetEl = 0, pmEl = null, pile = [], land = null, history = 5, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
   // watch (spectate): { view: the seat drawn at the bottom with its hand open, you: your own seat or null }.
   const n = lobby.seats.length;
   const me = watch ? watch.view : st.seat;
@@ -614,19 +611,17 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const pmRow = premoves.length && !watch ? `<div class="premoves" aria-label="Premoves, in order">${premoves.map((p, k) => p === "pass"
     ? `<span class="pm pass${pmNew(k)}"><small>${k + 1}</small><em>Pass</em></span>`
     : `<span class="pm${pmNew(k)}"><small>${k + 1}</small><span class="mini">${cardsHtml(p, { small: true })}</span></span>`).join("")}<button type="button" class="pmx" data-act="unpremove" aria-label="Cancel ${premoves.length > 1 ? "all premoves" : "the premove"}">✕</button></div>` : "";
-  // The move clock: a bar across the table column, between your seat and your premoves, that drains to the left as
-  // the turn runs out: amber on your turn (red near the end), gray on anyone else's. On a timed table it stays up
-  // every turn: a bot's turn drains over its thinking time (thinkLeft of thinkTotal). When auto-pass (or "pass every
+  // The move clock, on your turn only (a timed table): a bar just above your cards, beside the chat button, that drains to the left as the turn runs out, amber (red near the end). When auto-pass (or "pass every
   // turn") is about to pass for you, your clock never starts: the bar stands full and gray. The bar starts at the share
   // left and a CSS animation drains it from there over the ms left (--l0, --rem), so a redraw restarts it in the same
   // place; app.js keeps your seconds counting.
   const total = (lobby.moveSecs || 0) * 1000;
   const passing = mine && ((passAll && canPass) || (autoPass && stuck));
-  const [left, of] = passing ? [null, 0] : clockLeft != null ? [clockLeft, total] : thinkLeft != null && thinkTotal ? [thinkLeft, thinkTotal] : [null, 0];
-  const frac = left == null || !of ? 1 : Math.max(0, Math.min(1, left / of));
+  const left = passing ? null : clockLeft;
+  const frac = left == null ? 1 : Math.max(0, Math.min(1, left / total));
   const run = left == null ? "" : ` run" style="--l0:${frac.toFixed(4)};--rem:${Math.round(left)}ms`;
-  const turnbar = total && st.turn !== null && ending === null
-    ? `<div class="turnbar${mine && !passing ? " mine" : ""}${run}" id="turnclock" data-total="${total}" role="timer" aria-label="${mine ? "Your" : `${esc(name(st.turn))}'s`} time left"><i></i><b>${clockLeft == null || passing ? "" : Math.ceil(clockLeft / 1000)}</b></div>` : "";
+  const turnbar = total && mine && ending === null
+    ? `<div class="turnbar${passing ? "" : " mine"}${run}" id="turnclock" data-total="${total}" role="timer" aria-label="Your time left"><i></i><b>${left == null ? "" : Math.ceil(left / 1000)}</b></div>` : "";
   // Top bar (the site header is hidden on the table): exit on the left, the logo, settings on the right. A phone held
   // upright also shows the last move under settings, which opens the game stats sheet (wide screens keep the panel).
   const lastH = st.history.at(-1);
@@ -641,8 +636,8 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
 <button type="button" class="sheetx" data-act="sheet" data-sheet="" aria-label="Close">✕</button>${sheetBody}</section></div>` : "";
   return `${mbar}${chips([`Table ${esc(lobby.code)}`, `first to ${lobby.target}`, clockChip(lobby)], watch && you !== null ? btn("watchAll", "Back to my seat", { cls: "ghost chipbtn" }) : btn("leave", watch ? "Stop watching" : "Leave match", { cls: "ghost chipbtn" }))}<div class="tablegrid${ending !== null ? " ending" : ""}"${ending !== null ? ` style="--el:${Math.round(ending)}ms"` : ""}>
 <div class="tablecol">${ring(center + pods, st.turn === null ? null : (st.turn - me + n) % n, n, you !== null)}
-<p class="note" role="status">${esc(note)}</p>${turnbar}
-${watchbar}<div class="handtop">${pmRow}${you !== null ? `<button type="button" data-act="emote" class="mchat" aria-label="Chat: send an emoji or a message">${CHAT}</button>` : ""}</div><div class="hand${rows.length > 1 ? " split" : ""}${dealt === null ? "" : " dealing"}" style="--k:${myHand.length};--g:${gs.size};${el}">${hand}</div>
+<p class="note" role="status">${esc(note)}</p>
+${watchbar}<div class="handtop">${turnbar}${pmRow}${you !== null ? `<button type="button" data-act="emote" class="mchat" aria-label="Chat: send an emoji or a message">${CHAT}</button>` : ""}</div><div class="hand${rows.length > 1 ? " split" : ""}${dealt === null ? "" : " dealing"}" style="--k:${myHand.length};--g:${gs.size};${el}">${hand}</div>
 ${actions}</div>
 <aside class="panel"><h3>Table ${esc(lobby.code)}</h3><ul class="rules">${rules.slice(1).map((r) => `<li>${r}</li>`).join("")}</ul><h3>Scores</h3>${scoresHtml(lobby, you)}
 <h3>Recent plays</h3>${log ? `<ol class="log">${log}</ol>` : `<p class="aside">No plays yet.</p>`}</aside></div>${sheetHtml}`;
@@ -653,7 +648,7 @@ const LOGO = `<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox
 const CHAT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.6 3.6c-.5.4-1.2 0-1.2-.6V16h0A2.5 2.5 0 0 1 4 13.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="8.5" cy="9.6" r="1.2" fill="currentColor"/><circle cx="12" cy="9.6" r="1.2" fill="currentColor"/><circle cx="15.5" cy="9.6" r="1.2" fill="currentColor"/></svg>`;
 const TGEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>`;
 
-// Quick settings (the phone's ⚙ sheet). prefs: { skins: [[key, name]], skin, cam, sound }. Toggles keep the ids the
+// Quick settings (the phone's ⚙ sheet). prefs: { skins: [[key, name]], skin, sound }. Toggles keep the ids the
 // desktop checkboxes use, so one change handler serves both.
 function quickSettingsHtml({ prefs, autoPass, watch }) {
   const seg = (act, list, cur) => `<div class="segrow">${list.map(([k, label]) => `<button type="button" data-act="${act}" data-k="${k}" aria-pressed="${k === cur}">${esc(label)}</button>`).join("")}</div>`;
@@ -662,7 +657,6 @@ function quickSettingsHtml({ prefs, autoPass, watch }) {
 ${watch ? "" : `<h4>Passing</h4>${tog("autopass", "Auto-pass when I can't beat it", autoPass)}`}
 <h4>Sound</h4>${tog("soundpref", "Chime when it's my turn", prefs.sound)}
 <h4>Theme</h4>${seg("setSkin", prefs.skins ?? [], prefs.skin ?? "")}
-<h4>Camera</h4>${seg("setCam", CAMS.map(([k, label]) => [k, label]), prefs.cam ?? "")}
 `;
 }
 
@@ -705,9 +699,10 @@ export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pe
   const sw = swing && swing.el < 600 ? ` swing${swing.back ? " back" : ""}" style="--el:${Math.round(el)}ms;--swel:${Math.round(swing.el)}ms` : `" style="--el:${Math.round(el)}ms`;
   const review = reviewing ? `<section class="rvscreen" aria-label="Hand review"><div class="rvbar"><button type="button" class="btn ghost rvback" data-act="review"><span aria-hidden="true">‹</span> Back</button><b>Hand review</b>${barNext}</div>
 <div class="rvbody"><div id="review"></div></div></section>` : "";
-  return `${chips([`Table ${esc(lobby.code)}`])}<div class="overgrid reveal${reviewing ? " reviewing" : ""}${sw}"><section class="panel"${reviewing ? " inert" : ""}>
+  return `${chips([`Table ${esc(lobby.code)}`])}<div class="overgrid reveal${reviewing ? " reviewing" : ""}${sw}"><section class="panel"${reviewing && !inlineReview() ? " inert" : ""}>
 ${stamp}<span class="kick">${won ? "Match over" : "Hand over"}</span><p class="winner">${esc(title)}</p>${sub ? `<p>${sub}</p>` : ""}${avg}${how}
 <table class="standings"><thead><tr><th class="num">#</th><th>Player</th><th class="num">Hand</th><th>To ${lobby.target}</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
+<div id="hostr" class="hostr"></div>
 <div class="actions start">${next}${btn("review", "Review hand", { cls: "ghost" })}</div></section>
 ${review}</div>`;
 }
@@ -729,9 +724,8 @@ export function boardHtml(rows, all = false, friends, season = null) {
         .map((r, i) => `<tr class="${r.me ? "me" : ""}"><td class="num">${i + 1}</td><td><a class="plink" href="${r.me ? "#profile" : `#player=${encodeURIComponent(r.name)}`}">${esc(r.name)}</a>${r.bot ? ` <span class="tag">bot</span>` : ""}${r.me ? ` <span class="tag">you</span>` : ""} ${r.bot || r.me ? "" : friendBtn(r.name, friends)}</td><td>${tierChip(r.rating, r.matches)}</td><td class="num">${r.rating}</td><td class="num hm">${r.matches}</td><td class="num">${r.wins}</td></tr>`)
         .join("")}</tbody></table>`;
   const pick = (v, label, on) => `<label><input type="radio" name="boardall" value="${v}"${on ? " checked" : ""}><span>${label}</span></label>`;
-  return `<div class="narrow wideboard"><section class="panel"><div class="boardhead"><div>${seasonLine(season) ? `<span class="seasonline">${seasonLine(season)}</span>` : ""}<h2>Leaderboard</h2></div><a class="btn ghost" href="#ratings">How ratings work</a></div>
+  return `<div class="narrow wideboard"><section class="panel"><div class="boardhead"><div>${seasonLine(season) ? `<span class="seasonline">${seasonLine(season)}</span>` : ""}${(([b, pop]) => `<h2>Leaderboard ${b}</h2>${pop}`)(helpTip("help-board", "Leaderboard", [all ? "Everyone with a ranked match." : "Players with 5 or more ranked matches.", "Tap a name to see their stats."]))}</div><a class="btn ghost" href="#ratings">How ratings work</a></div>
 <div class="boardbar"><div class="seg seg2" role="radiogroup" aria-label="Who to show">${pick("ranked", "Ranked", !all)}${pick("all", "Everyone", all)}</div>${friends && !friends.name ? `<a class="btn" href="#profile">Pick a name to add friends</a>` : ""}</div>
-<p class="aside">${all ? "Everyone with a ranked match." : "Players with 5 or more ranked matches."} Tap a name to see their stats.</p>
 ${body}<div class="actions start"><a class="btn ghost" href="#">Home</a><a class="btn ghost" href="#profile">Profile</a></div></section></div>`;
 }
 

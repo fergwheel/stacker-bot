@@ -169,3 +169,14 @@ test("cardsOf: a seat's worn card sets, only owned ones, null when none", async 
   lk.setLook(PID, { base: "plain" }, {});
   assert.equal(lk.cardsOf(PID), null);
 });
+
+test("crate tiers that are only Object.prototype keys are refused and write nothing", () => {
+  const file = tmp();
+  const lk = openLocker(file);
+  for (const tier of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+    assert.deepEqual(lk.open("someone-123", tier), { error: "no such crate" });
+    assert.equal(lk.grant("someone-123", tier), false);
+  }
+  assert.deepEqual(lk.get("someone-123").crates, { win: 0, second: 0 });
+  assert.deepEqual(openLocker(file).get("someone-123").crates, { win: 0, second: 0 }); // nothing was written
+});
