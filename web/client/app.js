@@ -788,7 +788,15 @@ function liveTyping() {
   return new Set(S.typing.keys());
 }
 // The open seat menu for the pods: null, or { seat, muted, report (a watcher can't), reported }.
-const seatMenu = (mySeat) => (S.menu === null || !S.lobby?.seats[S.menu] ? null : { seat: S.menu, muted: S.muted.has(muteKey(S.menu)), report: mySeat !== null && S.lobby.seats[S.menu].kind === "human", reported: S.reported.has(`${S.lobby.code}:${S.menu}`) });
+const seatMenu = (mySeat) => {
+  const s = S.menu === null ? null : S.lobby?.seats[S.menu];
+  if (!s) return null;
+  const ask = seatAsk(s);
+  return { seat: S.menu, muted: S.muted.has(muteKey(S.menu)), report: mySeat !== null && s.kind === "human", reported: S.reported.has(`${S.lobby.code}:${S.menu}`),
+    kind: s.kind, name: s.name, lb: s.lb, ask, player: ask && S.player?.ask === ask ? S.player : null, friends: S.friends, newTab: !inApp() };
+};
+// Whose leaderboard stats the seat card shows: a person's leaderboard name, a bot's own name (bots have board rows); null for a guest.
+const seatAsk = (s) => s.lb ?? (s.kind === "bot" ? s.name : null);
 
 function drawScreen() {
   bar();
@@ -1133,7 +1141,7 @@ screen.addEventListener("click", (e) => {
   if (act === "emote") return emotePicker(emotePop.hidden);
   if (act === "seatMenu" || act === "mute" || act === "report") {
     const seat = Number(e.target.closest("[data-seat]").dataset.seat), k = muteKey(seat);
-    if (act === "seatMenu") S.menu = S.menu === seat ? null : seat;
+    if (act === "seatMenu") { S.menu = S.menu === seat ? null : seat; const ask = S.menu === null ? null : seatAsk(S.lobby.seats[seat]); if (ask) net.send({ type: "player", name: ask }); }
     else if (act === "report") net.send({ type: "report", seat }); // the menu stays open to say "Reported"
     else { S.muted.has(k) ? S.muted.delete(k) : S.muted.add(k); pref.set("muted", JSON.stringify([...S.muted])); S.menu = null; }
     return render();
