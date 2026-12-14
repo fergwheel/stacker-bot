@@ -399,7 +399,7 @@ export function crateNote(tier, why = "Tap to open it in your Locker.", go) {
   note(`<span class="lkbox" aria-hidden="true">${crateArt(tier)}</span><span><b>${CRATES[tier].name}!</b> ${why}</span>`, tap);
 }
 // XP from the match that just ended; a tap opens the pass. Asks for the fresh locker so the pass shows it.
-export function xpNote({ xp, firstWin }) {
+export function xpNote({ xp, matchXp = xp, firstWin }) {
   L.send({ type: "locker" });
-  note(`<span class="pvplus">+${xp} XP</span><span>${firstWin ? "<b>First win today!</b> " : ""}Tap to see your season pass.</span>`, openPass);
+  note(`<span class="pvplus">+${matchXp} XP</span><span>${firstWin ? "<b>First win today!</b> " : ""}Tap to see your season pass.</span>`, openPass);
 }

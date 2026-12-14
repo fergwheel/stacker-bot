@@ -122,7 +122,7 @@ test("server: match winner gets a Common crate, the look shows on the seat, open
   assert.deepEqual(empty.crates, { common: 0, rare: 0, epic: 0, legendary: 0 });
   assert.equal(empty.picked, false);
   await h.ask({ type: "setLook", pid: PID, look: { base: "custom", eyes: "happy", outfit: "redtee" } }, "locker");
-  h.send({ type: "create", name: "Locky", pid: PID, numPlayers: 3, target: 1 });
+  h.send({ type: "create", name: "Locky", pid: PID, numPlayers: 3, target: 3 }); // 2+ hands: the popup total covers them all
   for (let i = 0; i < 300 && !h.msgs.some((m) => m.type === "joined"); i++) await new Promise((r) => setTimeout(r, 10));
   h.send({ type: "setSeat", seat: 1, agent: "greedy" });
   h.send({ type: "setSeat", seat: 2, agent: "greedy" });
@@ -145,7 +145,8 @@ test("server: match winner gets a Common crate, the look shows on the seat, open
   const hands = h.msgs.filter((m) => m.type === "handOver").length, place = better;
   const bonus = XP.place[place] + (place === 0 ? XP.firstWin : 0);
   assert.equal(after.pass.xp, hands * XP.hand + bonus, `${hands} hands, place ${place}`);
-  assert.deepEqual(over.xp, [{ seat: 0, xp: XP.hand + bonus, ...(place === 0 ? { firstWin: true } : {}) }]);
+  assert.deepEqual(over.xp, [{ seat: 0, xp: XP.hand + bonus, matchXp: hands * XP.hand + bonus, ...(place === 0 ? { firstWin: true } : {}) }]);
+  assert.ok(h.msgs.filter((m) => m.type === "handOver" && m.matchWinner === null).every((m) => !("matchXp" in m.xp[0])), "matchXp only at match end");
   if (tier) {
     const opened = await h.ask({ type: "openCrate", pid: PID, tier }, "locker");
     assert.ok(ITEMS.has(opened.opened.item));

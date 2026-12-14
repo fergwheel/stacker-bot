@@ -626,7 +626,8 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
       if (crates.length) l.lastOver.crates = crates;
     }
     // Season-pass XP (cosmetics.js XP), for people with a pid at a normal table, bots included: every hand played,
-    // then at match end a placing bonus and, for first place, the day's first-win bonus. lastOver.xp tells the table.
+    // then at match end a placing bonus and, for first place, the day's first-win bonus. lastOver.xp tells the table;
+    // on a match end, matchXp is the whole match's XP (the popup shows it).
     if (!l.scenario && !l.tutorial) {
       const t = now(), season = seasonOf(t), day = dayOf(t);
       const xp = l.seats.flatMap((s, i) => {
@@ -638,7 +639,8 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
           if (place === 0 && !locker.firstWinDone(s.pid, day)) (got += XP.firstWin), (firstWin = day);
         }
         locker.addXp(s.pid, season, got, { firstWin, t });
-        return [{ seat: i, xp: got, ...(firstWin ? { firstWin: true } : {}) }];
+        const total = ((l.xpEarned ??= {})[s.pid] = (l.xpEarned[s.pid] ?? 0) + got); // a lobby plays one match
+        return [{ seat: i, xp: got, ...(matchWinner !== null ? { matchXp: total } : {}), ...(firstWin ? { firstWin: true } : {}) }];
       });
       if (xp.length) l.lastOver.xp = xp;
     }
