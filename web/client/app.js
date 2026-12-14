@@ -1288,8 +1288,9 @@ const TARGETS = { cards: ".hand button.hint", play: '[data-act="play"]', pass: '
 const targets = (at) => (at ? [...document.querySelectorAll(at.startsWith("seat") ? `.pod[data-seat="${at.slice(4)}"]` : TARGETS[at] ?? at)] : []);
 function updateCoach() {
   const c = coachNow();
-  // A waiting gift popup (locker.js) shows only once the tutorial and the tour are over, so neither covers it.
-  if (!c && S.tour === null && !S.lobby?.tutorial && !S.pending && location.hash !== "#tutorial") showGift();
+  // A waiting gift popup (locker.js) shows only once the tutorial and the tour are over, so neither covers it (a
+  // just-joined seat waits for its lobby, which says whether it is the tutorial).
+  if (!c && S.tour === null && (!S.joined || S.lobby) && !S.lobby?.tutorial && !S.pending && location.hash !== "#tutorial") showGift();
   if (!c) return showTip(null);
   if (c.key !== S.tipKey) (S.tipKey = c.key), (S.tipI = 0);
   const i = Math.min(S.tipI, c.tips.length - 1), last = i === c.tips.length - 1;
