@@ -146,7 +146,7 @@ function emotePicker(open) {
   emoteIn.value = "";
   emoteFavs = parseFavs(pref.get("emoteFav")); emoteEditing = false;
   drawEmotes(); placeEmotePop();
-  emoteIn.focus(); // inside the tap, so iOS raises the keyboard
+  if (!matchMedia("(pointer: coarse)").matches) emoteIn.focus(); // touch: no keyboard until they tap the chat box
 }
 $("emoteedit").addEventListener("click", () => { emoteEditing = !emoteEditing; drawEmotes(); });
 function sendEmote(emoji) {
