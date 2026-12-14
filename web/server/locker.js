@@ -2,7 +2,7 @@
 // JSON-lines file replayed at startup, keyed by the browser id (pid), like the leaderboard. Lines:
 //   { type: "crate", id, tier, daily?, t }         a crate earned (tier: a CRATES quality; old "win"/"second"/"pack"
 //                                                  = common); daily: the day ("YYYY-MM-DD") when it is that day's
-//                                                  daily crate
+//                                                  daily crate; gift: the key of the one-time gift it came in (see giftDone)
 //   { type: "open",  id, tier, items, frags?, t }  one opened; items is what it gave (cosmetics.js rollCrate), frags
 //                                                  what a repeated deck suit gave. Older lines carry a single item
 //   { type: "craft", id, item, cost, t }           fragments spent on a missing deck suit
@@ -32,7 +32,7 @@ export function openLocker(file, kept = () => false) {
   const tierName = (tier) => (typeof tier !== "string" ? null : Object.hasOwn(CRATES, tier) ? tier : Object.hasOwn(OLD_TIERS, tier) ? OLD_TIERS[tier] : null);
   const of = (id) => {
     let l = lockers.get(id);
-    if (!l) lockers.set(id, (l = { crates: noCrates(), owned: new Set(), frags: 0, old: new Set(), pass: new Map(), firstWinDay: null, dailyDay: null, look: null, cards: null, bg: null, bomb: null }));
+    if (!l) lockers.set(id, (l = { crates: noCrates(), owned: new Set(), frags: 0, old: new Set(), pass: new Map(), firstWinDay: null, dailyDay: null, gifts: new Set(), look: null, cards: null, bg: null, bomb: null }));
     return l;
   };
   const passOf = (l, season) => {
@@ -57,6 +57,7 @@ export function openLocker(file, kept = () => false) {
     if (line.type === "crate" && tier) {
       l.crates[tier]++;
       if (typeof line.daily === "string") l.dailyDay = line.daily;
+      if (typeof line.gift === "string") l.gifts.add(line.gift);
     }
     else if (line.type === "open" && tier) {
       l.crates[tier] = Math.max(0, l.crates[tier] - 1);
@@ -101,9 +102,11 @@ export function openLocker(file, kept = () => false) {
   const gain = (owned, item) => ({ item, frags: owned.has(item) ? FRAGMENTS[ITEMS.get(item).rarity] ?? 0 : 0 });
 
   return {
-    // daily: the day this is the daily crate for (see dailyDone).
-    grant: (id, tier, t = Date.now(), daily = null) => isTier(tier) && write(daily ? { type: "crate", id, tier, daily, t } : { type: "crate", id, tier, t }),
+    // daily: the day this is the daily crate for (see dailyDone); gift: the one-time gift it belongs to (see giftDone).
+    grant: (id, tier, t = Date.now(), daily = null, gift = null) => isTier(tier) &&
+      write({ type: "crate", id, tier, ...(daily ? { daily } : {}), ...(gift ? { gift } : {}), t }),
     dailyDone: (id, day) => lockers.get(id)?.dailyDay === day,
+    giftDone: (id, key) => !!lockers.get(id)?.gifts.has(key),
     // Opens one crate: { items, frags } or { error }. frags: what the deck suits you already held gave. items is []
     // only when there is nothing it could hold; then nothing is used up.
     open(id, tier, rand = Math.random, t = Date.now()) {

@@ -22,8 +22,9 @@ const COL = { Y: "#e9b93f", R: "#c8443a", B: "#2f5ea8", K: "#2e2c33", W: "#f6efe
 const SW = .85, LW = .7; // outline and detail line widths: nothing thinner reads at hand size
 
 // Shapes: P filled path, L line, C circle, E ellipse, grp a group with a class. o: { at: "back" | "front", bare
-// (no outline), w (line width), dash, tf (transform), st (a group's style) }. Inside an animated fx2 group every shape
-// turns and scales about its own box (card-art.js), so a tf there goes on the fx2 group itself, never on its shapes.
+// (no outline), w (line width), dash, tf (transform), st (a group's style), clip (a group's clip-path id, from DEFS) }.
+// Inside an animated fx2 group every shape turns and scales about its own box (card-art.js), so a tf there goes on the
+// fx2 group itself, never on its shapes.
 const P = (d, k, o) => ({ t: "p", d, k, ...o }), L = (d, k, o) => ({ t: "l", d, k, ...o });
 const C = (cx, cy, r, k, o) => ({ t: "c", cx, cy, r, k, ...o }), E = (cx, cy, rx, ry, k, o) => ({ t: "e", cx, cy, rx, ry, k, ...o });
 const grp = (cls, items, o) => ({ t: "g", cls, items, ...o });
@@ -147,19 +148,24 @@ const LONGJUMP = [
   ...twin(dot, [[44, 36.6, .9], [45.6, 39.4, .7], [42.4, 34.6, .6]], "Tl", FRONT),
   star(42, 9.6, 1.8, "Y"), star(18.4, 8.6, 1.4, "Mr"),
 ];
-const JAV = [[-26, 1.6], [-24, 1.9], [-2.6, 2.3], [2.6, 2.3], [24, 1.9], [26, 1.6]];
+// A javelin from its tail (x0,y0) to its tip (x1,y1): a spindle with a cord grip at its balance and a steel tip.
+const javelin = (x0, y0, x1, y1) => { const at = (t) => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t], a = Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI;
+  const prof = [[0, 0], [.06, .45], [.45, .75], [.9, .55], [1, 0]], side = (k) => prof.map(([t, w]) => pt(...at(t), w, a + 90 * k).join(" "));
+  return [P(`M${side(1).join("L")}L${side(-1).reverse().join("L")}Z`, "W"), P(seg(...at(.42), ...at(.56), 1.7), "Mr"), P(seg(...at(.88), ...at(1), 1.1, .1), "S", { bare: true })]; };
 const JAVELIN = [
-  // A thrower's follow-through after letting go; the javelin (it flies in when the 2 lands) crosses the middle.
-  ...fig([24.6, 11], [[24.2, 14.8], [22.4, 23]],
+  // A thrower's follow-through, the javelin's flight dotted, and the javelin stuck in the ground (the diagonal, on top).
+  // On the landing the thrower winds up with the javelin back, lets go, and it arcs over and sticks in, quivering.
+  grp("fx2 fx2-full", [grp("cock", fig([21.6, 11.4], [[22.2, 15.2], [22.8, 23]],
+    [[[22.8, 23], [26.4, 26.6], [28.4, 31.6]], [[22.2, 15.2], [25.4, 13.8], [28.4, 12.2]]],
+    [[[22.8, 23], [20, 27.2], [17.4, 30.8]], [[22.2, 15.2], [18.6, 14.6], [15.6, 13.4]]])),
+    grp("throw", fig([24.6, 11], [[24.2, 14.8], [22.4, 23]],
     [[[22.4, 23], [25.6, 27.2], [27.6, 31.8]], [[24.2, 14.8], [28.4, 12.6], [32.2, 10.2]]],
-    [[[22.4, 23], [19.4, 27.2], [16.4, 30.6]], [[24.2, 14.8], [20.6, 17.4], [17.6, 19.6]]]),
-  speed("M34.6 8.4L37.4 6.6M35.4 11.8L38.6 10.8"),
-  grp("fx2 fx2-full", [grp("fly", [
-    P(`M${pt(30, 42, 30, -60).join(" ")}L${JAV.map(([t, w]) => pt(...pt(30, 42, t, -60), w / 2, 30).join(" ")).join("L")}L${pt(30, 42, -30, -60).join(" ")}L${JAV.slice().reverse().map(([t, w]) => pt(...pt(30, 42, t, -60), w / 2, 210).join(" ")).join("L")}Z`, "W"),
-    P(seg(...pt(30, 42, -2.6, -60), ...pt(30, 42, 2.6, -60), 3), "Mr"),
-    L(path(pt(30, 42, 26, -60), pt(30, 42, 29.4, -60)) + path(pt(30, 42, -26, -60), pt(30, 42, -29.4, -60)), "S", { w: 1 }),
-  ], { st: `--dx:${r2(22 * Math.cos(-Math.PI / 3))}px;--dy:${r2(22 * Math.sin(-Math.PI / 3))}px` })], FRONT),
-  star(41, 28.4, 1.6, "Y"), star(37.2, 19.6, 1.3, "Mr"),
+    [[[22.4, 23], [19.4, 27.2], [16.4, 30.6]], [[24.2, 14.8], [20.6, 17.4], [17.6, 19.6]]]))]),
+  dots("M32.6 9.2Q36.4 -.6 37.6 21.6"),
+  grp("fx2 fx2-full", [grp("show", [speed("M34.6 8.4L37.4 6.6M35.4 11.8L38.6 10.8")])], { st: "--at:390ms" }),
+  grp("fx2 fx2-full", [grp("lob", javelin(33.4, 26, 37, 40.8))]),
+  grp("fx2 fx2-full", [[33.6, 38.6], [40.2, 38.2], [35, 36.4]].map(([x, y], i) => grp("spill", [C(x, y, .6, "Tk", { bare: true })], { st: `--dx:${r2(37 - x)}px;--dy:${r2(40.6 - y)}px;--d:${i * 40}ms` })), { st: "--at:924ms" }),
+  star(41, 28.4, 1.6, "Y"), star(42.6, 17.6, 1.3, "Mr"),
 ];
 
 // ♣ Baseball
@@ -203,11 +209,12 @@ const GRANDSLAM = [
   star(19.6, 11.6, 2, "Y"), star(25.4, 16.4, 1.3, "Mr"),
 ];
 const HOMERUN = [
-  // The bat through the zone and the ball rocketing off it (it launches when the 2 lands); the crack in the middle.
-  P(seg(15.2, 27.8, 33.6, 34.6, 1.6, 3.8), "Tl"), C(14.8, 27.6, 1.3, "Tl"),
-  speed("M36.6 20.2L33.4 25.2M39.6 21L37.2 25M33.4 18.4L30.2 22.4"),
-  grp("fx2 fx2-full", [grp("spill", baseball(39.6, 14.2, 3.6), { st: "--dx:-9.6px;--dy:27.8px;--d:0ms" })]),
-  grp("fx2 fx2-full", [grp("pop", [P(starN(30, 42, 9.6, 5.2, 12, -90 + DIAG), "W"), P(starN(30, 42, 6.2, 3.4, 12, -75 + DIAG), "Y", { bare: true })])], FRONT),
+  // The bat meets the ball in the middle, with the crack, and the ball rockets off it toward the corner. On the landing
+  // the bat is cocked up, loads, swings through as the pitch arrives, and the ball leaves the bat at contact.
+  grp("fx2 fx2-full", [grp("show", [speed("M36.6 20.2L33.4 25.2M39.6 21L37.2 25M33.4 18.4L30.2 22.4")])], { st: "--at:820ms" }),
+  grp("fx2 fx2-full", [grp("swing", [P(seg(15.2, 28.4, 28.6, 38.6, 1.6, 3.8), "Tl"), C(15.2, 28.4, 1.3, "Tl")])]),
+  grp("fx2 fx2-full", [grp("hit", baseball(39.6, 14.2, 3.6))]),
+  grp("fx2 fx2-full", [grp("pop", [P(starN(30, 42, 9.6, 5.2, 12, -90 + DIAG), "W"), P(starN(30, 42, 6.2, 3.4, 12, -75 + DIAG), "Y", { bare: true })])], { at: "front", st: "--at:560ms" }),
   star(19, 12, 2, "Y"), star(42, 28.4, 1.5, "Mr"), star(24.6, 18.6, 1.3, "Y"),
 ];
 
@@ -257,16 +264,27 @@ const ANCHOR = [
   C(30, 42, 7.6, "Y", FRONT), L(circ(30, 42, 5.8), "Am", { at: "front", w: .8 }), P(starN(30, 42, 4, 1.8, 8, -90 + DIAG), "Mr", FRONT),
   star(18.6, 9.6, 1.8, "Y"), star(41.4, 9.6, 1.8, "Y"),
 ];
+// A diver head first with the hips at (x,y), legs up, drawn at s: arms out like wings (swan), or past the head (entry).
+const diver = (x, y, swan, s = .82) => { const q = (dx, dy) => [r2(x + dx * s), r2(y + dy * s)];
+  const arm = (k) => swan ? [q(0, 6.6), q(3 * k, 6), q(6.2 * k, 4.4)] : [q(0, 7), q(.6 * k, 11), q(.1 * k, 14.6)];
+  return fig(q(0, 9.6), [q(0, 0), q(0, 7)], [[q(0, 0), q(.4, -4.3), q(.6, -8.6)], arm(1)], [[q(0, 0), q(-.4, -4.3), q(-.6, -8.4)], arm(-1)], { hr: 2.1 * s / .82, w: 1.9 }); };
+// A splash's crown rising round (cx,cy) on the water.
+const crown = (cx, cy) => { const q = (x, y) => `${r2(cx + x)} ${r2(cy + y)}`;
+  return `M${q(-7.4, 0)}C${q(-5.8, -.6)} ${q(-5.2, -1.8)} ${q(-5.8, -4)}C${q(-4.2, -3.2)} ${q(-3.4, -1.8)} ${q(-3.2, -.8)}C${q(-2.8, -3)} ${q(-3.2, -5.2)} ${q(-4, -7)}` +
+    `C${q(-2, -5.8)} ${q(-1.2, -3.6)} ${q(-1.4, -1.4)}L${q(0, -2.2)}L${q(1.4, -1.4)}C${q(1.2, -3.6)} ${q(2, -5.8)} ${q(4, -7)}C${q(3.2, -5.2)} ${q(2.8, -3)} ${q(3.2, -.8)}` +
+    `C${q(3.4, -1.8)} ${q(4.2, -3.2)} ${q(5.8, -4)}C${q(5.2, -1.8)} ${q(5.8, -.6)} ${q(7.4, 0)}Z`; };
 const HIGHDIVE = [
-  // A diver off the platform, head first toward the middle; the splash crowns up when the 2 lands.
-  P("M13.4 11.2H24V13H13.4Z", "W"), P("M13.4 13H17V19.4H13.4Z", "Sd"),
-  dots("M23.4 9.2Q27.4 5.4 29.4 8.6", "Mr"),
-  ...place(fig([29.8, 26], [[30, 22.6], [30.6, 14.6]],
-    [[[30.6, 14.6], [31.2, 10], [31.8, 5.8]], [[30, 22.6], [34.6, 21.6], [38.6, 18.6]]],
-    [[[30.6, 14.6], [30, 10], [29.6, 6]], [[30, 22.6], [25.4, 21.4], [21.4, 18.4]]]), "rotate(12 30 32)"),
+  // A diver off the tower. On the landing the diver crouches on the board, springs, arcs over in a swan, closes the
+  // arms and goes in head first; the splash crowns up as the hands hit the water. At rest the legs stand up out of the
+  // splash, the dive's path dotted behind. Each half's diver goes in right of the middle, so the two don't meet.
+  P("M13 21H22.6V22.8H13Z", "W"), P("M13 22.8H16.4V30.6H13Z", "Sd"), L("M13.6 25.4H15.8M13.6 28H15.8", "Ash", { w: .7 }),
+  dots("M21.6 17.4Q28.4 -4.4 34.6 28.6", "Mr"),
   E(30, 42, 16, 5.2, "Wt", BACK), L("M17.6 42.6Q30 47.8 42.4 41.4", "Pb", { at: "back", w: .9 }),
-  grp("fx2 fx2-full", [grp("pop", [P(starN(30, 42, 9.4, 5, 10, -90 + DIAG), "W"), C(30, 42, 4.6, "Pb"), ...twin(dot, [[38.8, 33.6, 1], [21.8, 35.4, .8], [35.4, 31.2, .7]], "W")])], FRONT),
-  star(41.6, 9.6, 1.8, "Y"), star(40, 20.4, 1.3, "Mr"),
+  grp("fx2 fx2-full", [grp("dive", [grp("swan", diver(35, 38.4, true)), grp("entry", diver(35, 38.4, false))])], { clip: "ca-above" }),
+  grp("fx2 fx2-full", [grp("puff", [P(crown(35, 41), "W"), L("M30.4 40.4Q35 39.4 39.6 40.4", "Pb", { w: .8 })]),
+    ...[[28.6, 33.4, .9], [41.6, 32.8, .9], [31.4, 31, .7], [38.8, 30.4, .7], [25.8, 37.6, .6], [44.2, 37, .6]].map(([x, y, r], i) =>
+      grp("spill", [C(x, y, r, "W")], { st: `--dx:${r2(35 - x)}px;--dy:${r2(40 - y)}px;--d:${40 + i * 30}ms` }))], { st: "--at:960ms" }),
+  star(41.6, 9.6, 1.8, "Y"), star(43.4, 21.6, 1.3, "Mr"),
 ];
 
 // ♥ Intramurals
@@ -308,7 +326,8 @@ const BOWLING = [
   star(18.2, 26.4, 1.7, "Y"), star(41.8, 26.4, 1.7, "Y"),
 ];
 const INNERTUBE = [
-  // A player afloat in an inner tube, arm through the throw; the ball splashes down in the middle when the 2 lands.
+  // A player afloat in an inner tube, arm through the throw; the ball in the middle, splashed down. On the landing the
+  // ball leaves the hand, follows the dotted lob and splashes down, bobbing.
   L(WAVE(33.8, 15.4, 44.6), "Pd", { w: 1 }),
   E(30, 28, 11.8, 4.8, "O"), E(30, 27.2, 6.6, 1.9, "Pd", { bare: true }),
   ...fig([28.8, 14.6], [[29.4, 18.4], [30, 27.4]],
@@ -317,8 +336,8 @@ const INNERTUBE = [
   P("M18.2 28A11.8 4.8 0 0 0 41.8 28L36.6 27.2A6.6 1.9 0 0 1 23.4 27.2Z", "O"),
   L("M20.4 29.6Q22.6 31.6 26.4 32.2", "W", { w: .9 }), dots("M36.4 9.6Q43.4 17 34.8 35.2"),
   E(30, 42, 16, 5.4, "Wt", BACK),
-  grp("fx2 fx2-full", [grp("pop", [P(starN(30, 42, 10.4, 6.6, 12, -90 + DIAG), "W"), C(30, 42, 5.8, "Y"),
-    L("M24.6 40.6Q30 43.6 35.4 40.6M24.6 43.4Q30 40.4 35.4 43.4M30 36.2V47.8", "B", { w: .8 })])], FRONT),
+  grp("fx2 fx2-full", [grp("pop", [P(starN(30, 42, 10.4, 6.6, 12, -90 + DIAG), "W")])], { at: "back", st: "--at:858ms" }),
+  grp("fx2 fx2-full", [grp("toss", [C(30, 42, 5.8, "Y"), L("M24.6 40.6Q30 43.6 35.4 40.6M24.6 43.4Q30 40.4 35.4 43.4M30 36.2V47.8", "B", { w: .8 })])]),
   star(41.4, 9.4, 1.8, "Y"), star(18.6, 9.4, 1.4, "Mr"),
 ];
 
@@ -534,14 +553,14 @@ const TURTLE = [
   star(18.4, 30, 1.4, "R"),
 ];
 const WHALE = [
-  // A whale breaching over the waves; its spout blows when the 2 lands.
+  // A whale breaching over the waves; its spout blows when the 2 lands, then its drops fall.
   P(band(wavy, 6.4), "Pb", FRONT), L(offLine(wavy, -3.2, -17, 17, 40), "W", { at: "front", w: 1.1 }), L(offLine(wavy, 3.2, -17, 17, 40), "W", { at: "front", w: 1.1 }),
   P("M42.8 20.4L40.6 15.4C42.4 15.6 43.4 16.6 44 18L45.4 14.2C46 16.6 45.4 19.4 43.8 21.2Z", "Pd"),
   P("M15.2 27.2C15.2 21.6 20.4 18.4 27.4 18.8C33.4 19.2 37.4 22.8 41.4 21.4L43.6 20.2L44 22.6C40.2 28.4 35.2 31.6 26.6 31.8C19.4 32 15.2 30.6 15.2 27.2Z", "Pd"),
   P("M15.6 28.6C18.6 30.8 23.4 31.6 28.4 31.2C24.4 30.6 19.6 29.8 15.6 28.6Z", "W", { bare: true }), L("M18 29.6L18.6 30.8M21 30.2L21.4 31.2M24 30.6L24.2 31.4", "Lb", { w: .7 }),
   P(leaf(25, 28.6, 21.4, 35.4, 1.6), "Pd"), C(19.4, 26.4, .7, "K"), L("M15.6 27.6Q20 28.8 24.6 27.6", "K", { w: .7 }),
   grp("fx2 fx2-full", [grp("steam", [P("M20.4 18.6C18.8 15.6 18.2 12.4 19.8 10.2C20.4 11.8 21.4 13 22.2 13.4C22.8 11.6 24.2 10.4 25.6 10.6C24.2 12.8 23.8 15.4 23.6 18.6Z", "W")]),
-    ...[[17.2, 10.6], [26.8, 8.4], [21.4, 7.2]].map(([x, y], i) => grp("wisp", [C(x, y, .8, "W")], { st: `--d:${200 + i * 150}ms` }))]),
+    ...[[17.2, 10.6], [26.8, 8.4], [21.4, 7.2]].map(([x, y], i) => grp("wisp", [C(x, y, .8, "W")], { st: `--d:${750 + i * 120}ms` }))]),
   star(41.6, 8.8, 1.6, "R"), star(35.6, 12.6, 1.2, "B"),
 ];
 
@@ -594,8 +613,12 @@ const COBRA = [
   star(18.6, 10, 1.6, "R"), star(41.4, 10, 1.6, "B"),
 ];
 const spiral = (cx, cy, r0, turns, ph = 0) => curve((t) => { const a = ph + t * turns * 2 * Math.PI; return [cx + r0 * (1 - t * .85) * Math.cos(a), cy + r0 * (1 - t * .85) * Math.sin(a)]; }, 0, 1, 48);
+// An ellipse turned deg about its centre, as a path (for pieces inside an fx2 group, which take no tf).
+const ellR = (cx, cy, rx, ry, deg) => { const [ax, ay] = pt(cx, cy, rx, deg), [bx, by] = pt(cx, cy, rx, deg + 180);
+  return `M${ax} ${ay}A${rx} ${ry} ${deg} 1 0 ${bx} ${by}A${rx} ${ry} ${deg} 1 0 ${ax} ${ay}Z`; };
 const CHAMELEON = [
-  // A chameleon gripping a branch, tail curled; its tongue shoots out to the fly when the 2 lands.
+  // A chameleon gripping a branch, tail curled, its tongue on the fly. On the landing the fly buzzes about, then the
+  // tongue shoots out and catches it.
   ...branch(),
   ...ol(spiral(18.2, 34.4, 3.4, 1.3), "G", 2),
   ...ol("M35.4 34.4L36 40.6M24.8 35.4L24.2 42.6", "G", 1.8), ...[[35.2, 41.2], [36.8, 40.8], [23.4, 43], [25, 42.8]].map(([x, y]) => C(x, y, .8, "G")),
@@ -605,7 +628,7 @@ const CHAMELEON = [
   P("M37.2 24.8C38.4 21 41.6 19.6 44 21.4L45.2 27.4C45.4 30 43.8 31.8 41.6 32C39.6 32.2 38 31 37.4 29.4Z", "G"),
   C(41.2, 26.2, 2.2, "Gl"), C(41.8, 26, .8, "K", { bare: true }), L("M41.6 30.4L45 29.6", "Gd", { w: .7 }),
   grp("fx2 fx2-full", [grp("shoot", [...ol("M44.8 29.8C44.8 24 43 18.6 41.8 14", "Pk", 1.2), C(41.8, 13.8, 1.5, "Pk")])]),
-  E(41.6, 11.2, 1.1, .8, "K"), E(40.4, 10.2, 1, .6, "Lb", { tf: "rotate(-30 40.4 10.2)" }), E(42.8, 10.2, 1, .6, "Lb", { tf: "rotate(30 42.8 10.2)" }),
+  grp("fx2 fx2-full", [grp("buzz", [E(41.6, 11.2, 1.1, .8, "K"), P(ellR(40.4, 10.2, 1, .6, -30), "Lb"), P(ellR(42.8, 10.2, 1, .6, 30), "Lb")])]),
   star(18.4, 12, 1.6, "R"), star(30, 10.4, 1.3, "B"),
 ];
 
@@ -647,12 +670,13 @@ const KILI = [
   star(19.4, 10, 1.4, "R"),
 ];
 const VESUVIUS = [
-  // Vesuvius erupting: smoke billows and lava bombs fly when the 2 lands; lava flows along the diagonal.
+  // Vesuvius erupting, lava flowing along the diagonal. On the landing the mountain rumbles, then smoke billows out of
+  // the crater and lava bombs fly.
   P(band(wavy, 5), "R", FRONT), L(offLine(wavy, 0, -15, 15, 40), "O", { at: "front", w: 1.6 }), L(offLine(wavy, 0, -12, 12, 30), "Y", { at: "front", w: .7 }),
-  ...shade("M14.4 34.4L24.2 18.4C25.4 17.2 26.6 16.6 27.6 17.4L29 18.6L31.2 17.2C32.6 16.4 34.2 16.8 35.2 18L45.6 34.4Z", "Br", "M35.2 18L45.6 34.4H37.4L32.8 19.4Z", "Md"),
-  L("M28.6 18.8L27.4 24.4L28.4 28M31.8 18.4L33.4 23.6", "O", { w: 1.2 }),
+  grp("fx2 fx2-full", [grp("rumble", [...shade("M14.4 34.4L24.2 18.4C25.4 17.2 26.6 16.6 27.6 17.4L29 18.6L31.2 17.2C32.6 16.4 34.2 16.8 35.2 18L45.6 34.4Z", "Br", "M35.2 18L45.6 34.4H37.4L32.8 19.4Z", "Md"),
+    L("M28.6 18.8L27.4 24.4L28.4 28M31.8 18.4L33.4 23.6", "O", { w: 1.2 })])]),
   grp("fx2 fx2-full", [grp("puff", [...cloud(30, 11.6, 1.5, "S"), ...cloud(26.6, 7.4, 1, "S"), ...cloud(34, 6.4, .9, "S")]),
-    ...[[22.6, 10.6, 1.1], [38.6, 12.4, 1], [20.4, 17.4, .8], [40.6, 18.6, .8]].map(([x, y, r], i) => grp("spill", [C(x, y, r, "O")], { st: `--dx:${r2(30 - x)}px;--dy:${r2(17.4 - y)}px;--d:${i * 110}ms` }))]),
+    ...[[22.6, 10.6, 1.1], [38.6, 12.4, 1], [20.4, 17.4, .8], [40.6, 18.6, .8]].map(([x, y, r], i) => grp("spill", [C(x, y, r, "O")], { st: `--dx:${r2(30 - x)}px;--dy:${r2(17.4 - y)}px;--d:${i * 110}ms` }))], { st: "--at:320ms" }),
   star(18.4, 26.6, 1.4, "Y"),
 ];
 
@@ -821,34 +845,34 @@ const FULL = {
     bg: "rings",
     suits: [{ tint: "#d3e5ef", mid: "#b6d4e5" }, { tint: "#d8e4c6", mid: "#bfd3a6" }, { tint: "#edd6c6", mid: "#e0bca6" }, { tint: "#ecd5d8", mid: "#dcb8bd" }],
     cards: {
-      "0:J": { k: .94, art: FREESTYLE }, "0:Q": { k: .94, art: BUTTERFLY }, "0:K": { k: .92, art: LIFEGUARD }, "0:A": { k: .92, art: ANCHOR }, "0:2": { k: .9, art: HIGHDIVE },
-      "1:J": { k: .94, art: CATCHER }, "1:Q": { k: .94, art: PITCHER }, "1:K": { k: .94, art: SLUGGER }, "1:A": { k: .92, art: GRANDSLAM }, "1:2": { k: .9, art: HOMERUN },
-      "2:J": { k: .94, art: HURDLER }, "2:Q": { k: .94, art: RELAY }, "2:K": { k: .94, art: SHOTPUT }, "2:A": { k: .92, art: LONGJUMP }, "2:2": { k: .9, art: JAVELIN },
-      "3:J": { k: .94, art: DODGEBALL }, "3:Q": { k: .94, art: CORNHOLE }, "3:K": { k: .94, art: TRIVIA }, "3:A": { k: .92, art: BOWLING }, "3:2": { k: .9, art: INNERTUBE } },
+      "0:J": { k: .94, art: FREESTYLE, diag: "none" }, "0:Q": { k: .94, art: BUTTERFLY }, "0:K": { k: .92, art: LIFEGUARD }, "0:A": { k: .92, art: ANCHOR }, "0:2": { k: .9, art: HIGHDIVE, diag: "none" },
+      "1:J": { k: .94, art: CATCHER }, "1:Q": { k: .94, art: PITCHER, diag: "none" }, "1:K": { k: .94, art: SLUGGER }, "1:A": { k: .92, art: GRANDSLAM, diag: "none" }, "1:2": { k: .9, art: HOMERUN },
+      "2:J": { k: .94, art: HURDLER, diag: "none" }, "2:Q": { k: .94, art: RELAY, diag: "none" }, "2:K": { k: .94, art: SHOTPUT }, "2:A": { k: .92, art: LONGJUMP, diag: "none" }, "2:2": { k: .9, art: JAVELIN, diag: "top" },
+      "3:J": { k: .94, art: DODGEBALL }, "3:Q": { k: .94, art: CORNHOLE }, "3:K": { k: .94, art: TRIVIA }, "3:A": { k: .92, art: BOWLING }, "3:2": { k: .9, art: INNERTUBE, diag: "none" } },
   },
   animals: {
     bg: "spots",
     suits: [{ tint: "#d6e3ee", mid: "#bccfe2" }, { tint: "#eedfc4", mid: "#dcc39a" }, { tint: "#cfe8e4", mid: "#a9d4cd" }, { tint: "#dde6c8", mid: "#c3d2a2" }],
     cards: {
-      "0:J": { k: .94, art: TOUCAN }, "0:Q": { k: .94, art: PEACOCK }, "0:K": { k: .94, art: EAGLE }, "0:A": { k: .92, art: OWL }, "0:2": { k: .9, art: HUMMINGBIRD },
-      "1:J": { k: .94, art: FOX }, "1:Q": { k: .94, art: PANDA }, "1:K": { k: .94, art: LION }, "1:A": { k: .92, art: ELEPHANT }, "1:2": { k: .9, art: WOLF },
-      "2:J": { k: .94, art: OCTOPUS }, "2:Q": { k: .94, art: JELLYFISH }, "2:K": { k: .94, art: SHARK }, "2:A": { k: .92, art: TURTLE }, "2:2": { k: .9, art: WHALE },
-      "3:J": { k: .94, art: GECKO }, "3:Q": { k: .94, art: TORTOISE }, "3:K": { k: .94, art: CROC }, "3:A": { k: .92, art: COBRA }, "3:2": { k: .9, art: CHAMELEON } },
+      "0:J": { k: .94, art: TOUCAN, diag: "none" }, "0:Q": { k: .94, art: PEACOCK, diag: "none" }, "0:K": { k: .94, art: EAGLE }, "0:A": { k: .92, art: OWL }, "0:2": { k: .9, art: HUMMINGBIRD },
+      "1:J": { k: .94, art: FOX }, "1:Q": { k: .94, art: PANDA, diag: "none" }, "1:K": { k: .94, art: LION }, "1:A": { k: .92, art: ELEPHANT }, "1:2": { k: .9, art: WOLF },
+      "2:J": { k: .94, art: OCTOPUS }, "2:Q": { k: .94, art: JELLYFISH }, "2:K": { k: .94, art: SHARK }, "2:A": { k: .92, art: TURTLE }, "2:2": { k: .9, art: WHALE, diag: "none" },
+      "3:J": { k: .94, art: GECKO }, "3:Q": { k: .94, art: TORTOISE }, "3:K": { k: .94, art: CROC, diag: "none" }, "3:A": { k: .92, art: COBRA }, "3:2": { k: .9, art: CHAMELEON, diag: "none" } },
   },
   places: {
     bg: "contours",
     suits: [{ tint: "#dfe1e8", mid: "#c7cbd8" }, { tint: "#d2e6e0", mid: "#b2d3c9" }, { tint: "#f0e4c8", mid: "#e2cd9e" }, { tint: "#ecd8d0", mid: "#dbbcb0" }],
     cards: {
-      "0:J": { k: .94, art: MATTERHORN }, "0:Q": { k: .94, art: FUJI }, "0:K": { k: .94, art: EVEREST }, "0:A": { k: .92, art: KILI }, "0:2": { k: .9, art: VESUVIUS },
-      "1:J": { k: .94, art: MISSISSIPPI }, "1:Q": { k: .94, art: NILE }, "1:K": { k: .94, art: AMAZON }, "1:A": { k: .92, art: COLORADO }, "1:2": { k: .9, art: NIAGARA },
-      "2:J": { k: .94, art: EASTER }, "2:Q": { k: .94, art: SANTORINI }, "2:K": { k: .94, art: HAWAII }, "2:A": { k: .92, art: MADAGASCAR }, "2:2": { k: .9, art: BERMUDA },
-      "3:J": { k: .94, art: NEWYORK }, "3:Q": { k: .94, art: LONDON }, "3:K": { k: .94, art: ROME }, "3:A": { k: .92, art: SYDNEY }, "3:2": { k: .9, art: PARIS } },
+      "0:J": { k: .94, art: MATTERHORN }, "0:Q": { k: .94, art: FUJI }, "0:K": { k: .94, art: EVEREST, diag: "none" }, "0:A": { k: .92, art: KILI, diag: "none" }, "0:2": { k: .9, art: VESUVIUS, diag: "none" },
+      "1:J": { k: .94, art: MISSISSIPPI, diag: "none" }, "1:Q": { k: .94, art: NILE, diag: "none" }, "1:K": { k: .94, art: AMAZON, diag: "none" }, "1:A": { k: .92, art: COLORADO, diag: "none" }, "1:2": { k: .9, art: NIAGARA, diag: "none" },
+      "2:J": { k: .94, art: EASTER, diag: "none" }, "2:Q": { k: .94, art: SANTORINI, diag: "none" }, "2:K": { k: .94, art: HAWAII }, "2:A": { k: .92, art: MADAGASCAR }, "2:2": { k: .9, art: BERMUDA },
+      "3:J": { k: .94, art: NEWYORK, diag: "none" }, "3:Q": { k: .94, art: LONDON }, "3:K": { k: .94, art: ROME }, "3:A": { k: .92, art: SYDNEY, diag: "none" }, "3:2": { k: .9, art: PARIS } },
   },
 };
 export const isFullArt = (theme) => Object.hasOwn(FULL, theme);
 
 function shape(sh) {
-  if (sh.t === "g") return `<g class="${sh.cls}"${sh.st ? ` style="${sh.st}"` : ""}${sh.tf ? ` transform="${sh.tf}"` : ""}>${sh.items.map(shape).join("")}</g>`;
+  if (sh.t === "g") return `<g class="${sh.cls}"${sh.st ? ` style="${sh.st}"` : ""}${sh.tf ? ` transform="${sh.tf}"` : ""}${sh.clip ? ` clip-path="url(#${sh.clip})"` : ""}>${sh.items.map(shape).join("")}</g>`;
   const col = COL[sh.k], tf = sh.tf ? ` transform="${sh.tf}"` : "";
   if (sh.t === "l") return `<path d="${sh.d}" fill="none" stroke="${col}" stroke-width="${sh.w ?? LW}" stroke-linecap="round" stroke-linejoin="round"${sh.dash ? ` stroke-dasharray="${sh.dash}"` : ""}${tf}/>`;
   const geo = sh.t === "p" ? `<path d="${sh.d}"` : sh.t === "c" ? `<circle cx="${sh.cx}" cy="${sh.cy}" r="${sh.r}"` : `<ellipse cx="${sh.cx}" cy="${sh.cy}" rx="${sh.rx}" ry="${sh.ry}"`;
@@ -873,7 +897,9 @@ const ROSETTES = (() => { let d = "", dots = "";
       const [qx, qy] = pt(cx, cy, 4.6, a0 + 60); dots += `M${qx} ${qy}h0`; } }
   return `<path d="${d}" stroke-width="1.15"/><path d="${dots}" stroke-width="1.5"/>`; })();
 const HOLO = ["#ff9ec7", "#ffe58a", "#9ff5c8", "#9fd2ff", "#d6a8ff"];
+// ca-above: everything above the middle line of a half (y < 42), for a piece that goes under the water there.
 const DEFS = `<defs><clipPath id="ca-card"><rect x=".6" y=".6" width="58.8" height="82.8" rx="5"/></clipPath>` +
+  `<clipPath id="ca-above"><rect x="-20" y="-30" width="100" height="72"/></clipPath>` +
   `<radialGradient id="ca-fadeg" cx="30" cy="42" r="52" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></radialGradient>` +
   `<mask id="ca-fade" maskUnits="userSpaceOnUse" x="0" y="0" width="60" height="84"><rect width="60" height="84" fill="url(#ca-fadeg)"/></mask>` +
   `<linearGradient id="ca-holo" x1="0" y1="0" x2="1" y2="1">${[...HOLO, ...HOLO, HOLO[0]].map((c, i) => `<stop offset="${r2(i / 10)}" stop-color="${c}"/>`).join("")}</linearGradient>` +
@@ -915,6 +941,10 @@ export function fullBack(theme) {
   return BACKS[t.bg ?? "rays"]();
 }
 const RANKS = ["J", "Q", "K", "A", "2"];
+// The diagonal between the halves runs under the art, and shows either side of a piece in the middle. A card's diag
+// changes that: "none" where the art already covers it (a river, the sea, a branch, a rope along it), so it never
+// peeks out from behind; "top" where it is part of the picture, drawn over the art (the javelin's ground).
+const DIAG_AT = { top: { front: true }, none: { d: "" } };
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const FLIP = `transform="rotate(180 30 42)"`;
 
@@ -927,14 +957,16 @@ export function fullFace(theme, rank, suit) {
   const part = (at) => art.filter((sh) => sh.at === at).map(shape).join("");
   const half = part(undefined);
   const name = (themeOf(theme)?.cards?.[ck] ?? "").toUpperCase();
+  // The diagonal that splits the halves: under the art unless the card moves it (DIAG_AT).
+  const dg = DIAG_AT[e.diag] ?? e.diag ?? {}, line = dg.d === "" ? "" : `<path class="dg" d="${dg.d ?? "M16 44.33L44 39.67"}" stroke="${ink}" stroke-width="${dg.w ?? 1.3}" stroke-linecap="round" fill="none"/>`;
   const long = name.length * 3.9 > 42 ? ` textLength="42" lengthAdjust="spacingAndGlyphs"` : "";
   const title = name ? `<text class="ttl" transform="translate(10.4 79) rotate(-90)" font-size="6.8" letter-spacing=".5" fill="${ink}"${long}>${esc(name)}</text>` : "";
   return `<g class="art art-${theme} full">` +
     `<rect x=".6" y=".6" width="58.8" height="82.8" rx="5" fill="${S.tint}"/>` +
     `<g clip-path="url(#ca-card)"><g mask="url(#ca-fade)">${BG[t.bg ?? "rays"](S, two)}</g>` +
     `<rect x=".6" y=".6" width="15" height="82.8" fill="${ink}" opacity=".08"/><rect x="44.4" y=".6" width="15" height="82.8" fill="${ink}" opacity=".08"/></g>` +
-    `<path d="M16 44.33L44 39.67" stroke="${ink}" stroke-width="1.3" stroke-linecap="round"/>` +
-    (e.k ? `<g transform="translate(30 42) scale(${e.k}) translate(-30 -42)">` : "<g>") + `${part("back")}${half}<g ${FLIP}>${half}</g>${part("front")}</g>` +
+    (dg.front ? "" : line) +
+    (e.k ? `<g transform="translate(30 42) scale(${e.k}) translate(-30 -42)">` : "<g>") + `${part("back")}${half}<g ${FLIP}>${half}</g>${part("front")}</g>` + (dg.front ? line : "") +
     (two ? `<g class="ca-holo" clip-path="url(#ca-card)"><rect class="ca-rb" x="-30" y="-42" width="120" height="168" fill="url(#ca-holo)"/><rect class="ca-sh" width="60" height="84" fill="url(#ca-sheen)"/></g>` : "") +
     `${title}<g ${FLIP}>${title}</g><rect class="edge" x=".6" y=".6" width="58.8" height="82.8" rx="5"/></g>`;
 }
@@ -950,16 +982,31 @@ export const FULL_CSS = `
 .card .ca-rings.ripple { transform-origin: 30px 42px; animation: ca-ripple 5s linear infinite; }
 .card .ca-rb { mix-blend-mode: multiply; opacity: .38; animation: ca-rb 7s ease-in-out infinite alternate; }
 .card .ca-sh { mix-blend-mode: soft-light; opacity: .6; animation: ca-sh 3.6s ease-in-out infinite; }
-:is(.play.land, .play2) .card .fx2-full .puff { transform-origin: 50% 100%; animation: ca-puff 1.1s cubic-bezier(.3,1.5,.5,1) calc(450ms - var(--el, 0ms)) both; }
-:is(.play.land, .play2) .card .fx2-full .pop { transform-origin: 50% 50%; animation: ca-puff .9s cubic-bezier(.3,1.5,.5,1) calc(450ms - var(--el, 0ms)) both; }
-:is(.play.land, .play2) .card .fx2-full .spill { transform-origin: 50% 50%; animation: ca-spill .6s cubic-bezier(.25,1.3,.5,1) calc(450ms + var(--d, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .puff { transform-origin: 50% 100%; animation: ca-puff 1.1s cubic-bezier(.3,1.5,.5,1) calc(450ms + var(--at, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .pop { transform-origin: 50% 50%; animation: ca-puff .9s cubic-bezier(.3,1.5,.5,1) calc(450ms + var(--at, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .spill { transform-origin: 50% 50%; animation: ca-spill .6s cubic-bezier(.25,1.3,.5,1) calc(450ms + var(--at, 0ms) + var(--d, 0ms) - var(--el, 0ms)) both; }
 .card .fx2-full .wisp { opacity: 0; }
-:is(.play.land, .play2) .card .fx2-full .wisp { animation: ca-wisp 1.1s ease-out calc(450ms + var(--d, 0ms) - var(--el, 0ms)) both; }
-:is(.play.land, .play2) .card .fx2-full .steam { transform-origin: 50% 100%; animation: ca-steam 1.2s ease-out calc(950ms - var(--el, 0ms)) both; }
-:is(.play.land, .play2) .card .fx2-full .fly { transform-origin: 50% 50%; animation: ca-fly 1.3s ease-out calc(450ms - var(--el, 0ms)) both; }
-:is(.play.land, .play2) .card .fx2-full .shoot { transform-origin: 100% 100%; animation: ca-puff .7s cubic-bezier(.3,1.5,.5,1) calc(600ms - var(--el, 0ms)) both; }
-:is(.play.land, .play2) .card .fx2-full .whirl { transform-origin: 50% 50%; animation: ca-whirl 1.6s cubic-bezier(.2,.7,.4,1) calc(450ms - var(--el, 0ms)) both; }
-:is(.play.land, .play2) .card .fx2-full .twinkle { transform-origin: 50% 50%; animation: ca-twinkle .8s ease-out calc(450ms + var(--d, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .wisp { animation: ca-wisp 1.1s ease-out calc(450ms + var(--at, 0ms) + var(--d, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .steam { transform-origin: 50% 100%; animation: ca-steam 1.2s ease-out calc(950ms + var(--at, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .fly { transform-origin: 50% 50%; animation: ca-fly 1.3s ease-out calc(450ms + var(--at, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .shoot { transform-origin: 100% 100%; animation: ca-lash .6s linear calc(990ms + var(--at, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .whirl { transform-origin: 50% 50%; animation: ca-whirl 1.6s cubic-bezier(.2,.7,.4,1) calc(450ms + var(--at, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .twinkle { transform-origin: 50% 50%; animation: ca-twinkle .8s ease-out calc(450ms + var(--at, 0ms) + var(--d, 0ms) - var(--el, 0ms)) both; }
+.card .fx2-full :is(.dive, .swing) { transform-box: view-box; } .card .fx2-full .dive { transform-origin: 35px 38.4px; } .card .fx2-full .dive .swan { opacity: 0; }
+.card .fx2-full .swing { transform-origin: 15.2px 28.4px; }
+:is(.play.land, .play2) .card .fx2-full .toss { transform-origin: 50% 50%; animation: ca-toss 1.3s linear calc(450ms + var(--at, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .buzz { transform-origin: 50% 50%; animation: ca-buzz .18s linear calc(450ms + var(--at, 0ms) - var(--el, 0ms)) 3 both; }
+:is(.play.land, .play2) .card .fx2-full .rumble { animation: ca-rumble .08s linear calc(450ms + var(--at, 0ms) - var(--el, 0ms)) 4 both; }
+.card .fx2-full .lob { transform-box: view-box; transform-origin: 37px 40.8px; } .card .fx2-full .cock { opacity: 0; }
+:is(.play.land, .play2) .card .fx2-full .lob { animation: ca-lob 1.4s linear calc(450ms + var(--at, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full :is(.cock, .throw) { animation: ca-swap 1.4s step-end calc(450ms - 308ms + var(--at, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .cock { animation-direction: reverse; }
+:is(.play.land, .play2) .card .fx2-full .dive { animation: ca-dive 1.5s linear calc(450ms + var(--at, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .dive > * { animation: ca-swap 1.5s step-end calc(450ms + var(--at, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .dive > .swan { animation-direction: reverse; }
+:is(.play.land, .play2) .card .fx2-full .swing { animation: ca-swing 1.4s linear calc(450ms + var(--at, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .hit { transform-origin: 50% 50%; animation: ca-hit 1.4s linear calc(450ms + var(--at, 0ms) - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .show { animation: ca-show .35s ease-out calc(450ms + var(--at, 0ms) - var(--el, 0ms)) both; }
 @keyframes ca-spin { to { transform: rotate(360deg); } }
 @keyframes ca-rb { from { transform: translate(-28px, -40px); } to { transform: none; } }
 @keyframes ca-sh { 0% { transform: translate(-60px, -84px); } 60%, 100% { transform: translate(60px, 84px); } }
@@ -971,5 +1018,46 @@ export const FULL_CSS = `
 @keyframes ca-whirl { from { transform: rotate(-540deg) scale(.4); } to { transform: none; } }
 @keyframes ca-twinkle { 0% { transform: scale(0) rotate(-90deg); opacity: 0; } 60% { transform: scale(1.5); opacity: 1; } 100% { transform: none; } }
 @keyframes ca-fly { 0% { transform: translate(var(--dx), var(--dy)); opacity: 0; } 10% { opacity: 1; } 35% { transform: none; } 45% { transform: rotate(4deg); } 55% { transform: rotate(-3deg); } 65% { transform: rotate(2deg); } 78% { transform: rotate(-1deg); } 100% { transform: none; } }
+/* The diver: standing on the board (hips at 20.4,13.9), a crouch, the spring, over the top turning, hands into the
+   water at 64% (the splash's --at), then on in to the hips (rest). The hips move by translate, the body turns about
+   them. The swan pose (arms out) flies until 50%, then the entry pose (arms together) takes over: ca-swap, and the
+   same reversed for the swan. */
+@keyframes ca-dive { 0% { transform: translate(-14.6px, -24.5px) rotate(-180deg); animation-timing-function: ease-in-out; }
+  12% { transform: translate(-14.6px, -23.3px) rotate(-174deg); animation-timing-function: cubic-bezier(.2,.8,.4,1); }
+  22% { transform: translate(-12px, -29.4px) rotate(-164deg); animation-timing-function: ease-out; }
+  32% { transform: translate(-7.6px, -32px) rotate(-125deg); animation-timing-function: ease-in; }
+  44% { transform: translate(-3.6px, -28.4px) rotate(-60deg); }
+  54% { transform: translate(-.8px, -20.4px) rotate(-14deg); }
+  64% { transform: translate(0, -9.4px); animation-timing-function: cubic-bezier(.2,.7,.3,1); } 100% { transform: none; } }
+@keyframes ca-swap { 0% { opacity: 0; } 50%, 100% { opacity: 1; } }
+/* The bat about the hands: cocked up, loaded a little further back, the swing to contact at 40% (the ball's), a
+   follow-through past it, and back to the contact pose it rests in. */
+@keyframes ca-swing { 0% { transform: rotate(-120deg); animation-timing-function: ease-in-out; } 26% { transform: rotate(-132deg); animation-timing-function: cubic-bezier(.55,0,1,.7); }
+  40% { transform: none; animation-timing-function: ease-out; } 50% { transform: rotate(24deg); animation-timing-function: ease-in-out; } 78%, 100% { transform: none; } }
+/* The ball: pitched in from the right, met by the bat at 40%, then off it toward the corner, spinning. */
+@keyframes ca-hit { 0% { transform: translate(7.4px, 23.8px) scale(.7); opacity: 0; } 8% { opacity: 1; }
+  40% { transform: translate(-9px, 27px) rotate(-200deg) scale(.9); animation-timing-function: cubic-bezier(.15,.75,.35,1); } 64%, 100% { transform: none; opacity: 1; } }
+@keyframes ca-show { from { opacity: 0; } }
+/* The inner-tube ball: in the hand (pulled back a little), along the dotted lob, growing as it nears, into the water
+   at 66% (the splash's --at), then a bob. */
+@keyframes ca-toss { 0% { transform: translate(6px, -32.4px) scale(.35); } 15% { transform: translate(5.4px, -33.4px) scale(.35); animation-timing-function: ease-out; }
+  30% { transform: translate(8.9px, -28px) scale(.45); } 42% { transform: translate(9.5px, -22.3px) scale(.55); animation-timing-function: ease-in; }
+  52% { transform: translate(8.1px, -15.2px) scale(.7); } 60% { transform: translate(4.8px, -6.8px) scale(.85); }
+  66% { transform: none; animation-timing-function: ease-out; } 76% { transform: translate(0, 1.2px) scale(1.04, .94); animation-timing-function: ease-in-out; } 88% { transform: translate(0, -.6px); } 100% { transform: none; } }
+/* The chameleon's fly darts about until the tongue gets there; the tongue lashes out from the mouth, reaching the fly
+   at 40%, and settles. */
+@keyframes ca-buzz { 25% { transform: translate(1.2px, -.8px) rotate(8deg); } 50% { transform: translate(-.6px, .6px); } 75% { transform: translate(.8px, .9px) rotate(-6deg); } }
+@keyframes ca-lash { 0% { transform: scale(.05); opacity: 0; } 8% { opacity: 1; animation-timing-function: cubic-bezier(.3,.9,.5,1); } 40% { transform: none; } 55% { transform: scale(1.04); } 75% { transform: scale(.98); } 100% { transform: none; } }
+/* The volcano shakes before it blows. */
+@keyframes ca-rumble { 25% { transform: translate(.5px, 0); } 75% { transform: translate(-.5px, .2px); } }
+/* The javelin, about its tip: held back over the shoulder (0-22%, pulled further back), let go at 28% (the thrower's
+   pose changes then: ca-swap, shifted so its 50% falls there), over the top, stuck in at 66% (the dust's --at),
+   then it quivers. */
+@keyframes ca-lob { 0% { transform: translate(-9.7px, -32.4px) rotate(-101.3deg); animation-timing-function: ease-in-out; }
+  22% { transform: translate(-11.2px, -32.45px) rotate(-103.3deg); animation-timing-function: cubic-bezier(.5,0,.9,.5); }
+  28% { transform: translate(-.15px, -36.2px) rotate(-108.3deg); animation-timing-function: ease-out; }
+  40% { transform: translate(3.9px, -34.5px) rotate(-66.3deg); animation-timing-function: ease-in; }
+  56% { transform: translate(1.96px, -18.6px) rotate(-21.3deg); animation-timing-function: ease-in; }
+  66% { transform: none; } 72% { transform: rotate(6deg); } 78% { transform: rotate(-4deg); } 84% { transform: rotate(2.5deg); } 90% { transform: rotate(-1deg); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .card .ca-rays, .card .ca-rings, .card .ca-holo * { animation: none !important; } }
 `;

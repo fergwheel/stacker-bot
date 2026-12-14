@@ -45,3 +45,10 @@ test("a name with markup is escaped next to the badge", async () => {
   const html = homeHtml({ tab: "profile", profile: { ...p, name: "<b>x</b>" }, look: frog, err: {} });
   assert.match(html, /&lt;b&gt;x&lt;\/b&gt;/);
 });
+
+test("home Profile tab: the Locker link sits in the name row, not the bottom actions", async () => {
+  const { homeHtml } = await import("../client/render.js");
+  const html = homeHtml({ tab: "profile", profile: p, look: frog, err: {} });
+  assert.match(html.split('<p class="pname">')[1].split("</p>")[0], /<a class="btn plocker" href="#locker">Locker<\/a>$/);
+  assert.doesNotMatch(html, /class="btn ghost" href="#locker"/);
+});

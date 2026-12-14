@@ -80,6 +80,9 @@ const REPORTS_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_D
 // The season a fresh deploy starts: an older results file is reset to it once. Later seasons start by themselves
 // (each calendar month, leaderboard.js), so this only moves for a reset by hand.
 const SEASON = 2;
+// A one-time gift: every player code gets these crates on its next locker ask, once (PROTOCOL.md, "Locker"). Only the
+// live server hands it out (startServer's gift option). ponytail: one hard-coded gift; a new key for the next one.
+const GIFT = { key: "xmas-s1", crates: ["common", "rare", "epic"], title: "Season 1 early Christmas gift", message: "Grateful for those who stack." };
 
 const wire = (action) => (action === PASS ? PASS : action.cards);
 const wireKey = (w) => (w === PASS ? PASS : w.join(","));
@@ -170,6 +173,9 @@ const AWAY_MS = 10 * 60_000, ONLINE_PUSH_GAP_MS = 60 * 60_000;
 // An agent that never answers must not freeze a lobby: after this long the bot plays its first
 // legal action (and a rank query answers "no list").
 const AGENT_TIMEOUT_MS = 60_000;
+// Perfect hand: a person's every real choice this hand (2+ legal moves) was the grading net's top move, at least
+// PERFECT_MIN of them. The hand's results wait up to PERFECT_WAIT_MS for the last moves' grades.
+const PERFECT_MIN = 5, PERFECT_WAIT_MS = 3000;
 // Away this long in one go mid-match: disqualified (the match is a loss) and stackerbot plays for them until they're
 // back. Under it their turns auto-pass, as with no net.
 const AWAY_LOSS_MS = 60_000;
@@ -197,7 +203,7 @@ const withTimeout = (promise) => {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 };
 
-export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS, lockerFile, crateRandom = Math.random, crateWatchMs = WATCH_MS } = {}) {
+export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS, lockerFile, crateRandom = Math.random, crateWatchMs = WATCH_MS, gift = null } = {}) {
   const games = openGames(gamesFile);
   const board = openLeaderboard(resultsFile, [...Object.keys(agents), BOT_NAME, ...Object.values(rankedBots)],
     Object.fromEntries(Object.entries(rankedBots).map(([agent, name]) => ["bot:" + agent, name])), SEASON, now);
@@ -483,16 +489,18 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     const obs = clone(observe(g.state, g.history, seat));
     const mine = actionKey(chosen);
     // Inside then(): a rank that throws synchronously (e.g. a sidecar spawn failing) must not reject the move itself.
-    withTimeout(Promise.resolve().then(() => agents[by].rank(obs, clone(actions))))
+    const grade = withTimeout(Promise.resolve().then(() => agents[by].rank(obs, clone(actions))))
       .then((ranked) => {
         const taken = ranked.find((r) => actionKey(r.action) === mine);
         if (taken && typeof taken.value === "number" && typeof ranked[0].value === "number") {
+          if (taken.value >= ranked[0].value) g.tops[seat] = (g.tops[seat] ?? 0) + 1;
           board.pick(pid, by, taken.value >= ranked[0].value, ranked[0].value - taken.value, ranked[0].value - ranked.at(-1).value);
           // The net's worst option out of three or more gets the rude line.
           if (taken.value < ranked[0].value) troll(l, onMistake(ranked.length >= 3 && taken === ranked.at(-1)));
         }
       })
       .catch((e) => console.error(`pick ${by}: ${e.message}`));
+    g.grading.push(grade);
   }
 
   // ---- hand flow ----
@@ -509,6 +517,9 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     l.game = {
       state,
       history: [],
+      choices: [], // per seat: a person's turns with 2+ legal moves (their own, timed out or away)
+      tops: [], // per seat: those graded as the net's top move (scorePick)
+      grading: [], // scorePick ranks still running or done
       record: {
         numPlayers: l.numPlayers,
         numDecks: state.numDecks,
@@ -558,6 +569,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     const entry = { seat, action: wire(action) };
     const { table, tableSeat } = g.state;
     const handBefore = g.state.hands[seat].length;
+    if (l.seats[seat].kind === "human" && legalActions(g.state).length > 1) g.choices[seat] = (g.choices[seat] ?? 0) + 1;
     if (table === null) l.trick = [];
     applyAction(g.state, action);
     g.history.push(entry);
@@ -656,8 +668,19 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         ...(lost.length && { lost }),
       });
     }
-    sendLobby(l);
-    broadcast(l, l.lastOver);
+    // Perfect hands: once the last moves are graded (or PERFECT_WAIT_MS passes), the results go out.
+    const over = l.lastOver;
+    const send = () => {
+      if (closed || l.dead || l.lastOver !== over) return;
+      const perfect = g.choices.flatMap((n, i) => (n >= PERFECT_MIN && g.tops[i] === n ? [{ seat: i, moves: n }] : []));
+      if (perfect.length) over.perfect = perfect;
+      sendLobby(l);
+      broadcast(l, over);
+    };
+    if (!g.grading.length) return send();
+    let timer;
+    Promise.race([Promise.allSettled(g.grading), new Promise((r) => (timer = setTimeout(r, PERFECT_WAIT_MS)))])
+      .then(() => (clearTimeout(timer), send()));
   }
 
 
@@ -1290,12 +1313,17 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
             for (const l of lobbies.values()) if (!l.dead && l.seats.some((s) => s.kind === "human" && s.pid === m.pid)) sendLobby(l);
           }
           // The day's first locker ask (any page load does one) brings that day's daily crate, quality by DROP_ODDS.
+          const extra = {};
           if (m.type === "locker" && !locker.dailyDone(m.pid, dayOf(now()))) {
-            const daily = rollDrop(crateRandom);
-            locker.grant(m.pid, daily, now(), dayOf(now()));
-            return reply({ daily });
+            extra.daily = rollDrop(crateRandom);
+            locker.grant(m.pid, extra.daily, now(), dayOf(now()));
           }
-          return reply();
+          // The gift, once per player code.
+          if (m.type === "locker" && gift && !locker.giftDone(m.pid, gift.key)) {
+            for (const tier of gift.crates) locker.grant(m.pid, tier, now(), null, gift.key);
+            extra.gift = { title: gift.title, message: gift.message, crates: gift.crates };
+          }
+          return reply(extra);
         }
         // Profile edits: your season name (once a season) and your personal table code. Both answer with the fresh profile.
         if (m.type === "rename") {
@@ -1389,6 +1417,6 @@ if (entry === fileURLToPath(import.meta.url) || entry === path.dirname(fileURLTo
   // The live site offers only the served nets; the scripted bots (engine/agents.js) stay for tests.
   const models = readModels();
   const agents = netAgentsFromManifest(models, path.resolve(WEB, ".."));
-  const { port } = await startServer({ port: Number(process.env.PORT) || 8080, agents, models });
+  const { port } = await startServer({ port: Number(process.env.PORT) || 8080, agents, models, gift: GIFT });
   console.log(`Big Two server listening on http://localhost:${port}`);
 }

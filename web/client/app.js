@@ -7,7 +7,7 @@ import { SCRIPTS, TIPS, TOUR } from "./tutorial.js";
 import { onTipAct, showTip } from "./coach.js";
 import { CARD_CSS, cardSvg } from "./cards-svg.js";
 import { BOMB_FX, bombFx } from "./bombfx.js";
-import { crateNote, lockerHtml, lockerLook, lockerOpen, myBg, onLocker, onLockerClick, ownedBgs, ownsEmote, passCard, setBg, xpNote } from "./locker.js";
+import { crateNote, lockerHtml, showGift, lockerLook, lockerOpen, myBg, onLocker, onLockerClick, ownedBgs, ownsEmote, passCard, setBg, xpNote } from "./locker.js";
 import { BACKGROUNDS } from "./cosmetics.js";
 import { onCrateSpin, onCrateWatch, watchInit } from "./cratewatch.js";
 import { CUSTOM, DEFAULT_EMOJI, emoteMs, isCustom, isEmote, isPhrase, isSaid, isText, parseFavs, PHRASES, serializeFavs, toggleFav } from "./emote.js";
@@ -811,7 +811,15 @@ function liveTyping() {
   return new Set(S.typing.keys());
 }
 // The open seat menu for the pods: null, or { seat, muted, report (a watcher can't), reported }.
-const seatMenu = (mySeat) => (S.menu === null || !S.lobby?.seats[S.menu] ? null : { seat: S.menu, muted: S.muted.has(muteKey(S.menu)), report: mySeat !== null && S.lobby.seats[S.menu].kind === "human", reported: S.reported.has(`${S.lobby.code}:${S.menu}`) });
+const seatMenu = (mySeat) => {
+  const s = S.menu === null ? null : S.lobby?.seats[S.menu];
+  if (!s) return null;
+  const ask = seatAsk(s);
+  return { seat: S.menu, muted: S.muted.has(muteKey(S.menu)), report: mySeat !== null && s.kind === "human", reported: S.reported.has(`${S.lobby.code}:${S.menu}`),
+    kind: s.kind, name: s.name, lb: s.lb, ask, player: ask && S.player?.ask === ask ? S.player : null, friends: S.friends, newTab: !inApp() };
+};
+// Whose leaderboard stats the seat card shows: a person's leaderboard name, a bot's own name (bots have board rows); null for a guest.
+const seatAsk = (s) => s.lb ?? (s.kind === "bot" ? s.name.replace(/ #\d+$/, "") : null); // a bot seat is "Greedo #3"; its board row is "Greedo"
 
 function drawScreen() {
   bar();
@@ -898,6 +906,9 @@ function drawScreen() {
     } else if ((phase === "handOver" || phase === "matchOver") && over && !(S.final && sinceReveal < HOLD_MS)) {
       const open = $("review"), openStr = $("hostr");
       screen.innerHTML = handOverHtml({ lobby, over, seat: joined.seat, handScores: [...S.handScores.values()].filter((x) => x !== null), reviewing: S.reviewing, swing: S.swingAt == null ? null : { el: performance.now() - S.swingAt, back: !S.reviewing }, pending: S.pending, friends: S.friends, el: Math.max(0, sinceReveal - (S.final ? HOLD_MS : 0)) });
+      // a results screen opens at the top once (the table's scroll would hide its head under the status-bar mask); redraws keep the user's scroll
+      const top = lobby.code + JSON.stringify(over.record.hands);
+      if (S.overTop !== top) { S.overTop = top; scrollTo(0, 0); }
       // the starting-hands table is kept across redraws like the review, so its scores aren't asked for again
       keepReview(openStr, $("hostr"), JSON.stringify(over.record.hands), (el) => mountExtra("review", el, { record: over.record, names: lobby.seats.map((s) => s.name), agents: S.agents, askStrength, askControl, me: joined.seat }, "mountStartingHands"));
       if (S.reviewing) keepReview(open, $("review"), JSON.stringify(over.record), (el) => mountExtra("review", el, { record: over.record, names: lobby.seats.map((s) => s.name), agents: S.agents, askRank, askStrength, askControl, editorLink: phase === "matchOver", me: joined.seat }, "mountReview",
@@ -1160,7 +1171,7 @@ screen.addEventListener("click", (e) => {
   if (act === "emote") return emotePicker(emotePop.hidden);
   if (act === "seatMenu" || act === "mute" || act === "report") {
     const seat = Number(e.target.closest("[data-seat]").dataset.seat), k = muteKey(seat);
-    if (act === "seatMenu") S.menu = S.menu === seat ? null : seat;
+    if (act === "seatMenu") { S.menu = S.menu === seat ? null : seat; const ask = S.menu === null ? null : seatAsk(S.lobby.seats[seat]); if (ask) net.send({ type: "player", name: ask }); }
     else if (act === "report") net.send({ type: "report", seat }); // the menu stays open to say "Reported"
     else { S.muted.has(k) ? S.muted.delete(k) : S.muted.add(k); pref.set("muted", JSON.stringify([...S.muted])); S.menu = null; }
     return render();
@@ -1315,6 +1326,9 @@ const TARGETS = { cards: ".hand button.hint", play: '[data-act="play"]', pass: '
 const targets = (at) => (at ? [...document.querySelectorAll(at.startsWith("seat") ? `.pod[data-seat="${at.slice(4)}"]` : TARGETS[at] ?? at)] : []);
 function updateCoach() {
   const c = coachNow();
+  // A waiting gift popup (locker.js) shows only once the tutorial and the tour are over, so neither covers it (a
+  // just-joined seat waits for its lobby, which says whether it is the tutorial).
+  if (!c && S.tour === null && (!S.joined || S.lobby) && !S.lobby?.tutorial && !S.pending && location.hash !== "#tutorial") showGift();
   if (!c) return showTip(null);
   if (c.key !== S.tipKey) (S.tipKey = c.key), (S.tipI = 0);
   const i = Math.min(S.tipI, c.tips.length - 1), last = i === c.tips.length - 1;

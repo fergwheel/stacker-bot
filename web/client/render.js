@@ -65,9 +65,23 @@ function emoteHtml(e, x) {
   if (!isSaid(e.emoji)) return `<span class="emote" ${at}>${esc(e.emoji)}</span>`;
   return `<span class="emote say${isPhrase(e.emoji) ? "" : ` typed${x < 35 ? " l" : x > 65 ? " r" : ""}`}" ${at}>${esc(e.emoji)}</span>`;
 }
-// menu: null, or { muted, report, reported } for the open seat menu. tap: the name opens that menu (another person's seat).
-const seatMenu = (i, m) => `<div class="seatmenu"><button type="button" data-act="mute" data-seat="${i}">${m.muted ? "Unmute messages" : "Mute messages"}</button>` +
-  (m.report ? `<button type="button" data-act="report" data-seat="${i}"${m.reported ? " disabled" : ""}>${m.reported ? "Reported" : "Report"}</button>` : "") + `</div>`;
+// menu: null, or the open seat's card (app.js seatMenu): { muted, report, reported, kind, name, lb, ask, player, friends, newTab }.
+// tap: the name opens that card (another person's seat). The card is a small profile: avatar, leaderboard name, rank and
+// rating (from the `player` reply for `ask`), Add friend / its state, a Profile link, then Mute and Report.
+function seatMenu(i, m, avatar) {
+  const p = m.player, found = p && !p.missing;
+  const elo = !m.ask ? `<span class="aside">${m.kind === "bot" ? "Bot" : "Guest · not ranked"}</span>`
+    : !p ? `<span class="aside">Loading…</span>`
+    : found && p.rating !== null ? `${tierChip(p.rating, p.rated.matches)}<b class="elo">${p.rating}</b>`
+    : `${tierChip(null, 0)}`;
+  const shown = m.lb ?? m.name, also = m.lb && m.lb !== m.name ? `<small>at the table: ${esc(m.name)}</small>` : "";
+  const link = found ? `<a class="btn ghost" href="#player=${encodeURIComponent(p.name ?? m.ask)}"${m.newTab ? ' target="_blank" rel="noopener"' : ""}>Profile</a>` : "";
+  const acts = friendBtn(m.lb, m.friends) + link;
+  return `<div class="seatmenu seatcard" role="dialog" aria-label="${esc(shown)}"><div class="pchd">${avatar === undefined ? "" : `<span class="pcav">${avatarSvg(avatar)}</span>`}<div><b class="pcname">${esc(shown)}</b>${m.kind === "bot" ? ' <span class="tag">bot</span>' : ""}${also}</div></div>` +
+    `<div class="pcelo">${elo}</div>${acts ? `<div class="pcacts">${acts}</div>` : ""}<hr>` +
+    `<button type="button" data-act="mute" data-seat="${i}">${m.muted ? "Unmute messages" : "Mute messages"}</button>` +
+    (m.report ? `<button type="button" data-act="report" data-seat="${i}"${m.reported ? " disabled" : ""}>${m.reported ? "Reported" : "Report"}</button>` : "") + `</div>`;
+}
 // Camera views only (camera.css): avatar (a key, or null for an open chair; undefined draws none; avatars.js
 // picks it), fan (cards held in front, null for none), count (cards left, on a chip to the avatar's left;
 // it stands in for the line under the name), out (gone out: stands back from the table), fx ({ kind: "play" | "pass" | "out", el }: a one-off
@@ -94,10 +108,10 @@ function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap 
   const back = fx?.kind === "out" && away ? `;--bx:${(x0 - x).toFixed(2)}cqw;--by:${((y0 - y) / camOf().ar).toFixed(2)}cqw` : "";
   const nm = tap ? `<button type="button" class="nm" data-act="seatMenu" data-seat="${i}" aria-haspopup="menu">${esc(name)}</button>` : `<span class="nm">${esc(name)}</span>`;
   const now = Math.round(globalThis.performance?.now() ?? 0);
-  const more = [fx && `fx-${fx.kind}`, typing && "typing", emote && "talking", x > 55 && "right"].filter(Boolean).map((c) => " " + c).join("");
+  const more = [fx && `fx-${fx.kind}`, typing && "typing", emote && "talking", x > 55 && "right", x < 45 && "left"].filter(Boolean).map((c) => " " + c).join("");
   const vars = `;--ph:-${(now + i * 730) % 3200}ms${fx ? `;--fel:-${Math.round(fx.el)}ms` : ""}${emote ? `;--tel:-${Math.round(emote.el)}ms` : ""}${back}`;
   return `<div class="pod ${cls}${more}" data-seat="${i}" data-pod="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${sc.toFixed(3)}${vars}"><div class="av"><span class="num" aria-hidden="true">${plaque(i)}</span>${avatarHtml({ i, avatar, fan, typing, count, frame, back: deckBack })}</div>` +
-    `${nm}${sub ? `<span class="ct">${esc(sub)}</span>` : ""}<span class="st">${esc(status)}</span>${control}${menu ? seatMenu(i, menu) : ""}${emote ? emoteHtml(emote, x) : ""}</div>`;
+    `${nm}${sub ? `<span class="ct">${esc(sub)}</span>` : ""}<span class="st">${esc(status)}</span>${control}${menu ? seatMenu(i, menu, avatar) : ""}${emote ? emoteHtml(emote, x) : ""}</div>`;
 }
 // A rating's rank as a chip: tier colour, "Gold II". Unranked under 5 rated matches.
 const tierChip = (rating, matches) => { const r = rankOf(rating, matches); return `<span class="rank ${(r.tier ?? r).toLowerCase()}"><i aria-hidden="true"></i>${r.name ?? r}</span>`; };
@@ -339,9 +353,9 @@ function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait
         : `<p class="empty">No ranked matches yet.</p>`}
 <div class="actions start"><a class="btn ghost" href="#leaderboard">Full leaderboard</a></div>`,
     profile: profile === undefined ? `<p class="aside">Loading…</p>`
-      : `<p class="pname">${badge(look, "small")}${esc(profile.name ?? name ?? "") || "You"}${profile.rating === null ? ' <span class="tag">unranked</span>' : ""}</p>${statsHtml(profile)}
+      : `<p class="pname">${badge(look, "small")}${esc(profile.name ?? name ?? "") || "You"}${profile.rating === null ? ' <span class="tag">unranked</span>' : ""}<a class="btn plocker" href="#locker">Locker</a></p>${statsHtml(profile)}
 ${profile.recent.length ? `<ol class="recent">${profile.recent.slice(0, 2).map(recentLi).join("")}</ol>` : ""}
-<div class="actions start"><a class="btn ghost" href="#profile">Full profile</a><a class="btn ghost" href="#locker">Locker</a><a class="btn ghost" href="#games">Past games</a></div>`,
+<div class="actions start"><a class="btn ghost" href="#profile">Full profile</a><a class="btn ghost" href="#games">Past games</a></div>`,
     learn: `<div class="learn"><a href="#howto"><b>How to play</b><span>The rules in seven short steps, with real cards.</span></a>
 ${banner ? "" : `<a href="#scenario="><b>Practice</b><span>Set up any position and see what the bot would play.</span></a>`}</div>`,
   };
@@ -694,9 +708,11 @@ ${watch ? "" : `<h4>Passing</h4>${tog("autopass", "Auto-pass when I can't beat i
 // summary back). swing: { el, back } ms since the last open/close (back: it was a close), so a redraw resumes the slide.
 export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pending, el = 1e5, friends, swing = null }) {
   const name = (i) => (i === seat ? "You" : seatName(lobby, i));
+  const perfect = over.perfect ?? [];
+  const perf = (i) => perfect.find((p) => p.seat === i);
   const out = (i) => (over.lost?.includes(i) ? 1 : 0); // away 1+ minute: ranked below everyone who stayed
   const order = lobby.seats.map((_, i) => i).sort((a, b) => out(a) - out(b) || over.scores[b] - over.scores[a] || over.points[b] - over.points[a]);
-  const rows = order.map((i, k) => `<tr style="--d:${250 + k * 70}ms"${i === seat ? ' class="me"' : ""}><td class="num">${k + 1}</td><td>${esc(name(i))}${lobby.seats[i]?.kind === "bot" ? " <small>(bot)</small>" : ""}${over.lost?.includes(i) ? " <small>(away · counts as a loss)</small>" : ""} ${seatFriend(lobby, i, seat, friends)}</td>` +
+  const rows = order.map((i, k) => `<tr style="--d:${250 + k * 70}ms"${i === seat ? ' class="me"' : ""}><td class="num">${k + 1}</td><td>${esc(name(i))}${lobby.seats[i]?.kind === "bot" ? " <small>(bot)</small>" : ""}${over.lost?.includes(i) ? " <small>(away · counts as a loss)</small>" : ""}${perf(i) ? ` <span class="perftag" title="Every choice this hand was stackerbot's top move">Perfect ${perf(i).moves}/${perf(i).moves}</span>` : ""} ${seatFriend(lobby, i, seat, friends)}</td>` +
     `<td class="num">${over.points[i] > 0 ? "+" : ""}${over.points[i]}</td><td class="barcell"><div class="bar${i === seat ? " me" : ""}"><i style="width:${pct(over.scores[i], lobby.target)}%;--from:${pct(over.scores[i] - over.points[i], lobby.target)}%"></i></div></td><td class="num"><b>${over.scores[i]}</b></td></tr>`).join("");
   const best = order.reduce((a, i) => (over.points[i] > over.points[a] ? i : a), order[0]);
   const won = over.matchWinner !== null && over.matchWinner !== undefined;
@@ -709,6 +725,7 @@ export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pe
   const mine = won && seat !== null ? over.ratings?.[seat] : null;
   const stamp = mine ? `<div class="elostamp ${mine.change > 0 ? "up" : mine.change < 0 ? "down" : ""}" role="status"><b>${signed(mine.change)}</b><span>rating ${mine.rating}</span></div>`
     : won && seat !== null && lobby.rated === false ? `<div class="elostamp casual" role="status"><b>Casual</b><span>not rated</span></div>` : "";
+  const seal = perfect.length ? perfectSeal(perfect.map((p) => name(p.seat)), perfect[0].moves) : "";
   const sub = won ? "" : tied ? "Tied at the top, so there's another hand." : `Nobody has reached ${lobby.target} yet.`;
   // The next hand deals once lobby.readyNeeded of the people here are ready (server rule: 3/4, rounded up).
   const readyTally = `${(lobby.ready ?? []).length}/${lobby.readyNeeded ?? 1} ready`;
@@ -726,11 +743,22 @@ export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pe
   const review = reviewing ? `<section class="rvscreen" aria-label="Hand review"><div class="rvbar"><button type="button" class="btn ghost rvback" data-act="review"><span aria-hidden="true">‹</span> Back</button><b>Hand review</b>${barNext}</div>
 <div class="rvbody"><div id="review"></div></div></section>` : "";
   return `${chips([`Table ${esc(lobby.code)}`])}<div class="overgrid reveal${reviewing ? " reviewing" : ""}${sw}"><section class="panel"${reviewing ? " inert" : ""}>
-${stamp}<span class="kick">${won ? "Match over" : "Hand over"}</span><p class="winner">${esc(title)}</p>${sub ? `<p>${sub}</p>` : ""}${avg}
+${seal}${stamp}<span class="kick">${won ? "Match over" : "Hand over"}</span><p class="winner">${esc(title)}</p>${sub ? `<p>${sub}</p>` : ""}${avg}
 <table class="standings"><thead><tr><th class="num">#</th><th>Player</th><th class="num">Hand</th><th>To ${lobby.target}</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
 <div id="hostr" class="hostr"></div>
 <div class="actions start">${next}${btn("review", "Review hand", { cls: "ghost" })}</div></section>
 ${review}</div>`;
+}
+
+// Perfect hand: a gold seal pinned to the results' top-left corner, for everyone at the table. names: who got it.
+function perfectSeal(names, moves) {
+  const who = names.length === 1 ? names[0] : `${names.length} players`;
+  return `<div class="perfseal" role="status" aria-label="Perfect hand: ${esc(names.join(", "))}, every choice was stackerbot's top move" title="${esc(names.join(", "))}: every choice was stackerbot's top move"><svg viewBox="0 0 100 100" aria-hidden="true">
+<circle cx="50" cy="50" r="48" fill="#e6b84a"/><circle cx="50" cy="50" r="40" fill="#c9952c"/>
+<g class="ring"><path id="perfring" d="M50 50 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0" fill="none"/><text font-size="8" font-weight="900" letter-spacing="1.4" fill="#1b140c" font-family="system-ui,sans-serif" textLength="272" lengthAdjust="spacingAndGlyphs"><textPath href="#perfring" textLength="272" lengthAdjust="spacingAndGlyphs">PERFECT HAND · PLAYED LIKE STACKERBOT ·</textPath></text></g>
+<rect x="31" y="30" width="38" height="28" rx="7" fill="#1b140c"/><circle cx="42" cy="42" r="4.5" fill="#e6b84a"/><circle cx="58" cy="42" r="4.5" fill="#e6b84a"/><rect x="41" y="50" width="18" height="3" rx="1.5" fill="#e6b84a"/><rect x="48" y="22" width="4" height="8" fill="#1b140c"/><circle cx="50" cy="21" r="3.5" fill="#1b140c"/>
+<text x="50" y="70" text-anchor="middle" font-size="8" font-weight="900" fill="#1b140c" font-family="system-ui,sans-serif" textLength="${Math.min(46, 6 * who.length)}" lengthAdjust="spacingAndGlyphs">${esc(who.toUpperCase())}</text>
+<text x="50" y="80" text-anchor="middle" font-size="8" font-weight="900" fill="#1b140c" font-family="system-ui,sans-serif">${names.length === 1 ? `${moves}/${moves}` : ""}</text></svg></div>`;
 }
 
 // The hand-over screen redraws on every message (someone leaving, a ready tally). A review already open
