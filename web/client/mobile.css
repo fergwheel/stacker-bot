@@ -110,27 +110,31 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
 .handtop > .turnbar { position: relative; flex: 1 1 auto; min-width: 0; box-sizing: content-box; height: 18px; margin: 0; border: 8px solid transparent;
   border-inline-width: 0; border-radius: 9px; pointer-events: none;
   background: linear-gradient(rgba(0, 0, 0, .34), rgba(0, 0, 0, .16)) content-box; box-shadow: inset 0 0 0 1px var(--field-line); }
-/* the fill: a rounded rectangle with diagonal stripes, shrinking toward the left (by width, so the corners keep their shape).
-   Amber, glowing, stripes sliding; red when time is low. Gray and full when auto-pass is about to pass for you. */
-.turnbar i { position: absolute; left: 0; top: 0; bottom: 0; width: max(18px, calc(var(--left, 1) * 100%)); border-radius: 7px;
-  background-color: var(--mute); opacity: .5; transition: background-color .3s, opacity .3s;
-  background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .22) 0 7px, rgba(255, 255, 255, 0) 7px 14px),
-    linear-gradient(rgba(255, 255, 255, .25), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .12)); background-size: 19.8px 19.8px, auto; }
-.turnbar.mine i { background-color: var(--amber); opacity: 1; box-shadow: 0 0 12px color-mix(in srgb, var(--amber) 55%, transparent);
-  animation: stripes 1s linear infinite; }
-.turnbar.mine.low i { background-color: var(--error); box-shadow: 0 0 12px color-mix(in srgb, var(--error) 60%, transparent); }
-@keyframes stripes { to { background-position: 19.8px 0, 0 0; } }
-.turnbar b { position: absolute; top: 50%; left: clamp(20px, calc(var(--left, 1) * 100%), calc(100% - 20px)); translate: -50% -50%;
+/* the fill: a rounded rectangle with diagonal stripes, sliding out to the left through the track (i, which clips it, so
+   the corners keep their shape). Amber, glowing, stripes sliding; red when time is low. Gray and full when auto-pass is
+   about to pass for you. Everything that moves moves by transform: the drain and the stripes run off the main thread,
+   so a busy frame (a re-render, a bomb, card art) can't make the bar or its seconds stutter. */
+.turnbar i { position: absolute; inset: 0; border-radius: 7px; overflow: hidden; transition: box-shadow .3s; }
+.turnbar u { position: absolute; inset: 0; border-radius: 7px; overflow: hidden; background-color: var(--mute); opacity: .5; transition: background-color .3s, opacity .3s;
+  background-image: linear-gradient(rgba(255, 255, 255, .25), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .12)); }
+.turnbar u::before { content: ""; position: absolute; top: 0; bottom: 0; left: -19.8px; right: 0;
+  background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .22) 0 7px, rgba(255, 255, 255, 0) 7px 14px) 0 0 / 19.8px 19.8px; }
+.turnbar.mine i { box-shadow: 0 0 12px color-mix(in srgb, var(--amber) 55%, transparent); }
+.turnbar.mine u { background-color: var(--amber); opacity: 1; } .turnbar.mine u::before { animation: stripes 1s linear infinite; }
+.turnbar.mine.low i { box-shadow: 0 0 12px color-mix(in srgb, var(--error) 60%, transparent); } .turnbar.mine.low u { background-color: var(--error); }
+@keyframes stripes { to { transform: translateX(19.8px); } }
+/* the seconds ride on the fill's end: .tk is the track less 20px a side, moved the same share as the fill */
+.turnbar .tk { position: absolute; top: 0; bottom: 0; left: 20px; right: 20px; pointer-events: none; }
+.turnbar b { position: absolute; top: 50%; left: 100%; translate: -50% -50%;
   min-width: 1.9em; text-align: center; font: 800 .82rem/1 var(--display); font-variant-numeric: tabular-nums;
   padding: .3rem .45rem; border-radius: 8px; background: var(--panel); color: var(--mute); box-shadow: 0 0 0 1.5px currentColor, 0 2px 6px rgba(0, 0, 0, .35); }
 .turnbar:not(.mine) b { display: none; } /* about to auto-pass: no seconds */
 .turnbar.mine b { color: var(--amber); } .turnbar.mine.low b { color: var(--error); animation: clockpulse 1s ease-in-out infinite; }
 .turnbar b:empty { display: none; }
-/* the drain: one animation from the share left when the bar was drawn (--l0) to empty over the ms left (--rem). --left
-   is typed so it can animate (an untyped custom property would jump); the fill's width and the seconds chip follow it. */
-@property --left { syntax: "<number>"; inherits: true; initial-value: 1; }
-.turnbar.run { animation: drain var(--rem) linear both; }
-@keyframes drain { from { --left: var(--l0); } to { --left: 0; } }
+/* the drain: one animation from the share left when the bar was drawn (--l0) to empty over the ms left (--rem), on the
+   fill and the seconds alike (a translate in % of their own width, so both land on the same share). */
+.turnbar.run :is(u, .tk) { animation: drain var(--rem) linear both; }
+@keyframes drain { from { transform: translateX(calc((var(--l0) - 1) * 100%)); } to { transform: translateX(-100%); } }
 .tablecol .actions { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
 .tablegrid aside .rules { margin-bottom: 4px; }
 .rules { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
@@ -180,7 +184,7 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   .tablecol .actions .btn { flex: 1 1 0; min-width: 0; min-height: var(--abh); padding-inline: .4rem; font-size: clamp(.95rem, 2.2svh, 1.2rem); }
   .tablecol .actions .sortbtn { flex: 1.15 1 0; font-size: .82rem; white-space: nowrap; }
 }
-@media (prefers-reduced-motion: reduce) { .sheetwrap, .sheet, .premoves .pm, .turnbar b, .turnbar i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sheetwrap, .sheet, .premoves .pm, .turnbar b, .turnbar u::before { animation: none; } }
 
 /* A phone on its side (short and wide): nothing scrolls. One slim bar on top (the last-move bar beside the gear),
    then the table on the left at the full height left, and your side on the right: premoves and chat, hand, buttons. */
@@ -222,12 +226,10 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   .home .field > span, .home .field > legend { margin-bottom: 4px; }
   html:root .home .panel input, html:root .home .panel .btn, html:root .home .seg span, html:root .home .panel .dd-btn { min-height: 44px; }
 }
-/* Phone home, standing up: a header row. On the left, from the top: the theme toggle (named, as a pill), then the logo,
+/* Phone home, standing up: a header row. On the left the logo,
    flush with the panel's left edge and big; on the right the demo table (cards dealt onto it), from the top of the
    row, a little under the space left (its seat chips stand out past its rim). */
 @media (max-width: 860px) and (orientation: portrait) {
-  html:root body:has(.home) .skinbtn { top: 10px; min-height: 34px; padding: .2rem .8rem .2rem .55rem; }
-  html:root body:has(.home) .skinbtn span { display: inline; }
   html:root .home .panel.tabbed { align-self: stretch; } /* full width on every tab, not just tabs whose content fills it */
   /* the tab's scroll box leaves its buttons room for their shadows and focus rings (a full-width button's offset shadow
      was cut off at its right edge), without moving anything */
@@ -274,8 +276,8 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
    (the ring is sized by that height, seats included). On its side: the panel on the left, the table on the right. */
 @media (max-width: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
   body:has(.lobbygrid) { overflow: clip; padding-bottom: 0; } /* clip, not hidden: a focused dropdown near the edge can't scroll the page sideways */
-  /* no theme button or settings chips up top: the theme is in the in-game settings, the rules under the gear */
-  body:has(.lobbygrid) header.top .skinbtn, #screen:has(.lobbygrid) > .topmeta { display: none; }
+  /* no settings chips up top: the rules are under the gear */
+  #screen:has(.lobbygrid) > .topmeta { display: none; }
   html:root .lobbygrid { display: flex; flex-direction: column; gap: 6px; height: calc(100svh - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 2px 0 0; }
   .lobbygrid > .panel { flex: none; padding: 12px 14px; }
   .lobbygrid > .panel > p, .lobbygrid > .panel > .linkrow, .lobbygrid > .panel > .rankchip { margin: 0 0 6px; }
@@ -318,7 +320,7 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
 /* Hand review: its own screen over the hand summary, sliding in from the right. A bar on top (Back · title · Ready);
    only the review under it scrolls. --swel: ms since it opened or closed, so a redraw resumes the slide. */
 body:has(.rvscreen) { overflow: hidden; }
-/* the review is its own screen: no camera / bomb / theme buttons, no table code chip */
+/* the review is its own screen: no camera / bomb buttons, no table code chip */
 body:has(.rvscreen) header.top, #screen:has(.rvscreen) > .topmeta { display: none; }
 .rvscreen { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); }
 .rvbar { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));

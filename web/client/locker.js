@@ -1,40 +1,62 @@
-// Locker (#locker): build your avatar from parts, pick a premade skin, wear a card deck, a background and picture
-// emotes, open crates, craft pieces, and the season pass. The server holds what you own and what you wear
-// (server/locker.js); this module keeps the screen's own state and draws it. app.js routes #locker here:
-// lockerHtml() for the screen, onLockerClick() for its buttons, onLocker() for each "locker" message.
-// Three overlays live outside the screen so its re-renders leave them be: the crate opening (#crateview), the look
-// popup opened from a lobby (#lookview) and the season pass (#passview).
+// Locker (#locker): build your avatar from parts, pick a premade skin, collect decks a suit at a time and pick the one
+// you play with, a background, picture emotes and a bomb animation, open crates, unlock deck suits with fragments, and the season pass.
+// The server holds what you own and what you wear (server/locker.js); this module keeps the screen's own state and
+// draws it. app.js routes #locker here: lockerHtml() for the screen, onLockerClick() for its buttons, onLocker() for
+// each "locker" message. Three overlays live outside the screen so its re-renders leave them be: the crate opening
+// (#crateview), the look popup opened from a lobby (#lookview) and the season pass (#passview).
 import { avatarSvg } from "./avatars.js";
-import { cardSvg, setCardThemes } from "./cards-svg.js";
-import { CRAFT_COST, CRATES, CUSTOM_START, DEFAULT_LOOK, ITEMS, LOOT, RARITIES, RARITY_NAME, SLOTS, SLOT_NAME, THEMES, BACKGROUNDS, EMOTES, XP,
-  bases, cleanLook, deckComplete, hatAllowed, owns, partsOf, passFor, piecesOf, reelItems, seasonEndAfter, tierOf } from "./cosmetics.js";
+import { cardBackSvg, cardSvg, setCardThemes } from "./cards-svg.js";
+import { BACKGROUNDS, BOMBS, CARD_RANKS, CRAFT_COST, CRATES, FRAGMENTS, CUSTOM_START, DECK_LOOT, DEFAULT_LOOK, EMOTES, ITEMS, LOOT, RANK_WORD, RARITIES, RARITY_NAME, SLOTS, SLOT_NAME, SUIT_NAMES, SUIT_RARITY,
+  SUIT_SYMS, THEMES, XP, bases, canGive, cleanBomb, cleanCards, cleanLook, deckCards, deckComplete, deckHave, deckId, deckOf, hatAllowed, isTier, owns, partsOf, passFor, reelItems, seasonEndAfter,
+  themeOf, themeSuitName, tierOf } from "./cosmetics.js";
 import { crateArt, crateOpenArt } from "./crate-art.js";
 import { CUSTOM } from "./emote.js";
 import { serverOrigin } from "./net.js";
-import { setDeckView } from "./render.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const pref = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } } };
+const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// data: the last "locker" message (undefined until it comes). draft: the look being edited; it is saved as you go.
-const L = { data: undefined, tab: "build", slot: "skin", theme: THEMES[0][0], draft: null, cards: null, bg: null, saveTimer: 0, send: () => {}, pid: "" };
+// data: the last "locker" message (undefined until it comes). draft / cards / bg / bomb: the look, deck, background and
+// bomb animation being edited; they save as you go (pending: a save is waiting to be sent). view: the deck the Decks tab shows.
+const L = { data: undefined, tab: "build", slot: "skin", view: null, draft: null, cards: null, bg: null, bomb: null, saveTimer: 0, pending: false, flash: null, play2At: 0, send: () => {}, pid: "" };
 const owned = () => new Set(L.data?.owned ?? []);
 
-// Card sets and the deck-view setting apply as soon as we know them: from the last visit at once, then from the server.
+// Your deck applies as soon as we know it: from the last visit at once, then from the server.
 try { const c = JSON.parse(pref.get("cardThemes")); if (c) setCardThemes(c); } catch { /* none saved */ }
-setDeckView(pref.get("deckView") === "1");
 
 // ---------- icons ----------
 const card = (rank, suit) => rank * 8 + suit * 2 + 1;
+const RANK_IX = { J: 8, Q: 9, K: 10, A: 11, 2: 12 };
+// The engine card a cards-map key stands for: "0:J" → J♠.
+const faceCard = (ck) => { const [s, r] = ck.split(":"); return card(RANK_IX[r], +s); };
 // The bust a part's tile shows: a neutral mannequin wearing just that part, cropped to where the part is.
 const MANNEQUIN = { base: "custom", skin: "light", eyes: "dots", mouth: "smile", face: "none", hair: "none", hairColor: "brown", outfit: "plain", hat: "none", glasses: "none" };
 const CROP = { skin: "6 4 52 52", eyes: "14 16 36 30", mouth: "14 20 36 30", face: "12 16 40 34", glasses: "12 16 40 30", hair: "4 -2 56 56", hairColor: "8 2 48 44", hat: "4 -6 56 52", outfit: "0 18 64 46" };
+// Bomb animations' icons: four cards under a BOMB stamp (normal), a table cracking (shatter), a mushroom cloud (nuke),
+// a milk puddle with drops (milk). 64×64, ink #2e2c33.
+const INK = "#2e2c33";
+const svg64 = (inner) => `<svg viewBox="0 0 64 64" aria-hidden="true" stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`;
+const BOMB_ICON = {
+  normal: svg64(`${[-12, -4, 4, 12].map((dx, i) => `<rect x="${22 + dx}" y="${14 + Math.abs(dx) * .3}" width="20" height="28" rx="3" fill="#ece3d1" transform="rotate(${dx} ${32 + dx} 44)"/>`).join("")}` +
+    `<g transform="rotate(-10 32 44)"><rect x="12" y="36" width="40" height="16" rx="3" fill="#a63a30"/><text x="32" y="48.5" text-anchor="middle" font-size="12" font-weight="900" font-family="Big Shoulders Display, Impact, sans-serif" fill="#fff5e6" stroke="none" letter-spacing="1">BOMB</text></g>`),
+  crack: svg64(`<ellipse cx="32" cy="36" rx="28" ry="19" fill="#7a4a2c"/><ellipse cx="32" cy="35" rx="23" ry="15" fill="#3f7a4e"/>` +
+    `<path d="M31 34L24 28L22 20M31 34L40 30L45 22M31 34L33 43L29 51M31 34L20 38L9 39M31 34L44 39L56 38" fill="none" stroke-width="2.4"/>` +
+    `<rect x="26" y="27" width="11" height="15" rx="2" fill="#ece3d1" transform="rotate(-8 31 34)"/>`),
+  nuke: svg64(`<path d="M27 58L29 38h6l2 20z" fill="#9a9590"/><ellipse cx="32" cy="58" rx="20" ry="4" fill="#6e6862"/>` +
+    `<circle cx="20" cy="24" r="10" fill="#8a8580"/><circle cx="44" cy="24" r="10" fill="#8a8580"/><circle cx="32" cy="18" r="13" fill="#a8a29c"/>` +
+    `<ellipse cx="32" cy="30" rx="18" ry="6" fill="#e8893a"/><circle cx="32" cy="20" r="6" fill="#e9b93f" stroke="none" opacity=".85"/>`),
+  milk: svg64(`<path d="M10 42c0-6 8-8 14-7 4-5 14-6 20-1 7-1 12 3 11 8 4 3 0 9-7 9-4 4-14 4-19 1-7 2-17 0-19-4-4 0-4-5 0-6z" fill="#fbf8f1"/>` +
+    `<path d="M20 43c4-2 8-2 12 0" fill="none" stroke="#cfc8bb" stroke-width="1.6"/>` +
+    `<path d="M14 24c0 3 4 3 4 0 0-2-2-5-2-5s-2 3-2 5zM46 16c0 3 4 3 4 0 0-2-2-5-2-5s-2 3-2 5zM31 12c0 3.5 5 3.5 5 0 0-2.5-2.5-6-2.5-6S31 9.5 31 12z" fill="#fbf8f1"/>`),
+};
 export function itemIcon(id) {
   const it = ITEMS.get(id);
   if (!it) return "";
-  if (it.kind === "deck") { const s = it.suit ?? 3; return cardSvg(card(it.rank ?? 10, s), { themes: { [s]: it.key } }); }
+  if (it.kind === "deck") return cardSvg(faceCard(`${it.suit}:K`), { themes: { [it.suit]: it.theme } }); // the suit's king
   if (it.kind === "base") return avatarSvg(it.key === "custom" ? { ...CUSTOM_START, base: "custom" } : it.key);
   if (it.kind === "bg") return `<span class="lkscene sc-${it.key}" aria-hidden="true"></span>`;
+  if (it.kind === "bomb") return BOMB_ICON[it.key] ?? "";
   if (it.kind === "emote") return CUSTOM[it.key] ? `<img class="lkemote" src="${CUSTOM[it.key]}" alt="">` : `<span class="lkphrase">${esc(it.key)}</span>`;
   const look = { ...MANNEQUIN, [it.slot]: it.key, ...(it.slot === "hairColor" ? { hair: "short" } : {}), ...(it.slot === "skin" ? { eyes: "none", mouth: "none" } : {}) };
   return avatarSvg(look).replace('viewBox="0 0 64 64"', `viewBox="${CROP[it.slot]}"`);
@@ -44,18 +66,18 @@ const tile = (id, { on = false, act = "lkPick", label = true } = {}) => {
   return `<button type="button" class="lktile r-${it.rarity}${on ? " on" : ""}${have ? "" : " locked"}" data-act="${act}" data-item="${esc(id)}" aria-pressed="${on}" title="${esc(it.name)}${have ? "" : ` (${RARITY_NAME[it.rarity]}, ${it.exclusive ? "season pass" : "from crates"})`}">` +
     `<span class="lkic">${itemIcon(id)}</span>${label ? `<span class="lkname">${esc(it.name)}</span>` : ""}${have ? "" : `<span class="lklock" aria-hidden="true">🔒</span>`}</button>`;
 };
-
 // ---------- the screen ----------
-const TABS = [["build", "Build"], ["skins", "Skins"], ["cards", "Cards"], ["scenes", "Scenes"], ["emotes", "Emotes"], ["crates", "Crates"]];
+const TABS = [["build", "Build"], ["skins", "Skins"], ["decks", "Decks"], ["scenes", "Scenes"], ["emotes", "Emotes"], ["bombs", "Bomb animations"], ["crates", "Crates"]];
+const unopened = () => Object.values(L.data?.crates ?? {}).reduce((a, b) => a + (b || 0), 0);
 // popup: the lobby's look popup (no page links, no crates: those wait for the Locker).
 export function lockerHtml(popup = false) {
   if (L.data === undefined) return `<div class="narrow"><section class="panel"><h2>Locker</h2><p class="aside">Loading…</p></section></div>`;
-  const look = L.draft, n = Object.values(L.data.crates).reduce((a, b) => a + b, 0);
+  const look = L.draft, n = unopened();
   const tabs = TABS.filter(([k]) => !popup || k !== "crates");
   if (popup && L.tab === "crates") L.tab = "build";
   const bar = `<div class="lktabs" role="tablist">${tabs.map(([k, name]) => `<button type="button" role="tab" data-act="lkTab" data-tab="${k}" aria-selected="${L.tab === k}">${name}${k === "crates" && n ? ` <b class="lkbadge">${n}</b>` : ""}</button>`).join("")}</div>`;
-  const body = { build: buildPane, skins: skinsPane, cards: cardsPane, scenes: scenesPane, emotes: emotesPane, crates: cratesPane }[L.tab]();
-  const have = L.data.owned.length, all = LOOT.length;
+  const body = { build: buildPane, skins: skinsPane, decks: decksPane, scenes: scenesPane, emotes: emotesPane, bombs: bombsPane, crates: cratesPane }[L.tab]?.() ?? "";
+  const have = L.data.owned.filter((id) => ITEMS.has(id)).length, all = LOOT.length;
   const links = popup ? `<button type="button" class="btn" data-act="lkPopClose">Done</button>`
     : `<button type="button" class="btn" data-act="passPop">Season pass</button><a class="btn ghost" href="#profile">Profile</a><a class="btn ghost" href="#">Home</a>`;
   return `<div class="locker${popup ? " pop" : ""}"><section class="panel lkmain">${popup ? "" : nudgeHtml()}<div class="lkhead"><div class="lkstage">${avatarSvg(look, "lkbig")}</div>
@@ -76,33 +98,75 @@ function skinsPane() {
   return `<p class="aside">A premade skin instead of your own build. Hats and glasses still go on top.</p><div class="lkgrid">${bases().map((it) => tile(it.id, { on: look.base === it.key, act: "lkBase" })).join("")}</div>` +
     (hatAllowed(look) ? row("hat") : "") + row("glasses");
 }
-// Decks: pick a theme to see its pieces; a complete one can be worn on the whole deck, a missing piece crafted.
-function cardsPane() {
-  const have = owned(), worn = L.cards[0], t = L.theme, [, name, rarity, blurb] = THEMES.find(([k]) => k === t);
-  const themes = `<div class="lkslots"><button type="button" data-act="lkDeck" data-theme="" aria-pressed="${!worn}">Classic</button>${THEMES.map(([k, n]) =>
-    `<button type="button" data-act="lkTheme" data-theme="${k}" aria-pressed="${t === k}">${esc(n)}${worn === k ? " ✓" : ""}</button>`).join("")}</div>`;
-  const pieces = piecesOf(t), got = pieces.filter((it) => have.has(it.id)).length, done = got === pieces.length, cost = CRAFT_COST[rarity];
-  const grid = `<div class="lkgrid">${pieces.map((it) => have.has(it.id) ? tile(it.id, { act: "lkNone" })
-    : tile(it.id, { act: "lkCraft" }).replace("</button>", `<span class="lkname">${L.data.frags >= cost ? `Craft · ${cost}` : `${cost} fragments`}</span></button>`)).join("")}</div>`;
-  const wear = done ? `<div class="actions start"><button type="button" class="btn" data-act="lkDeck" data-theme="${t}"${worn === t ? " disabled" : ""}>${worn === t ? "Wearing" : "Wear this deck"}</button></div>` : "";
-  const view = `<label class="lkcheck"><input type="checkbox" data-act="lkDeckView"${pref.get("deckView") === "1" ? " checked" : ""}> Show every card in my deck (other players' plays too, on this device only)</label>`;
-  return themes + `<p class="aside">${esc(name)} · ${RARITY_NAME[rarity]} · ${got} of ${pieces.length} piece${pieces.length === 1 ? "" : "s"}. ${esc(blurb)}. A deck is worn whole once you hold every piece; a piece you already hold gives fragments, and fragments craft a missing one.</p>` + grid + wear + view;
+
+// Decks: every deck as a tile (how many of its four suits you hold, and "Play it" once you hold them all), then the
+// one picked: each suit's five face cards, whether it's yours, and the fragments that unlock it.
+function decksPane() {
+  const have = owned(), worn = deckOf(L.cards), view = themeOf(L.view) ?? themeOf(worn) ?? THEMES[0];
+  const any = DECK_LOOT.some((it) => have.has(it.id));
+  const empty = any ? "" : `<div class="lkempty"><p><b>No deck suits yet.</b> Every crate can hold one: win a match to earn a Common crate.</p>` +
+    (L.data.crates.common ? `<button type="button" class="btn" data-act="lkTab" data-tab="crates" data-flash="common">Open a crate</button>` : "") + `</div>`;
+  const ring = (pct, inner, label) => `<span class="lkring" role="img" aria-label="${label}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="lkrt" cx="18" cy="18" r="15.9155"/>` +
+    (pct ? `<circle class="lkrv" cx="18" cy="18" r="15.9155" stroke-dasharray="${pct} 100"/>` : "") + `</svg><b>${inner}</b></span>`;
+  const classic = `<div class="lktheme classic${worn ? "" : " worn"}">${ring(100, "Free", "Classic: free, always yours")}<b class="lkthname">Classic</b><span class="lkpct">The plain faces</span>` +
+    (worn ? `<button type="button" class="btn chipbtn ghost" data-act="lkPlay" data-theme="">Play it</button>` : `<span class="lkinuse">✓ In use</span>`) + `</div>`;
+  const tiles = THEMES.map((t) => {
+    const h = deckHave(have, t.key), on = worn === t.key;
+    const btn = on ? `<span class="lkinuse">✓ In use</span>`
+      : h === 4 ? `<button type="button" class="btn chipbtn" data-act="lkPlay" data-theme="${esc(t.key)}">Play it</button>`
+      : `<button type="button" class="btn chipbtn ghost" data-act="lkView" data-theme="${esc(t.key)}" aria-pressed="${view === t}">${view === t ? "Showing" : "See suits"}</button>`;
+    return `<div class="lktheme${h ? "" : " none"}${on ? " worn" : ""}${view === t ? " viewing" : ""}"><button type="button" class="lkthview" data-act="lkView" data-theme="${esc(t.key)}" aria-label="See ${esc(t.name)}">${ring(h * 25, `${h}/4`, `${esc(t.name)}: ${h} of 4 suits`)}</button>` +
+      `<b class="lkthname">${esc(t.name)}</b><span class="lkpct">${h === 4 ? "Complete" : `${h} of 4 suits`}</span>${btn}</div>`;
+  }).join("");
+
+  // The deck picked: each suit's face cards. The 2s play their animation for a moment after you start playing it
+  // (--el resumes it across re-renders, as on the pile).
+  const el = Date.now() - L.play2At, play = el < 3200 && worn === view.key;
+  const suits = [0, 1, 2, 3].map((s) => {
+    const id = deckId(view.key, s), mine = have.has(id), rarity = SUIT_RARITY[s], cost = CRAFT_COST[rarity], can = L.data.frags >= cost;
+    const status = mine ? `<span class="lkinuse">✓ Yours</span>`
+      : `<button type="button" class="btn chipbtn${can ? "" : " ghost"}" data-act="lkCraft" data-item="${esc(id)}"${can ? "" : " disabled"} title="${can ? `Unlock it for ${cost} fragments` : `${cost} fragments, or pull it from a crate`}">Unlock · ${cost}</button>`;
+    const cards = CARD_RANKS.map((r) => `<span class="lkrank r-${rarity}" aria-label="${esc(view.cards?.[`${s}:${r}`] ?? RANK_WORD[r])}, ${RANK_WORD[r]} of ${SUIT_NAMES[s]}">` +
+      `${cardSvg(faceCard(`${s}:${r}`), { themes: { [s]: view.key } })}<span class="lkname">${esc(view.cards?.[`${s}:${r}`] ?? RANK_WORD[r])}</span></span>`).join("");
+    return `<div class="lksuitrow r-${rarity}${mine ? "" : " locked"}"><div class="lksuithead"><b class="${s >= 2 ? "redsuit" : ""}">${SUIT_SYMS[s]} ${esc(themeSuitName(view, s))}</b>` +
+      `<span class="lkrar">${RARITY_NAME[rarity]}</span>${mine ? "" : `<span class="lklock" aria-hidden="true">🔒</span>`}${status}</div><div class="lkranks">${cards}</div></div>`;
+  }).join("");
+  const h = deckHave(have, view.key);
+  const foot = `<p class="aside">${esc(view.blurb ?? "")}${view.blurb ? ". " : ""}${h === 4 ? "You hold every suit: play it, then host a table and everyone there plays with it."
+    : `Hold all four suits to play with it. Suits come from crates (♠ common, ♣ rare, ♦ epic, ♥ legendary); one you already hold turns into fragments, and fragments unlock a missing suit. You have ${L.data.frags}.`}</p>`;
+  return `${empty}<p class="aside">The deck you play with. At a table everyone plays with the host's deck, so host one to show yours off.</p>` +
+    `<div class="lkthemes">${classic}${tiles}</div><div class="lkdeckhead"><h3 class="kick">${esc(view.name)}</h3><span class="lkback" title="${esc(view.name)}: the back of every card">${cardBackSvg(view.key)}<span class="lkname">Back</span></span></div><div class="lkdeck${play ? " play2" : ""}"${play ? ` style="--el:${el}ms"` : ""}>${suits}</div>${foot}`;
 }
-// Backgrounds: yours shows on your own screens; at a table, everyone sees the host's.
+// Backgrounds: yours alone, on your own screens and at a table.
 function scenesPane() {
-  return `<p class="aside">Your scene. At a table everyone sees the host's, so host a table to show yours off.</p><div class="lkgrid">${BACKGROUNDS.map(([k]) => tile(`bg:${k}`, { on: L.bg === k, act: "lkBg" })).join("")}</div>`;
+  return `<p class="aside">Your scene, at the table too. Only you see it.</p><div class="lkgrid">${BACKGROUNDS.map(([k]) => tile(`bg:${k}`, { on: L.bg === k, act: "lkBg" })).join("")}</div>`;
 }
 function emotesPane() {
   return `<p class="aside">Phrases and pictures you can send at a table, next to any emoji or typed message. Locked ones come from crates.</p><div class="lkgrid">${EMOTES.map(([k]) => tile(`emote:${k}`, { act: "lkNone" })).join("")}</div>`;
 }
+// Bomb animations: yours plays for everyone at the table when you play a bomb. Normal is everyone's; the rest come
+// from crates.
+function bombsPane() {
+  const on = ITEMS.get(`bomb:${L.bomb ?? "normal"}`);
+  return `<p class="aside">What everyone at your table sees when you play a bomb. Normal is everyone's; the others come from crates.</p>` +
+    `<div class="lkgrid">${BOMBS.map(([k]) => tile(`bomb:${k}`, { on: (L.bomb ?? "normal") === k, act: "lkBomb" })).join("")}</div>` +
+    `<p class="aside lkbombnow"><b>${esc(on.name)}:</b> ${esc(on.blurb)}</p>`;
+}
 function cratesPane() {
-  const c = L.data.crates;
+  const c = L.data.crates, have = owned(), flash = L.flash;
+  L.flash = null;
   const how = { common: "Win a match or come back tomorrow for one.", rare: "From wins and daily crates (15%) and the season pass.", epic: "From wins and daily crates (4%) and the season pass.", legendary: "From wins and daily crates (1%) and the season pass." };
-  const box = (tier) => `<div class="lkcrate t-${tier}"><button type="button" class="lkbox" data-act="lkOpen" data-tier="${tier}" aria-label="Open a ${CRATES[tier].name}"${c[tier] ? "" : " disabled"}>${crateArt(tier)}</button><div><b>${CRATES[tier].name}</b> <span class="lkcount">×${c[tier]}</span>
-<p class="aside">${how[tier]}</p>
-<p class="lkodds">${RARITIES.map((r) => `<span class="r-${r}">${RARITY_NAME[r]} ${CRATES[tier].odds[r]}%</span>`).join("")}</p>
-<button type="button" class="btn" data-act="lkOpen" data-tier="${tier}"${c[tier] ? "" : " disabled"}>Open</button></div></div>`;
-  return Object.keys(CRATES).filter((t) => t === "common" || c[t] > 0).map(box).join("") + `<p class="aside">A crate never gives an avatar item you already own; a deck piece you hold turns into fragments. Every finished match at any table counts, bots included.</p>`;
+  const odds = (tier) => `<p class="lkodds">${RARITIES.map((r) => `<span class="r-${r}">${RARITY_NAME[r]} ${CRATES[tier].odds[r]}%</span>`).join("")}</p>`;
+  const box = (tier) => {
+    const n = c[tier] ?? 0, full = !canGive(tier, have), can = n > 0 && !full;
+    const art = crateArt(tier);
+    const btn = full ? `<p class="aside lkfull">You own everything it can hold.${n ? " Yours keep for when new ones arrive." : ""}</p>`
+      : `<button type="button" class="btn" data-act="lkOpen" data-tier="${tier}"${n ? "" : " disabled"}>${n ? "Open" : "None yet"}</button>`;
+    return `<div class="lkcrate t-${tier}${flash === tier ? " flash" : ""}"><button type="button" class="lkbox" data-act="lkOpen" data-tier="${tier}" aria-label="Open a ${CRATES[tier].name}"${can ? "" : " disabled"}>${art}</button><div><b>${CRATES[tier].name}</b> <span class="lkcount">×${n}</span>
+<p class="aside">${how[tier]}</p>${odds(tier)}${btn}</div></div>`;
+  };
+  return Object.keys(CRATES).filter((t) => t === "common" || c[t] > 0).map(box).join("") +
+    `<p class="aside">A crate never gives an avatar item, scene or emote you already own. Deck suits can come again: a repeat turns into fragments (${RARITIES.map((r) => FRAGMENTS[r]).join(" / ")} by rarity), which unlock a missing suit. Every finished match at any table counts, bots included.</p>`;
 }
 // Until you tick "I saved it", the Locker reminds you that your player code is the only way back to it.
 function nudgeHtml() {
@@ -122,10 +186,14 @@ export function lockerOpen(send, pid) {
 export function onLocker(m) {
   const first = L.data === undefined;
   L.data = m;
-  if (first || !L.draft) { L.draft = { ...m.look }; L.cards = { ...m.cards }; L.bg = m.bg ?? "patio"; }
-  setCardThemes(m.cards);
-  pref.set("cardThemes", JSON.stringify(m.cards));
+  if (first || !L.draft) { L.draft = { ...m.look }; L.bg = m.bg ?? "patio"; }
+  if (first || L.bomb === null || !L.pending) L.bomb = cleanBomb(m.bomb, new Set(m.owned));
+  // The server's cards, unless a change of yours is still waiting to be sent.
+  if (first || !L.cards || !L.pending) L.cards = cleanCards(m.cards, new Set(m.owned));
+  setCardThemes(L.cards);
+  pref.set("cardThemes", JSON.stringify(L.cards));
   if (m.opened) reveal(m.opened);
+  if (m.crafted) crafted(m.crafted);
   if (m.claimed) claimed(m.claimed);
   if (m.daily) crateNote(m.daily, "Your daily crate. Tap to open it in your Locker.");
   if (m.gift) L.gift = m.gift; // shown by showGift once no tutorial or tour is on screen
@@ -134,8 +202,18 @@ export function onLocker(m) {
 // Every change saves after a short pause (the server drops anything you don't own).
 function save() {
   clearTimeout(L.saveTimer);
-  L.saveTimer = setTimeout(() => L.send({ type: "setLook", look: L.draft, cards: L.cards, bg: L.bg }), 350);
+  L.pending = true;
+  L.saveTimer = setTimeout(() => { L.pending = false; L.send({ type: "setLook", look: L.draft, cards: L.cards, bg: L.bg, bomb: L.bomb }); }, 350);
   dispatchEvent(new Event("lockerchange")); // app.js re-renders (and re-applies the background)
+}
+// Play with a deck ("" or null: classic); only one you hold all four suits of.
+function playDeck(theme) {
+  if (theme && !deckComplete(owned(), theme)) return;
+  if (theme && theme !== deckOf(L.cards)) L.play2At = Date.now();
+  if (theme) L.view = theme;
+  L.cards = deckCards(theme || null);
+  setCardThemes(L.cards);
+  save();
 }
 // Returns true when it handled the click (the caller re-renders).
 export function onLockerClick(act, el) {
@@ -151,21 +229,25 @@ function handle(act, el) {
   const have = owned();
   const item = el.dataset.item, it = ITEMS.get(item);
   if (act === "lkPopClose") { look().hidden = true; return false; }
-  if (act === "lkDeckView") { pref.set("deckView", el.checked ? "1" : "0"); setDeckView(el.checked); return true; }
-  if (act === "lkCraft") { if (L.data.frags >= CRAFT_COST[it.rarity]) L.send({ type: "craft", item }); return false; }
-  if (it && !owns(have, item)) { if (look().hidden) L.tab = "crates"; return true; } // a locked tile: off to the crates
-  if (act === "lkTab") L.tab = el.dataset.tab;
+  if (act === "lkCraft") { if (it?.kind === "deck" && !have.has(item) && L.data.frags >= CRAFT_COST[it.rarity]) { el.disabled = true; L.send({ type: "craft", item }); } return false; }
+  // A locked tile: off to where it comes from.
+  if (it && !owns(have, item)) { if (look().hidden) { L.tab = "crates"; L.flash = "common"; } return true; }
+  if (act === "lkTab") { if (TABS.some(([k]) => k === el.dataset.tab)) L.tab = el.dataset.tab; L.flash = el.dataset.flash ?? null; }
   else if (act === "lkSlot") L.slot = el.dataset.slot;
-  else if (act === "lkTheme") L.theme = el.dataset.theme;
+  else if (act === "lkView") L.view = themeOf(el.dataset.theme)?.key ?? L.view;
   else if (act === "lkPick") {
     const custom = !["hat", "glasses"].includes(it.slot);
     L.draft = cleanLook({ ...L.draft, ...(custom ? { base: "custom" } : {}), [it.slot]: it.key }, have);
     save();
   } else if (act === "lkBase") { L.draft = cleanLook({ ...L.draft, base: it.key }, have); save(); }
+  else if (act === "lkPlay") playDeck(el.dataset.theme ?? "");
   else if (act === "lkBg") { L.bg = it.key; save(); }
-  else if (act === "lkDeck") { wearDeck(el.dataset.theme || null); save(); }
-  else if (act === "lkOpen") { if (L.data.crates[el.dataset.tier] > 0) spin(el.dataset.tier); return false; }
-  else return false;
+  else if (act === "lkBomb") { L.bomb = it.key; save(); }
+  else if (act === "lkOpen") {
+    const t = el.dataset.tier;
+    if (L.data.crates[t] > 0 && canGive(t, have)) spin(t);
+    return false;
+  } else return false;
   return true;
 }
 // The popups draw from the same state as the screen: redraw whichever is open.
@@ -174,7 +256,7 @@ function redraw() {
   if (passView && !passView.hidden) drawPass();
 }
 
-// What app.js asks: the background you wear, the ones you may cycle through, and whether a picture emote is yours.
+// What app.js asks: the background you wear, the ones you own (the in-game settings' Theme row), and whether a picture emote is yours.
 export const myBg = () => L.bg ?? null;
 export const ownedBgs = () => BACKGROUNDS.map(([k]) => k).filter((k) => owns(owned(), `bg:${k}`));
 export function setBg(k) { if (!L.data) return; L.bg = k; save(); }
@@ -311,8 +393,8 @@ function overlay() {
     const a = e.target.closest("[data-act]")?.dataset.act;
     if (a === "cvClose") view.hidden = true;
     if (a === "cvTap") tapCrate();
-    if (a === "cvEquip") { equip(view.dataset.item); view.hidden = true; }
-    if (a === "cvAgain") { const t = view.dataset.tier; if (L.data.crates[t] > 0) spin(t); }
+    if (a === "cvEquip") { equip(view.dataset.item); view.hidden = true; dispatchEvent(new Event("lockerchange")); }
+    if (a === "cvAgain") { const t = view.dataset.tier; if (L.data.crates[t] > 0 && canGive(t, owned())) spin(t); }
   });
   return view;
 }
@@ -332,7 +414,7 @@ function tapCrate() {
   v.querySelector(".cvsub").textContent = "Opening…";
   L.send({ type: "openCrate", tier: v.dataset.tier });
 }
-function reveal({ tier, item, frags }) {
+function reveal({ tier, items, frags = 0 }) {
   const v = overlay();
   if (v.hidden || v.dataset.tier !== tier || v.dataset.state !== "rolling") return;
   v.dataset.state = "open";
@@ -341,15 +423,15 @@ function reveal({ tier, item, frags }) {
   box.classList.add("burst");
   box.innerHTML = crateOpenArt(tier);
   v.querySelector(".cvwait")?.remove(); // the Close shown while waiting (an error or a dropped socket never reveals)
+  const item = Array.isArray(items) ? items.find((id) => ITEMS.has(id)) : null;
   if (!item) {
-    v.querySelector(".cvsub").textContent = "You already own everything in this crate. Nice.";
+    v.querySelector(".cvsub").textContent = "You already own everything this crate can hold. Yours keep for when new ones arrive.";
     v.firstChild.insertAdjacentHTML("beforeend", `<div class="actions"><button type="button" class="btn" data-act="cvClose">Close</button></div>`);
     return;
   }
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  setTimeout(() => roll(v, tier, item, frags, reduce), reduce ? 0 : 650); // let the lid pop first
+  setTimeout(() => roll(v, tier, item, frags), reduce() ? 0 : 650); // let the lid pop first
 }
-function roll(v, tier, item, frags, reduce) {
+function roll(v, tier, item, frags) {
   v.querySelector(".cvcrate").hidden = true;
   const reel = v.querySelector(".cvreel");
   reel.hidden = false;
@@ -362,39 +444,44 @@ function roll(v, tier, item, frags, reduce) {
   const end = -(WIN_AT * TILE + TILE / 2 - mid + jitter);
   strip.style.transform = "translateX(0)";
   void strip.offsetWidth;
-  strip.style.transition = reduce ? "none" : "transform 5s cubic-bezier(.08,.62,.14,1)";
+  strip.style.transition = reduce() ? "none" : "transform 5s cubic-bezier(.08,.62,.14,1)";
   strip.style.transform = `translateX(${end}px)`;
   v.querySelector(".cvsub").textContent = "";
   const done = () => {
     const it = ITEMS.get(item);
     strip.children[WIN_AT].classList.add("won");
     v.dataset.item = item;
-    const more = L.data.crates[tier] > 0;
-    const dup = frags > 0, wearable = !dup && it.kind !== "emote" && (it.kind !== "deck" || deckComplete(owned(), it.key));
-    const sub = dup ? `<span class="aside">Already yours: +${frags} fragments</span>`
-      : it.kind === "deck" ? `<span class="aside">${piecesOf(it.key).filter((p) => owned().has(p.id)).length} of ${piecesOf(it.key).length} pieces</span>`
-      : it.kind === "emote" ? `<span class="aside">Send it from the emote picker at any table.</span>` : "";
+    const more = L.data.crates[tier] > 0 && canGive(tier, owned());
+    const deck = it.kind === "deck", full = deck && deckComplete(owned(), it.theme);
+    const wearable = it.kind !== "emote" && !(deck && frags);
+    const sub = it.kind === "emote" ? `<span class="aside">Send it from the emote picker at any table.</span>`
+      : deck && frags ? `<span class="aside">Already yours: +${frags} fragments, toward a suit you're missing.</span>`
+      : deck ? `<span class="aside">${full ? "That completes the deck!" : `${deckHave(owned(), it.theme)} of 4 suits. Hold all four to play with it.`}</span>` : "";
+    const label = it.kind === "bg" ? "Use scene" : it.kind === "bomb" ? "Use it" : deck ? (full ? "Play with it" : "See the deck") : "Wear it";
     v.firstChild.insertAdjacentHTML("beforeend", `<div class="cvwon r-${it.rarity}"><span class="kick">${RARITY_NAME[it.rarity]}</span><b>${esc(it.name)}</b>${sub}</div>
-<div class="actions">${wearable ? `<button type="button" class="btn" data-act="cvEquip">${it.kind === "deck" ? "Wear deck" : it.kind === "bg" ? "Use scene" : "Wear it"}</button>` : ""}${more ? `<button type="button" class="btn ghost" data-act="cvAgain">Open another</button>` : ""}<button type="button" class="btn ghost" data-act="cvClose">Close</button></div>`);
+<div class="actions">${wearable ? `<button type="button" class="btn" data-act="cvEquip">${label}</button>` : ""}${more ? `<button type="button" class="btn ghost" data-act="cvAgain">Open another</button>` : ""}<button type="button" class="btn ghost" data-act="cvClose">Close</button></div>`);
   };
-  if (reduce) done();
+  if (reduce()) done();
   else strip.addEventListener("transitionend", done, { once: true });
 }
+
+// Put on something just unlocked, and show it in its tab. A deck suit shows its deck, which you start playing with
+// once you hold all four suits.
 function equip(id) {
-  const it = ITEMS.get(id);
+  const it = ITEMS.get(id), have = owned();
   if (!it) return;
-  if (it.kind === "deck") { wearDeck(it.key); L.theme = it.key; L.tab = "cards"; }
-  else if (it.kind === "bg") { L.bg = it.key; L.tab = "scenes"; }
+  if (it.kind === "deck") {
+    L.tab = "decks"; L.view = it.theme;
+    if (deckComplete(have, it.theme)) playDeck(it.theme);
+    return;
+  }
+  if (it.kind === "bg") { L.bg = it.key; L.tab = "scenes"; }
+  else if (it.kind === "emote") L.tab = "emotes";
+  else if (it.kind === "bomb") { L.bomb = it.key; L.tab = "bombs"; }
   else if (it.kind === "base") { L.draft = { ...L.draft, base: it.key }; L.tab = "skins"; }
   else { L.draft = { ...L.draft, ...(["hat", "glasses"].includes(it.slot) ? {} : { base: "custom" }), [it.slot]: it.key }; L.tab = "build"; L.slot = it.slot; }
-  L.draft = cleanLook(L.draft, owned());
+  L.draft = cleanLook(L.draft, have);
   save();
-}
-
-// The whole deck in one theme (null: classic).
-function wearDeck(theme) {
-  L.cards = { 0: theme, 1: theme, 2: theme, 3: theme };
-  setCardThemes(L.cards);
 }
 
 // ---------- notes ----------
@@ -415,8 +502,17 @@ function note(html, onTap = () => { L.tab = "crates"; location.hash = "#locker";
 // A crate you just earned, with a way to open it.
 // go: how a tap gets to the Locker (app.js leaves a finished table first); default, the link.
 export function crateNote(tier, why = "Tap to open it in your Locker.", go) {
-  const tap = go ? () => { L.tab = "crates"; go(); } : undefined;
+  if (!isTier(tier)) return;
+  const tap = () => { L.tab = "crates"; L.flash = tier; if (go) go(); else location.hash = "#locker"; };
   note(`<span class="lkbox" aria-hidden="true">${crateArt(tier)}</span><span><b>${CRATES[tier].name}!</b> ${why}</span>`, tap);
+}
+// A suit just unlocked with fragments.
+function crafted(id) {
+  const it = ITEMS.get(id);
+  if (it?.kind !== "deck") return;
+  const full = deckComplete(owned(), it.theme);
+  note(`<span class="lkbox">${itemIcon(id)}</span><span><b>${esc(it.name)}</b> ${full ? "unlocked. That completes the deck: tap to play with it." : "unlocked."}</span>`,
+    () => { L.tab = "decks"; L.view = it.theme; if (full) playDeck(it.theme); location.hash = "#locker"; dispatchEvent(new Event("lockerchange")); });
 }
 // XP from the match that just ended; a tap opens the pass. Asks for the fresh locker so the pass shows it.
 export function xpNote({ xp, matchXp = xp, firstWin }) {

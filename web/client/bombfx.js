@@ -1,14 +1,17 @@
-// Full-screen bomb animations (mockup, camera views only). "nuke": a bomb drops onto the table, flash, shockwave,
+// Full-screen bomb animations, in every view. "nuke": a bomb drops onto the table, flash, shockwave,
 // mushroom cloud. "flip": whoever was winning the trick flips the table away and its cards rain onto the ground.
-// "crack": the bomb slams down, the table cracks from the middle, hangs there a beat, then falls apart out of frame.
+// "crack": the bomb slams down, the table cracks from the middle (and the BOMB! over it splits along a crack of its own),
+// hangs there a beat, then falls apart out of frame.
+// "milk": the bomber hops, a puddle of milk splashes out under the cards (no bomb drop or "Bomb"), and it stays on the
+// table until the trick clears. It lives in the table itself (render.js milkHtml, app.js playBomb), not this overlay.
 // They run in an overlay outside #screen with the Web Animations API, so a re-render of the table mid-way can't cut
 // them short; the real table is only hidden (html.fx-table-gone) while its stand-in is in the air.
 import { cardSvg } from "./cards-svg.js";
 import { RANK_NAMES, rankOf } from "/engine/cards.js";
 
-// In rotation (a real bomb picks one at random). "flip" is benched, not deleted:
-// bombFx("flip", …) still works, and putting it back in this list brings it back.
-export const BOMB_FX = ["nuke", "crack"];
+// The ones a bomb can play: Locker items (cosmetics.js BOMBS, "bomb:<kind>"), the bomber's pick. "flip" is benched,
+// not deleted: bombFx("flip", …) still works (?bombfx=flip).
+export const BOMB_FX = ["nuke", "crack", "milk"];
 const INK = "#2e2c33";
 const NUKE = `<svg viewBox="0 0 40 80" aria-hidden="true"><g stroke="${INK}" stroke-width="2" stroke-linejoin="round">
   <path d="M8 52L1 70L11 64ZM32 52L39 70L29 64ZM16 64L20 78L24 64Z" fill="#c9392f"/>
@@ -80,12 +83,39 @@ const shake = (strength, ms) => document.getElementById("screen")?.animate(
   [0, 1, 2, 3, 4, 5, 6].map((k) => ({ translate: k === 6 ? "0 0" : `${(k % 2 ? -1 : 1) * strength * (1 - k / 7)}px ${(k % 3 - 1) * strength * 0.6}px` })),
   { duration: ms, easing: "linear" });
 
+// The shatter's BOMB!: it pops in, a jagged crack runs through it (with a couple of short branches), its two halves
+// pull apart along the crack, then the bottom half drops with the table and the top half fades.
+function crackedBang(layer, top) { // top: px, the word's top edge (on the table, above the slammed bomb)
+  const n = 7, line = Array.from({ length: n + 1 }, (_, k) => [-2 + (104 * k) / n, 44 + Math.random() * 16]);
+  const pts = (ps) => ps.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const pct = (ps) => ps.map(([x, y]) => `${x.toFixed(1)}% ${y.toFixed(1)}%`).join(", ");
+  const upper = `polygon(-5% -50%, 105% -50%, ${pct([...line].reverse())})`, bot = `polygon(${pct(line)}, 105% 150%, -5% 150%)`;
+  const branches = [2, 5].map((k) => {
+    const [x, y] = line[k], up = Math.random() < 0.5 ? -1 : 1;
+    return [[x, y], [x + 3 + Math.random() * 4, y + up * (10 + Math.random() * 6)], [x + 1 + Math.random() * 8, y + up * (22 + Math.random() * 8)]];
+  });
+  const word = make(layer, "bang cracked", `<span class="bw"><span class="half" style="clip-path:${upper}">BOMB!</span>` +
+    `<span class="half" style="clip-path:${bot}">BOMB!</span><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">` +
+    [line, ...branches].map((l) => `<polyline points="${pts(l)}" pathLength="1"/>`).join("") + "</svg></span>", { top: `${top}px` });
+  word.animate([{ transform: "scale(.3) rotate(6deg)", opacity: 0 }, { transform: "scale(1.1) rotate(3deg)", opacity: 1, offset: 0.08 },
+    { transform: "scale(1) rotate(3deg)", opacity: 1, offset: 0.85 }, { transform: "scale(1) rotate(3deg)", opacity: 0 }], { duration: 2200, fill: "forwards" });
+  word.querySelectorAll("polyline").forEach((l, k) => l.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
+    { duration: k ? 160 : 260, delay: k ? 330 : 160, easing: "ease-out", fill: "both" }));
+  const [a, b] = word.querySelectorAll(".half"), svg = word.querySelector("svg");
+  const apart = { duration: 220, delay: 420, easing: "cubic-bezier(.2, .9, .3, 1.3)", fill: "forwards" };
+  a.animate([{ transform: "none" }, { transform: "translate(-4px, -5px) rotate(-2.5deg)" }], apart);
+  b.animate([{ transform: "none" }, { transform: "translate(4px, 5px) rotate(2deg)" }], apart);
+  svg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: 640, fill: "forwards" }); // the gap shows the crack from here
+  b.animate([{ transform: "translate(4px, 5px) rotate(2deg)" }, { transform: "translate(26px, 220px) rotate(16deg)", opacity: 0 }],
+    { duration: 800, delay: 1150, easing: "cubic-bezier(.55, 0, 1, .45)", fill: "forwards" });
+}
+
 // kind: "nuke", "flip" or "crack". ring: the table's .ring. nuke and crack: cards, the bomb (its rank goes in the cloud;
 // it's what slams down). flip: seatEl, the .pod of whoever was winning the trick (they throw the table away from them),
 // and cards, every card played this trick.
 export function bombFx(kind, { ring, seatEl = null, cards = [] }) {
   const disc = ring?.querySelector(".disc");
-  if (!disc || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (kind === "milk" || !disc || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const r = disc.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   const layer = make(document.body, `bombfx ${kind}`, "", { perspectiveOrigin: `${cx}px ${cy}px` });
   const later = (ms, f) => setTimeout(f, ms);
@@ -139,8 +169,7 @@ export function bombFx(kind, { ring, seatEl = null, cards = [] }) {
     later(200, () => {
       shake(10, 450);
       lines.querySelectorAll("polyline").forEach((l, k) => l.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 320, delay: k * 30, easing: "ease-out", fill: "both" }));
-      make(layer, "bang low", "CRACK!").animate([{ transform: "scale(.3) rotate(6deg)", opacity: 0 }, { transform: "scale(1.1) rotate(3deg)", opacity: 1, offset: 0.12 },
-        { transform: "scale(1) rotate(3deg)", opacity: 1, offset: 0.7 }, { transform: "scale(1) rotate(3deg)", opacity: 0 }], { duration: 1600, fill: "forwards" });
+      crackedBang(layer, r.top + r.height * 0.1);
     });
     // the beat: everything hangs there, trembling... then drops, piece by piece, cards last
     const drop = innerHeight - r.top + 220;

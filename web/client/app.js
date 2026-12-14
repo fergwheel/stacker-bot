@@ -39,7 +39,7 @@ const S = {
   pmLen: 0, pmAt: -1e9, // premove count at the last draw, and when the newest one was queued (its chip pops in once)
   sound: pref.get("sound") !== "0", // the your-turn chime
   holdAt: null, // when a hold on Pass (off your turn) started
-  joined: null, lobby: null, st: null, over: null, selected: new Set(), pile: [], trick: [], landAt: -1e9,
+  joined: null, lobby: null, st: null, over: null, selected: new Set(), pile: [], trick: [], milk: [], landAt: -1e9, // milk: this trick's milk bombs, [{ seat, at }]
   autoPass: pref.get("autopass") !== "0", combos: new Map([["1", "runs"], ["runs", "runs"], ["sets", "sets"]]).get(pref.get("combos")) ?? false, autoKey: null, howto: 0,
   error: "", errAt: null, lastAct: null, pending: false, status: "", reviewing: false, rejoining: isLive(),
   seated: null, // public lobby of the seat saved in localStorage, when this tab is not in it
@@ -112,32 +112,45 @@ for (let row = 0; row < ROWS; row++)
   }
 document.body.prepend(floor);
 
-// Backgrounds (skins.css): Locker items now. At a table everyone sees the host's (lobby.bg); elsewhere your own. The
-// header button cycles the ones you own. index.html applies the last one shown before first paint.
-const SKINS = [["", "Patio"], ...BACKGROUNDS.filter(([k]) => k !== "patio")];
-const root = document.documentElement, skinBtn = $("skin");
+// Backgrounds (skins.css): Locker items. Yours only, at a table too: nobody else sees it. You change it in the Locker
+// or in the in-game settings (the ⚙ sheet's Theme row, the ones you own). index.html applies the last one before first paint.
+const root = document.documentElement;
+const ownedSkins = () => BACKGROUNDS.filter(([k]) => ownedBgs().includes(k)).map(([k, name]) => [k === "patio" ? "" : k, name]);
 function applySkin() {
-  const bg = (S.lobby && route().lobbyCode ? S.lobby.bg : myBg()) ?? pref.get("skin") ?? "";
+  const bg = myBg() ?? pref.get("skin") ?? "";
   const k = bg === "patio" ? "" : bg;
   if ((root.dataset.skin ?? "") !== k) { if (k) root.dataset.skin = k; else delete root.dataset.skin; pref.set("skin", k); }
-  if (!skinBtn) return;
-  const name = (SKINS.find(([s]) => s === k) ?? SKINS[0])[1];
-  skinBtn.querySelector("span").textContent = name;
-  skinBtn.setAttribute("aria-label", `Background: ${name}. Change it`);
 }
-skinBtn?.addEventListener("click", () => {
-  const mine = ownedBgs(), at = mine.indexOf(myBg() ?? "patio");
-  if (mine.length > 1) setBg(mine[(at + 1) % mine.length]);
-});
 
-// Bomb animations (mockup, bombfx.js), camera views only. A real bomb picks one at random: a nuke with the bomb's rank
-// in the cloud, the player who was winning the trick flipping the table (this trick's cards go flying), or the table
-// cracking under the bomb and falling apart. A bomb that leads a trick beat nobody, so nobody flips. (There is no
-// preview button any more: bombFx(kind, …) still plays any of them.)
+// Bomb animations (bombfx.js), in every view, top-down too. A bomb plays the bomber's own, picked in their Locker
+// (lobby seat .bomb): "normal" (everyone's default) is just the pile's bomb drop and shake; "crack" (Shatter), "nuke"
+// and "milk" are Locker items from crates. Everyone at the table sees the bomber's. ("flip", the player who was winning
+// the trick flipping the table, is benched: no item plays it; a bomb that leads a trick beat nobody, so it never flips.)
+// Easter eggs: now and then an ordinary play lands some other way (extras.css, "Rare landings"). Each browser rolls its
+// own, once per play, so other players mostly see the plain slide. Odds per play; ?playfx=ufo (or spin, boomerang, or a list: ufo,spin) forces one (from the list at random).
+const RARE_FX = [["spin", 0.015], ["boomerang", 0.01], ["ufo", 0.005]];
+const FORCE_FX = (new URLSearchParams(location.search).get("playfx") ?? "").split(",").filter((k) => RARE_FX.some(([n]) => n === k));
+function rareFx() {
+  if (FORCE_FX.length) return FORCE_FX[Math.floor(Math.random() * FORCE_FX.length)];
+  let r = Math.random();
+  for (const [k, p] of RARE_FX) if ((r -= p) < 0) return k;
+  return "";
+}
+
 const podOf = (seat) => (seat === null ? null : document.querySelector(`.pod[data-pod="${seat}"]`));
-function playBomb(bomb, winning) {
-  if (!root.dataset.cam) return;
-  const kinds = winning === null ? BOMB_FX.filter((k) => k !== "flip") : BOMB_FX, kind = kinds[Math.floor(Math.random() * kinds.length)];
+// ?bombfx=milk (or nuke, crack, flip) forces one for every bomb on this page. "milk" is drawn by the table (render.js
+// milkHtml): the bomber hops, then a puddle splashes under the cards.
+const FORCE_BOMB = new URLSearchParams(location.search).get("bombfx");
+function playBomb(bomb, winning, seat) {
+  const own = S.lobby?.seats?.[seat]?.bomb;
+  const kind = [...BOMB_FX, "flip"].includes(FORCE_BOMB) && !(FORCE_BOMB === "flip" && winning === null) ? FORCE_BOMB : BOMB_FX.includes(own) ? own : "normal";
+  if (kind === "normal") return; // the pile's own bomb drop (extras.css .fx-bomb) is the show
+  if (kind === "milk") { // no bomb drop, blast or "Bomb" on the pile: the cards slide in plain, the puddle is the show
+    const at = performance.now();
+    S.milk = [...S.milk, { seat, at }]; S.seatFx.set(seat, { kind: "hop", at });
+    S.pile = S.pile.map((p, k) => (k === S.pile.length - 1 ? { ...p, fx: "" } : p));
+    return;
+  }
   const trick = S.trick;
   requestAnimationFrame(() => bombFx(kind, { ring: document.querySelector(".ring"), seatEl: podOf(winning), cards: kind === "flip" ? trick : bomb }));
 }
@@ -408,7 +421,7 @@ const net = createNet({
       S.turnEnds = m.clockMs == null ? null : performance.now() + m.clockMs;
       // The pile is this trick's plays, oldest first; the server only sends the top one.
       const key = (c) => [...c].sort((a, b) => a - b).join(",");
-      const fx = (cards, kind) => cards.includes(TOP_CARD) ? "crown" : kind === BOMB ? "bomb" : "";
+      const fx = (cards, kind) => cards.includes(TOP_CARD) ? "crown" : kind === BOMB ? "bomb" : rareFx();
       const last = m.history.at(-1);
       // S.trick: every card played this trick (the pile keeps only the last 6 plays), for the table flip.
       if (!m.table) {
@@ -421,14 +434,14 @@ const net = createNet({
         } else if (prev?.table && m.history.length > prev.history.length) {
           // The round ended on passes: the winning play stays HOLD_MS, so you see who took it before the lead.
           S.holdUntil = performance.now() + HOLD_MS; setTimeout(render, HOLD_MS + 20);
-        } else if (!(performance.now() < S.holdUntil)) S.pile = [];
+        } else if (!(performance.now() < S.holdUntil)) (S.pile = []), (S.milk = []);
       } else {
-        if (!prev?.table) (S.pile = []), (S.trick = []), (S.holdUntil = 0); // a new trick: drop a held one
+        if (!prev?.table) (S.pile = []), (S.trick = []), (S.milk = []), (S.holdUntil = 0); // a new trick: drop a held one
         if (key(S.pile.at(-1)?.cards ?? []) !== key(m.table.cards)) {
           const winning = S.pile.at(-1)?.seat ?? null; // who held the trick before this play
           S.pile = [...S.pile, { seat: m.tableSeat, cards: m.table.cards, fx: fx(m.table.cards, m.table.pattern.kind) }].slice(-6); S.landAt = performance.now();
           S.trick = [...S.trick, ...m.table.cards];
-          if (m.table.pattern.kind === BOMB) playBomb(m.table.cards, winning); // camera views: full screen, after this render
+          if (m.table.pattern.kind === BOMB) playBomb(m.table.cards, winning, m.tableSeat); // full screen, after this render
         }
       }
       S.selected = new Set([...S.selected].filter((c) => m.hand?.includes(c)));
@@ -711,10 +724,10 @@ screen.addEventListener("change", (e) => (e.target.id === "clock" && (S.clock = 
 setInterval(() => {
   const el = $("turnclock");
   if (!el || S.turnEnds == null) return;
-  const ms = Math.max(0, S.turnEnds - performance.now()), left = Math.ceil(ms / 1000), total = Number(el.dataset.total);
-  if (el.classList.contains("turnbar")) { // the table's bar: drains, with the seconds riding on top of it
-    if (total) el.style.setProperty("--left", Math.min(1, ms / total).toFixed(3));
-    el.querySelector("b").textContent = left;
+  const ms = Math.max(0, S.turnEnds - performance.now()), left = Math.ceil(ms / 1000);
+  if (el.classList.contains("turnbar")) { // the table's bar drains by itself (mobile.css): only the seconds change here
+    const b = el.querySelector("b");
+    if (b.textContent !== String(left)) b.textContent = left;
   } else el.textContent = `${left}s`;
   el.classList.toggle("low", left <= 5);
 }, 200);
@@ -891,8 +904,9 @@ function drawScreen() {
       slideMarker(() => (screen.innerHTML = tableHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), fx: liveFx(), typing: liveTyping(),
         lobby, st: ending ? S.final : st, selected: S.selected, ...(ending ? { canPlay: false, canPass: false } : legality()), pending: S.pending,
         pile: ending ? [...S.pile, { seat: S.final.tableSeat, cards: S.final.table.cards }].slice(-6) : st.table || performance.now() < S.holdUntil ? S.pile : [], autoPass: S.autoPass, combos: S.combos, order: S.order, passAll: S.passAll,
-        sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: SKINS, skin: root.dataset.skin ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
+        sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: ownedSkins(), skin: root.dataset.skin ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
         land: performance.now() - S.landAt < PILE_FX_MS ? performance.now() - S.landAt : null,
+        milk: ending || !(st.table || performance.now() < S.holdUntil) ? [] : S.milk.map((m) => ({ seat: m.seat, el: performance.now() - m.at })),
         dealt: !ending && dealt < 2500 ? dealt : null, ending: ending ? sinceReveal : null,
         watch: S.view !== null && st.hands ? { view: S.view, you: joined.seat } : null,
       })));
@@ -968,10 +982,16 @@ addEventListener("pointermove", (e) => {
   // Pulling up out of the hand throws: from a picked card, the picked cards; from an unpicked one, the card the press
   // just picked joins them. (A sweep that has already crossed other cards stays a sweep.)
   const up = dy < -14 && -dy > Math.abs(dx) && drag.el.closest(".hand");
-  if (up && (drag.wait || drag.seen.size <= 1) && S.selected.size) return startThrow(e);
+  if (up && (drag.wait || drag.seen.size <= 1) && (S.selected.size || drag.unpicked != null)) {
+    // A press on a picked card that wobbled sideways first unpicked it as a sweep; the pull up means it was a throw.
+    if (drag.unpicked != null && drag.seen.size <= 1) S.selected.add(drag.unpicked), render();
+    return startThrow(e);
+  }
   if (drag.wait) {
-    if (Math.hypot(dx, dy) <= 6) return;
+    // From a picked card only a clearly sideways move is a sweep: a finger heading up is still deciding to throw.
+    if (Math.abs(dx) <= 10 || Math.abs(dx) < Math.abs(dy)) return;
     drag.wait = false;
+    drag.unpicked = Number(drag.el.dataset.card);
     dragTo(drag.el);
   }
   const el = cardAt(e.clientX, e.clientY);
@@ -1219,7 +1239,7 @@ screen.addEventListener("click", (e) => {
   else if (act === "premove") { if (premoveable().canPremove) S.premoves.push([...S.selected].sort((a, b) => a - b)), S.selected.clear(); render(); }
   else if (act === "unpremove") { S.premoves = []; render(); }
   else if (act === "sheet") { const k = e.target.closest("[data-sheet]").dataset.sheet || null; if (k !== S.sheet) S.sheetAt = performance.now(); S.sheet = k; render(); }
-  else if (act === "setSkin") { setSkin(e.target.closest("[data-k]").dataset.k); render(); }
+  else if (act === "setSkin") { setBg(e.target.closest("[data-k]").dataset.k || "patio"); render(); } // your own background, saved to your Locker
   else if (act === "holdHint") { /* handled by holdPass (pointer events) */ }
   else if (act === "howNext" || act === "howBack") { S.howto = Math.max(0, Math.min(GUIDES[route().howto].steps.length - 1, S.howto + (act === "howNext" ? 1 : -1))); render(); }
   else if (act === "review") { S.reviewing = !S.reviewing; S.swingAt = performance.now(); render(); }

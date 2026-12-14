@@ -3,12 +3,15 @@
 // (so a fanned or overlapped card still shows its rank), center pip or face letter.
 
 import { BAD_DECK, RANK_NAMES, SUIT_SYMBOLS, cardText, deckOf, rankOf, suitOf } from "/engine/cards.js";
-import { CARD_ART_CSS, themedCenter } from "./card-art.js";
+import { CARD_ART_CSS, fullBack, isFullArt, themedCenter } from "./card-art.js";
 
-// The face-card sets this player has equipped, one theme (or null) per suit (cosmetics.js). Your own sets draw
-// every card you see, whoever holds it. setCardThemes() is called when your locker loads or changes.
+// The deck you play with, as a cards map { 0..3: theme | null } (cosmetics.js cleanCards): it draws cards off the
+// table (reviews, the tutorial). At a table every card is drawn in the table's deck, the host's (render.js passes
+// lobby.deck). setCardThemes() is called when your locker loads or changes.
 let THEMED = { 0: null, 1: null, 2: null, 3: null };
-export const setCardThemes = (t) => { THEMED = { ...THEMED, ...t }; };
+export const setCardThemes = (t) => { THEMED = { 0: null, 1: null, 2: null, 3: null, ...(t && typeof t === "object" ? t : {}) }; };
+// Whether a theme has art for this card yet (a theme can ship before its art: its cards draw the classic face).
+export const hasArt = (theme, id) => themedCenter(theme, rankOf(id), suitOf(id)) !== "";
 
 const rankName = (c) => RANK_NAMES[rankOf(c)];
 
@@ -31,7 +34,7 @@ export const cardName = (id) => cardText(id).replace("'", "") + (deckOf(id) === 
 
 // One card face as an <svg> string. The element carries data-card="<id>" for click handling.
 // options: selected (outlined), dim (greyed, e.g. placed elsewhere), small (log rows: bigger index, no pip).
-// themes: override the equipped sets (the locker's previews).
+// themes: a cards map to draw with instead of yours (the table's deck, or the locker's previews).
 export function cardSvg(id, { selected = false, dim = false, small = false, themes = THEMED } = {}) {
   const r = rankOf(id);
   const rank = RANK_NAMES[r];
@@ -52,9 +55,14 @@ export function cardSvg(id, { selected = false, dim = false, small = false, them
   const ix = (extra = "") =>
     `<g ${extra}><text class="rk" x="5" y="${17 * big}" font-size="${(rank === "10" ? 14 : 16) * big}">${rank}</text>` +
     `<text class="su" x="5.5" y="${30 * big + (small ? 3 : 0)}" font-size="${12 * big}">${suit}</text></g>`;
-  const theme = !small && r >= 8 ? themes[suitOf(id)] : null;
-  if (theme) classes.push("themed", `r${rank}`);
-  const center = small ? "" : theme ? themedCenter(theme, r, suitOf(id)) : FACES.has(r)
+  const theme = !small && r >= 8 ? themes?.[suitOf(id)] : null;
+  const art = theme ? themedCenter(theme, r, suitOf(id)) : ""; // "" when the theme has no art for it yet
+  if (art) classes.push("themed", `r${rank}`);
+  // A full-art theme's face covers the whole card (its own tint, bands and outline), so it goes under the indexes.
+  if (art && isFullArt(theme))
+    return `<svg class="${classes.join(" ")}" data-card="${id}" viewBox="0 0 60 84" role="img" aria-label="${cardName(id)}">` +
+      `<rect class="cf" x=".6" y=".6" width="58.8" height="82.8" rx="5"/>${art}${tint}${ix()}${ix('transform="rotate(180 30 42)"')}${rim}</svg>`;
+  const center = small ? "" : art ? art : FACES.has(r)
     ? `<text class="face" x="31" y="55" text-anchor="middle" font-size="30">${rank}</text>`
     : `<text class="pip" x="31" y="57" text-anchor="middle" font-size="${rank === "A" ? 34 : 26}">${suit}</text>`;
   return (
@@ -64,10 +72,20 @@ export function cardSvg(id, { selected = false, dim = false, small = false, them
   );
 }
 
-// A face-down card: brick back with a door plaque.
-export const cardBackSvg = () =>
-  `<svg class="card back" viewBox="0 0 60 84" role="img" aria-label="face-down card"><rect class="cf" x=".6" y=".6" width="58.8" height="82.8" rx="5"/>` +
-  `<rect x="4" y="4" width="52" height="76" rx="3" class="back-fill"/><rect x="20" y="30" width="20" height="26" rx="2" class="back-door"/></svg>`;
+// A face-down card. The pattern follows the deck: a deck's back is its faces' background in line work (card-full.js
+// fullBack), the classic deck's a diamond grid. The colours follow your background theme (.back-fill, --back-ink in
+// skins.css). theme: the deck's theme key, or null for classic.
+const DIAMONDS = `<path d="${Array.from({ length: 21 }, (_, i) => { const x = -80 + i * 7; return `M${x} 4L${x + 76} 80M${x + 76} 4L${x} 80`; }).join("")}"/>`;
+const BACKS = new Map(); // theme → markup: a table draws dozens of backs on every redraw
+export const cardBackSvg = (theme = null) => {
+  const key = isFullArt(theme) ? theme : null;
+  if (!BACKS.has(key)) BACKS.set(key, backSvg(key));
+  return BACKS.get(key);
+};
+const backSvg = (theme) =>
+  `<svg class="card back" viewBox="0 0 60 84" role="img" aria-label="face-down card"><defs><clipPath id="cb-in"><rect x="4" y="4" width="52" height="76" rx="3"/></clipPath></defs>` +
+  `<rect class="cf" x=".6" y=".6" width="58.8" height="82.8" rx="5"/><rect x="4" y="4" width="52" height="76" rx="3" class="back-fill"/>` +
+  `<g class="back-pat" clip-path="url(#cb-in)">${fullBack(theme) || DIAMONDS}</g><rect class="back-rim" x="4" y="4" width="52" height="76" rx="3"/></svg>`;
 
 // Several cards in a row, lowest first.
 export function cardsSvg(ids, options = {}) {
@@ -89,5 +107,6 @@ export const CARD_CSS = `
 .card.selected .cf { stroke: #dca457; stroke-width: 3.5; }
 .decks2 .card .cf { stroke: none; } .decks2 .card.selected .rim { stroke: #dca457; }
 .card.dim { opacity: .32; }
-.card.back .back-fill { fill: #5a3028; } .card.back .back-door { fill: #6e3a30; stroke: #dca457; stroke-width: 1; }
+.card.back .back-fill { fill: #5a3028; } .card.back { --back-ink: #dca457; color: var(--back-ink); }
+.card.back .back-pat { fill: none; stroke: var(--back-ink); stroke-width: .9; opacity: .55; } .card.back .back-rim { fill: none; stroke: var(--back-ink); stroke-width: 1.2; }
 ${CARD_ART_CSS}`;

@@ -1,5 +1,5 @@
-// QA edge cases for Locker rewards: deck completeness, fragment/craft boundaries, pass claims, Pacific-time seasons,
-// recovery by player id across a restart, host background on the lobby, locked picture emotes.
+// QA edge cases for Locker rewards: deck completeness (four suits), fragment/craft boundaries, pass claims, Pacific-time
+// seasons, recovery by player id across a restart, the host's deck on the lobby, locked picture emotes.
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync, appendFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,7 +7,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import WebSocket from "ws";
 
-import { CRAFT_COST, FRAGMENTS, ITEMS, XP_PER_TIER, cleanBg, cleanCards, dayOf, deckComplete, passFor, piecesOf, seasonEndAfter, seasonOf, tierOf } from "../client/cosmetics.js";
+import { CRAFT_COST, FRAGMENTS, XP_PER_TIER, cleanBg, cleanCards, dayOf, deckComplete, deckPieces, passFor, seasonEndAfter, seasonOf, tierOf } from "../client/cosmetics.js";
 import { startServer } from "../server/index.js";
 import { openLocker } from "../server/locker.js";
 
@@ -28,40 +28,43 @@ async function client(server) {
 }
 const A = "recover-pid-aaaa", B = "recover-pid-bbbb";
 
-test("cleanCards: a deck is wearable only when every piece is held (13/13 legendary, 4/4 rare, 1/1 common)", () => {
-  const rare = piecesOf("pirates").map((p) => p.id), leg = piecesOf("royal").map((p) => p.id), common = piecesOf("garden").map((p) => p.id);
-  assert.equal(rare.length, 4); assert.equal(leg.length, 13); assert.equal(common.length, 1);
-  assert.equal(cleanCards({ 0: "pirates" }, new Set(rare.slice(0, 3)))[0], null, "3 of 4 pieces");
-  assert.equal(cleanCards({ 0: "royal" }, new Set(leg.slice(0, 12)))[0], null, "12 of 13 pieces");
-  assert.deepEqual(cleanCards({ 0: "royal" }, new Set(leg)), { 0: "royal", 1: "royal", 2: "royal", 3: "royal" });
-  assert.equal(cleanCards({ 2: "garden" }, new Set(common))[3], "garden", "theme named on any suit applies to all");
-  assert.equal(cleanCards({ 0: "royal", 1: "pirates" }, new Set(rare))[0], "pirates", "first COMPLETE theme wins, incomplete skipped");
-  assert.deepEqual(cleanCards({ 0: "nope", 1: 5, 2: null, 3: ["x"] }, new Set()), { 0: null, 1: null, 2: null, 3: null });
-  assert.deepEqual(cleanCards("pirates", new Set(rare)), { 0: null, 1: null, 2: null, 3: null });
+test("cleanCards: a deck is playable only when all four suits are held; it plays whole, on every suit", () => {
+  const animals = deckPieces("animals"), places = deckPieces("places");
+  assert.equal(animals.length, 4); assert.deepEqual(animals, ["deck:animals:0", "deck:animals:1", "deck:animals:2", "deck:animals:3"]);
+  const all = (t) => ({ 0: t, 1: t, 2: t, 3: t });
+  assert.deepEqual(cleanCards({ 0: "animals" }, new Set(animals.slice(0, 3))), all(null), "3 of 4 suits");
+  assert.deepEqual(cleanCards({ 0: "animals" }, new Set(animals.slice(1))), all(null), "missing the common suit");
+  assert.deepEqual(cleanCards({ 0: "animals" }, new Set(animals)), all("animals"));
+  assert.deepEqual(cleanCards({ 2: "animals" }, new Set(animals)), all("animals"), "theme named on any suit applies to all");
+  assert.deepEqual(cleanCards({ 0: "places", 1: "animals" }, new Set([...animals, ...places.slice(0, 3)])), all("animals"), "first COMPLETE deck wins, incomplete skipped");
+  assert.deepEqual(cleanCards({ 0: "animals", 1: "places" }, new Set([...animals, ...places])), all("animals"), "never a mix of two decks");
+  assert.deepEqual(cleanCards({ 0: "garden" }, new Set(["deck:garden"])), all(null), "an old deck is gone");
+  assert.deepEqual(cleanCards({ 0: "nope", 1: 5, 2: null, 3: ["x"] }, new Set()), all(null));
+  assert.deepEqual(cleanCards("animals", new Set(animals)), all(null));
   assert.ok(!deckComplete(new Set(), "nope"));
   assert.equal(cleanBg("beach", new Set()), "patio"); assert.equal(cleanBg("beach", new Set(["bg:beach"])), "beach"); assert.equal(cleanBg("__proto__"), "patio"); assert.equal(cleanBg("patio"), "patio");
 });
 
-test("craft: exact-cost boundary, one short refused, 0 left after, common 1-piece deck, completing a deck makes it wearable", () => {
-  const lk = openLocker(null);
-  // 1 short of the garden (common) cost: 3 dupes = 15 frags via claims is awkward, so seed through the file API instead.
+test("craft: exact-cost boundary, one short refused, 0 left after, the last suit makes the deck playable", () => {
   const file = tmp();
-  const seed = (frags) => writeFileSync(file, JSON.stringify({ type: "open", id: A, tier: "common", item: null, frags }) + "\n" + JSON.stringify({ type: "open", id: A, tier: "common", item: null, frags: 0 }) + "\n");
+  // Holds three CMS suits; seeds fragments through the file (open lines with no item).
+  const seed = (frags) => writeFileSync(file, [{ type: "open", id: A, tier: "common", items: ["deck:cms:1", "deck:cms:2", "deck:cms:3"] }, { type: "open", id: A, tier: "common", items: [], frags }].map((o) => JSON.stringify(o)).join("\n") + "\n");
   seed(CRAFT_COST.common - 1);
   let l = openLocker(file);
   assert.equal(l.get(A).frags, CRAFT_COST.common - 1);
-  assert.equal(l.craft(A, "deck:garden").error, "not enough fragments");
-  assert.equal(l.get(A).owned.length, 0, "a refused craft writes nothing");
+  assert.equal(l.craft(A, "deck:cms:0").error, "not enough fragments");
+  assert.equal(l.get(A).owned.length, 3, "a refused craft writes nothing");
+  l.setLook(A, null, { 0: "cms" });
+  assert.equal(l.cardsOf(A), null, "3 of 4 suits: classic");
   seed(CRAFT_COST.common);
   l = openLocker(file);
-  assert.deepEqual(l.craft(A, "deck:garden"), { item: "deck:garden" });
+  assert.deepEqual(l.craft(A, "deck:cms:0"), { item: "deck:cms:0" });
   assert.equal(l.get(A).frags, 0);
-  assert.equal(l.craft(A, "deck:garden").error, "already yours");
-  l.setLook(A, null, { 0: "garden" });
-  assert.equal(l.cardsOf(A)?.[0], "garden", "complete deck is worn and seat-visible");
-  // negative/odd inputs
-  for (const bad of [undefined, null, 5, {}, "", "deck:nope", "bg:beach", "emote:beech", "hat:crown", "__proto__", "constructor"]) assert.ok(l.craft(A, bad).error, String(bad));
-  void lk;
+  assert.equal(l.craft(A, "deck:cms:0").error, "already yours");
+  l.setLook(A, null, { 0: "cms" });
+  assert.deepEqual(l.cardsOf(A), { 0: "cms", 1: "cms", 2: "cms", 3: "cms" }, "complete deck is played, whole");
+  // negative/odd inputs: only a deck suit can be crafted
+  for (const bad of [undefined, null, 5, {}, "", "deck:nope", "deck:cms", "deck:cms:4", "deck:garden", "bg:beach", "emote:beech", "hat:crown", "__proto__", "constructor"]) assert.ok(l.craft(A, bad).error, String(bad));
 });
 
 test("pass claims: duplicate item turns into fragments by rarity; odd tier values refused; old season can't be claimed in the new one", () => {
@@ -141,30 +144,33 @@ test("server: recovery by player id across a restart and from a second socket; b
   b.close();
 });
 
-test("server: host's background is the table's; guest's own pick does not change it; unowned/odd bg values are safe; custom emote locked until owned", async () => {
+test("server: the host's deck is the table's; a guest's own deck does not change it; no background on the lobby; odd bg values are safe; custom emote locked until owned", async () => {
   const lockerFile = tmp();
-  const H = "host-pid-0001xx", G = "guest-pid-0001x", NOBODY = "nobody-pid-0001";
-  writeFileSync(lockerFile, [{ id: H, item: "bg:beach" }, { id: G, item: "bg:alpine" }, { id: G, item: "emote:beech" }].map((o) => JSON.stringify({ type: "open", tier: "common", frags: 0, ...o })).join("\n") + "\n");
+  const H = "host-pid-0001xx", G = "guest-pid-0001x";
+  const all = (t) => ({ 0: t, 1: t, 2: t, 3: t });
+  writeFileSync(lockerFile, [{ id: H, items: deckPieces("animals") }, { id: G, items: [...deckPieces("places"), "emote:beech"] }].map((o) => JSON.stringify({ type: "open", tier: "common", ...o })).join("\n") + "\n");
   // Both join after Season 1 (the results file is already on server season 3): they hold only what they unlocked.
   const resultsFile = tmp();
   writeFileSync(resultsFile, JSON.stringify({ type: "season", n: 3, t: Date.now() }) + "\n");
   const s = await boot({ lockerFile, resultsFile });
   const h = await client(s), g = await client(s);
-  await h.ask({ type: "setLook", pid: H, bg: "beach" }, "locker");
-  await g.ask({ type: "setLook", pid: G, bg: "alpine" }, "locker");
+  await h.ask({ type: "setLook", pid: H, cards: all("animals") }, "locker");
+  await g.ask({ type: "setLook", pid: G, cards: all("places") }, "locker");
   await h.ask({ type: "rename", pid: H, name: "HostQA" }, "profile");
   await g.ask({ type: "rename", pid: G, name: "GuestQA" }, "profile");
   h.send({ type: "create", name: "HostQA", pid: H, numPlayers: 3, target: 1 });
   const joined = await h.until((m) => m.type === "joined");
   const lobby0 = await h.until((m) => m.type === "lobby");
-  assert.equal(lobby0.bg, "beach");
+  assert.deepEqual(lobby0.deck, all("animals"));
+  assert.ok(!("bg" in lobby0), "a background is yours alone, never the table's");
   g.send({ type: "join", code: joined.code, name: "GuestQA", pid: G });
   const gl = await g.until((m) => m.type === "lobby" && m.seats.filter((x) => x.kind === "human").length === 2);
-  assert.equal(gl.bg, "beach", "guest sees the host's background");
-  // host changes it: guest gets the new one live
-  await h.ask({ type: "setLook", pid: H, bg: "patio" }, "locker");
-  const upd = await g.until((m) => m.type === "lobby" && m.bg === "patio", g.msgs.indexOf(gl));
-  assert.equal(upd.bg, "patio");
+  assert.deepEqual(gl.deck, all("animals"), "guest plays with the host's deck");
+  // the guest switching decks changes nothing; the host switching to classic reaches the guest live
+  await g.ask({ type: "setLook", pid: G, cards: {} }, "locker");
+  await h.ask({ type: "setLook", pid: H, cards: {} }, "locker");
+  const upd = await g.until((m) => m.type === "lobby" && m.deck === null, g.msgs.indexOf(gl));
+  assert.equal(upd.deck, null);
   // hostile values
   for (const bg of [5, {}, [], true]) assert.equal((await h.ask({ type: "setLook", pid: H, bg }, "locker")).message, "bad look", JSON.stringify(bg));
   assert.equal((await h.ask({ type: "setLook", pid: H, bg: "../../etc" }, "locker")).bg, "patio");
@@ -176,7 +182,6 @@ test("server: host's background is the table's; guest's own pick does not change
   assert.equal((await g.until((m) => m.type === "emote", gf)).emoji, "beech");
   h.send({ type: "emote", emoji: "Lay it down" });
   assert.equal((await h.until((m) => m.type === "emote" && m.emoji === "Lay it down", hf)).emoji, "Lay it down", "free emote always allowed");
-  void NOBODY;
   h.close(); g.close();
 });
 

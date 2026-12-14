@@ -9,6 +9,7 @@ import { rankOf } from "./ranks.js";
 import { avatarSvg, tableAvatars } from "./avatars.js";
 import { cardBackSvg, cardName, cardSvg, describePlay } from "./cards-svg.js";
 import { helpTip } from "./help.js";
+import { deckOf, themeOf } from "./cosmetics.js";
 export { describePlay };
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -70,20 +71,22 @@ const seatMenu = (i, m) => `<div class="seatmenu"><button type="button" data-act
 // Camera views only (camera.css): avatar (a key, or null for an open chair; undefined draws none; avatars.js
 // picks it), fan (cards held in front, null for none), count (cards left, on a chip to the avatar's left;
 // it stands in for the line under the name), out (gone out: stands back from the table), fx ({ kind: "play" | "pass" | "out", el }: a one-off
-// move animation, el ms in), typing (a typing bubble). Every animation resumes mid-way on a re-render (negative delays).
+// move animation, el ms in), typing (a typing bubble), back (the table's deck, whose back the held cards show). Every
+// animation resumes mid-way on a re-render (negative delays).
 const FAN_MAX = 13;
-function avatarHtml({ i, avatar, fan, typing, count, frame }) {
+function avatarHtml({ i, avatar, fan, typing, count, frame, back = null }) {
   if (avatar === undefined) return "";
   // frame: a season top-3 finish ("gold" | "silver" | "bronze", server board.frameOf) rings the face.
   const face = `<span class="face${frame ? ` frame-${frame}` : ""}">${avatarSvg(avatar)}</span>`;
   const k = Math.min(fan ?? 0, FAN_MAX);
-  const cards = k ? `<span class="fan" aria-hidden="true">${Array.from({ length: k }, (_, j) => `<i style="--j:${(j - (k - 1) / 2).toFixed(1)}"></i>`).join("")}</span>` : "";
+  const cb = k || count ? cardBackSvg(back) : "";
+  const cards = k ? `<span class="fan" aria-hidden="true">${Array.from({ length: k }, (_, j) => `<i style="--j:${(j - (k - 1) / 2).toFixed(1)}">${cb}</i>`).join("")}</span>` : "";
   const dots = typing ? `<span class="typing" aria-label="typing"><i></i><i></i><i></i></span>` : "";
-  const chip = count ? `<span class="cnt${count <= 2 ? " low" : ""}" title="${count} card${count === 1 ? "" : "s"} left">${count}</span>` : "";
+  const chip = count ? `<span class="cnt${count <= 2 ? " low" : ""}" title="${count} card${count === 1 ? "" : "s"} left"><i class="cb" aria-hidden="true">${cb}</i>${count}</span>` : "";
   return `${face}${cards}${dots}${chip}`;
 }
 
-function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap = false, menu = null, avatar, fan = null, fx = null, typing = false, count = null, out = false, frame = null }) {
+function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap = false, menu = null, avatar, fan = null, fx = null, typing = false, count = null, out = false, frame = null, deckBack = null }) {
   const away = out && camOn() ? 7 : 0;
   const [x, y, sc] = pos(d, n, away);
   // Just gone out: the step back starts from the old spot (camera.css "stepaway").
@@ -93,7 +96,7 @@ function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap 
   const now = Math.round(globalThis.performance?.now() ?? 0);
   const more = [fx && `fx-${fx.kind}`, typing && "typing", emote && "talking", x > 55 && "right"].filter(Boolean).map((c) => " " + c).join("");
   const vars = `;--ph:-${(now + i * 730) % 3200}ms${fx ? `;--fel:-${Math.round(fx.el)}ms` : ""}${emote ? `;--tel:-${Math.round(emote.el)}ms` : ""}${back}`;
-  return `<div class="pod ${cls}${more}" data-seat="${i}" data-pod="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${sc.toFixed(3)}${vars}"><div class="av"><span class="num" aria-hidden="true">${plaque(i)}</span>${avatarHtml({ i, avatar, fan, typing, count, frame })}</div>` +
+  return `<div class="pod ${cls}${more}" data-seat="${i}" data-pod="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${sc.toFixed(3)}${vars}"><div class="av"><span class="num" aria-hidden="true">${plaque(i)}</span>${avatarHtml({ i, avatar, fan, typing, count, frame, back: deckBack })}</div>` +
     `${nm}${sub ? `<span class="ct">${esc(sub)}</span>` : ""}<span class="st">${esc(status)}</span>${control}${menu ? seatMenu(i, menu) : ""}${emote ? emoteHtml(emote, x) : ""}</div>`;
 }
 // A rating's rank as a chip: tier colour, "Gold II". Unranked under 5 rated matches.
@@ -110,12 +113,8 @@ function jitter(seed) {
   return () => { t = (t + 0x6d2b79f5) >>> 0; let x = Math.imul(t ^ (t >>> 15), 1 | t); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 }
 // land: ms since the top play arrived (null: no animation). It slides in from the seat that played it.
-// decks: each seat's card sets (lobby seat.deck): a play is drawn in its player's sets, so everyone sees them.
-// you: your own seat, drawn with your sets as you have them now (they reach the server a moment later).
-// With the "every card in my deck" setting (setDeckView), every play is drawn in your own sets.
-let allMine = false;
-export const setDeckView = (on) => { allMine = !!on; };
-function pileHtml(pile, land, me = 0, n = 4, decks = [], you = null) {
+// deck: the table's deck (lobby.deck, the host's): every card on the pile is drawn in it.
+function pileHtml(pile, land, me = 0, n = 4, deck = {}) {
   return pile.map((p, k) => {
     const top = k === pile.length - 1;
     const r = jitter(p.cards[0] * 31 + k);
@@ -126,7 +125,22 @@ function pileHtml(pile, land, me = 0, n = 4, decks = [], you = null) {
       const [x, y] = flat((p.seat - me + n) % n, n);
       from = `;--fx:${(x - 50).toFixed(1)}cqw;--fy:${(y - 48).toFixed(1)}cqw;--el:${Math.round(land)}ms`;
     }
-    return `<div class="play${top ? " top" : " old"}${from ? " land" : ""}${from && p.fx ? ` fx-${p.fx}` : ""}" style="--dx:${dx.toFixed(1)}px;--dy:${dy.toFixed(1)}px;--rot:${rot.toFixed(1)}deg;z-index:${k}${from}">${cardsHtml(p.cards, { themes: p.seat === you || allMine ? undefined : decks[p.seat] ?? {} })}</div>`;
+    return `<div class="play${top ? " top" : " old"}${from ? " land" : ""}${from && p.fx ? ` fx-${p.fx}` : ""}" style="--dx:${dx.toFixed(1)}px;--dy:${dy.toFixed(1)}px;--rot:${rot.toFixed(1)}deg;z-index:${k}${from}">${cardsHtml(p.cards, { themes: deck })}</div>`;
+  }).join("");
+}
+
+// Milk bomb (app.js playBomb): the bomber hops, then a puddle of milk splashes out under the pile and stays until the
+// trick clears. spills: [{ seat, el: ms since the bomb }]. Drawn first in the pile, so under the plays; it rests where
+// it ends up, so a redraw after it's done (or reduced motion) just shows the puddle. extras.css "Milk bomb".
+const PUDDLE = `<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M60 9C77 6 95 13 103 25C116 29 118 44 108 51C113 63 97 74 81 69C70 78 51 77 41 70C25 75 7 66 12 54C1 46 5 30 20 25C28 14 44 10 60 9Z"
+  fill="#fbfaf4" stroke="rgba(46,44,51,.3)" stroke-width="1.5"/><ellipse cx="45" cy="29" rx="15" ry="5.5" fill="#fff"/><ellipse cx="82" cy="52" rx="6" ry="2.5" fill="#fff"/></svg>`;
+function milkHtml(spills, me, n) {
+  return spills.map(({ seat, el }, k) => {
+    const [x, y] = flat((seat - me + n) % n, n), th = (Math.atan2(y - 48, x - 50) * 180) / Math.PI; // turned toward the bomber
+    const r = jitter(seat * 7 + k * 13 + 1);
+    const drops = Array.from({ length: 6 }, (_, j) => `<b class="drop" style="--a:${Math.round(j * 60 + r() * 40)}deg;--r:${(15 + r() * 5).toFixed(1)}cqw"></b>`).join("");
+    const off = k ? `left:${Math.round((r() - 0.5) * 40)}px;top:${Math.round((r() - 0.5) * 26)}px;` : ""; // a second spill beside the first
+    return `<div class="milk" aria-hidden="true" style="${off}--el:${Math.round(el)}ms;--th:${th.toFixed(1)}deg"><i class="puddle">${PUDDLE}</i>${drops}</div>`;
   }).join("");
 }
 
@@ -503,7 +517,9 @@ export function lobbyHtml({ lobby, seat, agents, models = [], link, pending, fil
   const full = filled === n;
   const [friendsBtn, friendsSheet] = seat !== null && !full ? lobbyFriends(friends, lobby, invited, err, openRow, fsheet) : ["", ""];
   const center = `<div class="center"><div class="code">${esc(lobby.code)}</div><small>${filled} of ${n} seats filled</small></div>`;
-  return `${chips([`${n} players · ${lobby.numDecks} deck${lobby.numDecks > 1 ? "s" : ""} · first to ${lobby.target}`, clockChip(lobby)])}<div class="lobbygrid">
+  // The host's deck is the table's: a chip names it, so everyone knows what they'll be playing with.
+  const deck = themeOf(deckOf(lobby.deck));
+  return `${chips([`${n} players · ${lobby.numDecks} deck${lobby.numDecks > 1 ? "s" : ""} · first to ${lobby.target}`, clockChip(lobby), ...(deck ? [`${esc(deck.name)} cards`] : [])])}<div class="lobbygrid">
 <section class="panel"><div class="sthead"><h2>Your table</h2>${isHost && !lobby.scenario ? `<span class="stwrap"><button type="button" class="gear" data-act="settings" aria-label="Table settings" aria-expanded="${settings}">${GEAR}</button><div class="stpop${settings ? " open" : ""}" data-pop="settings"${settings ? "" : " inert"}>${settingsHtml(lobby, offered.length > 0)}</div></span>` : ""}</div><p>Send this to the group chat:</p>
 <div class="linkrow"><input id="sharelink" readonly value="${esc(link)}" class="link" aria-label="Share link" onfocus="this.select()"><button type="button" data-act="copy" class="btn ghost">Copy</button><button type="button" data-act="share" class="btn ghost">Text</button></div>
 <p class="aside">${!isHost ? "Waiting for the host to deal." : offered.length > 0 ? "Pick a bot for any open chair, or wait for someone to join." : `Bots for ${n}-player tables are coming soon. For now, fill every chair with people.`}</p>
@@ -540,7 +556,7 @@ export function roundStarts(history, cardsLeft) {
 
 // pile: [{ seat, cards }] plays of the current trick, oldest first (tracked by app.js); land: animate the top play.
 // ending: ms since the hand ended (its last play is on the table), else null.
-export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, sheetEl = 0, pmEl = null, pile = [], land = null, history = 5, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
+export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, sheetEl = 0, pmEl = null, pile = [], land = null, milk = [], history = 5, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
   // watch (spectate): { view: the seat drawn at the bottom with its hand open, you: your own seat or null }.
   const n = lobby.seats.length;
   const me = watch ? watch.view : st.seat;
@@ -555,6 +571,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const myHand = groups.flat();
   const gs = new Set(groups.slice(1).map((g) => g[0]));
   const avs = tableAvatars(lobby.seats);
+  const back = deckOf(lobby.deck); // the table's deck: the back of every face-down card there (null: classic)
   const pods = lobby.seats.map((s, i) => {
     const place = st.finishOrder.indexOf(i);
     const turn = st.turn === i;
@@ -565,7 +582,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     const left = st.cardsLeft[i];
     return pod({ i, d: (i - me + n) % n, n, name: name(i), sub: `${s.kind === "bot" ? "bot · " : ""}${left} card${left === 1 ? "" : "s"}`, status, cls, emote: emotes[i], tap: s.kind !== "open" && i !== you, menu: menu?.seat === i ? menu : null,
       avatar: avs[i], frame: lobby.seats[i].frame, fan: i === me || place >= 0 ? null : left, fx: fx[i] ?? null, typing: typing.has(i),
-      count: place >= 0 ? null : left, out: place >= 0 });
+      count: place >= 0 ? null : left, out: place >= 0, deckBack: back });
   }).join("");
   const plays = pile.length ? pile : st.table ? [{ seat: st.tableSeat, cards: st.table.cards }] : [];
   const what = st.table ? describePlay(st.table.cards, st.table.pattern) : "";
@@ -573,10 +590,10 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const el = dealt === null ? "" : `--el:${Math.round(dealt)}ms`;
   const flies = dealt === null ? "" : lobby.seats.map((_, i) => {
     const [x, y] = flat((i - me + n) % n, n);
-    return [0, 1, 2].map((k) => `<span class="fly" style="--tx:${(x - 50).toFixed(1)}cqw;--ty:${(y - 50).toFixed(1)}cqw;--d:${(k * n + i) * 40}ms">${cardBackSvg()}</span>`).join("");
+    return [0, 1, 2].map((k) => `<span class="fly" style="--tx:${(x - 50).toFixed(1)}cqw;--ty:${(y - 50).toFixed(1)}cqw;--d:${(k * n + i) * 40}ms">${cardBackSvg(back)}</span>`).join("");
   }).join("");
-  const deck = dealt === null ? "" : `<div class="deck" style="${el}" aria-hidden="true">${cardBackSvg()}${cardBackSvg()}${cardBackSvg()}${flies}</div>`;
-  const center = `${messHtml(seedOf(lobby.code), 11)}${deck}<div class="pile">${pileHtml(plays, land, me, n, lobby.seats.map((s) => s.deck), you)}</div>`;
+  const deck = dealt === null ? "" : `<div class="deck" style="${el}" aria-hidden="true">${cardBackSvg(back)}${cardBackSvg(back)}${cardBackSvg(back)}${flies}</div>`;
+  const center = `${messHtml(seedOf(lobby.code), 11)}${deck}<div class="pile">${milkHtml(milk, me, n)}${pileHtml(plays, land, me, n, lobby.deck ?? {})}</div>`;
 
   const hist = st.history.slice(-history);
   const start = st.history.length - hist.length;
@@ -584,10 +601,10 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   // Newest first. The newest row slides in while its play lands.
   const log = hist.map((h, k) => `<li value="${start + k + 1}" class="${[k === hist.length - 1 && "cur", k === hist.length - 1 && land !== null && "fresh", starts.has(start + k) && "newround"].filter(Boolean).join(" ")}"${k === hist.length - 1 && land !== null ? ` style="--el:${Math.round(land)}ms"` : ""}><span>${esc(name(h.seat))}</span>${h.action === "pass" ? "<em>pass</em>" : `<span class="mini">${cardsHtml(h.action, { small: true })}</span>`}</li>`).reverse().join("");
 
-  // Watching, cards are for looking at: no data-card, so nothing selects them. A hand is drawn in its owner's card sets.
-  const themes = me === you || allMine ? undefined : lobby.seats[me]?.deck ?? {};
+  // Watching, cards are for looking at: no data-card, so nothing selects them. Every hand is drawn in the table's deck.
+  const themes = lobby.deck ?? {};
   const button = (id) => watch ? `<span class="cbtn${gs.has(id) ? " gs" : ""}" style="--i:${myHand.indexOf(id)}" role="img" aria-label="${cardName(id)}">${cardSvg(id, { themes })}</span>`
-    : `<button type="button" class="cbtn${gs.has(id) ? " gs" : ""}" style="--i:${myHand.indexOf(id)}" data-card="${id}" aria-pressed="${selected.has(id)}" aria-label="${cardName(id)}">${cardSvg(id, { selected: selected.has(id) })}</button>`;
+    : `<button type="button" class="cbtn${gs.has(id) ? " gs" : ""}" style="--i:${myHand.indexOf(id)}" data-card="${id}" aria-pressed="${selected.has(id)}" aria-label="${cardName(id)}">${cardSvg(id, { selected: selected.has(id), themes })}</button>`;
   // Big hands split into two overlapping rows on narrow screens (CSS keeps one row when there is room).
   const half = myHand.length >= 14 ? Math.ceil(myHand.length / 2) : myHand.length;
   const rows = [myHand.slice(0, half), myHand.slice(half)].filter((r) => r.length);
@@ -625,14 +642,15 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   // The move clock, on your turn only (a timed table): a bar just above your cards, beside the chat button, that drains to the left as the turn runs out, amber (red near the end). When auto-pass (or "pass every
   // turn") is about to pass for you, your clock never starts: the bar stands full and gray. The bar starts at the share
   // left and a CSS animation drains it from there over the ms left (--l0, --rem), so a redraw restarts it in the same
-  // place; app.js keeps your seconds counting.
+  // place; app.js keeps your seconds counting. The drain only moves things (transform, mobile.css), so a busy frame
+  // can't make it hitch.
   const total = (lobby.moveSecs || 0) * 1000;
   const passing = mine && ((passAll && canPass) || (autoPass && stuck));
   const left = passing ? null : clockLeft;
   const frac = left == null ? 1 : Math.max(0, Math.min(1, left / total));
   const run = left == null ? "" : ` run" style="--l0:${frac.toFixed(4)};--rem:${Math.round(left)}ms`;
   const turnbar = total && mine && ending === null
-    ? `<div class="turnbar${passing ? "" : " mine"}${run}" id="turnclock" data-total="${total}" role="timer" aria-label="Your time left"><i></i><b>${left == null ? "" : Math.ceil(left / 1000)}</b></div>` : "";
+    ? `<div class="turnbar${passing ? "" : " mine"}${run}" id="turnclock" data-total="${total}" role="timer" aria-label="Your time left"><i><u></u></i><span class="tk"><b>${left == null ? "" : Math.ceil(left / 1000)}</b></span></div>` : "";
   // Top bar (the site header is hidden on the table): exit on the left, the logo, settings on the right. A phone held
   // upright also shows the last move under settings, which opens the game stats sheet (wide screens keep the panel).
   const lastH = st.history.at(-1);

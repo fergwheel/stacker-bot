@@ -38,7 +38,7 @@ test("locker: a real tier still grants and opens after refused ones", () => {
   lk.grant("pid-12345678", "rare");
   assert.deepEqual(lk.get("pid-12345678").crates, { common: 1, rare: 1, epic: 0, legendary: 0 });
   const r = lk.open("pid-12345678", "common", () => 0.5);
-  assert.ok(typeof r.item === "string" || r.item === null);
+  assert.ok(Array.isArray(r.items) && r.items.length === 1);
   assert.equal(lk.get("pid-12345678").crates.common, 0);
 });
 

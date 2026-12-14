@@ -146,6 +146,59 @@
 @keyframes bombshake { 0%, 100% { translate: 0 0; } 15% { translate: -7px 3px; } 30% { translate: 6px -4px; } 45% { translate: -5px -2px; } 60% { translate: 4px 3px; } 80% { translate: -2px 1px; } }
 @keyframes blast { from { scale: .2; opacity: 1; } 60% { opacity: .8; } to { scale: 4.5; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .play.fx-crown, .play.fx-bomb, .play.fx-crown .card, .play.fx-crown::before, .play.fx-bomb::before { animation: none !important; } }
+
+/* Rare landings: easter eggs an ordinary play rolls now and then (app.js RARE_FX). Same --el resume as the rest.
+   The spins animate `transform` itself (style.css .play's own, with extra turns), so the play turns about its middle. */
+.play.fx-spin, .play.fx-boomerang, .play.fx-ufo { --d: calc(-1 * var(--el, 0ms)); }
+.play.fx-spin.land { animation: throwspin 1s cubic-bezier(.15,.7,.25,1) both; animation-delay: var(--d); }
+@keyframes throwspin {
+  from { translate: var(--fx) var(--fy); scale: .7; opacity: .6; transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(calc(var(--rot) - 1080deg)); }
+  72% { translate: 0 0; scale: 1.06; opacity: 1; transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(calc(var(--rot) + 9deg)); }
+  86% { scale: .98; transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(calc(var(--rot) - 4deg)); }
+  to { scale: 1; transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(var(--rot)); } }
+/* Boomerang: sails past the middle, out the far side, and curls back in, spinning the whole way. */
+.play.fx-boomerang.land { animation: boomerang 1.5s cubic-bezier(.4,.1,.4,1) both; animation-delay: var(--d); }
+@keyframes boomerang {
+  from { translate: var(--fx) var(--fy); scale: .7; opacity: .6; transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(calc(var(--rot) + 1440deg)); }
+  45% { translate: calc(var(--fx) * -.55 + var(--fy) * .45) calc(var(--fy) * -.55 - var(--fx) * .45); scale: .85; opacity: 1; }
+  to { translate: 0 0; scale: 1; transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(var(--rot)); } }
+/* UFO: a saucer swoops in over the pile, beams the cards down out of thin air, and zips off. The play itself stays
+   put (the saucer and beam hang off it); the cards fade in down the beam. */
+.play.fx-ufo.land { animation: none; }
+.pile .play.fx-ufo.land .card { animation: ufodrop 2.4s ease-out both; animation-delay: var(--d); }
+.play.fx-ufo.land::before, .play.fx-ufo.land::after { position: absolute; left: 50%; pointer-events: none; }
+.play.fx-ufo.land::before { content: ""; top: calc(50% - 92px); bottom: -8px; width: 130px; translate: -50% 0; z-index: -1;
+  transform-origin: 50% 0; clip-path: polygon(41% 0, 59% 0, 100% 100%, 0 100%); border-radius: 0 0 50% 50% / 0 0 14px 14px;
+  background: linear-gradient(rgba(190,255,215,.9), rgba(110,255,180,.22)); animation: ufolight 2.4s linear both; animation-delay: var(--d); }
+.play.fx-ufo.land::after { content: "🛸"; top: 50%; font-size: 60px; line-height: 1; filter: drop-shadow(0 6px 6px rgba(0,0,0,.45));
+  animation: ufofly 2.4s ease-in-out both; animation-delay: var(--d); }
+@keyframes ufofly {
+  0% { opacity: 0; translate: calc(-50% - 230px) calc(-50% - 200px); rotate: -24deg; }
+  8% { opacity: 1; }
+  24% { translate: -50% calc(-50% - 110px); rotate: 5deg; }
+  36% { translate: -50% calc(-50% - 103px); rotate: -3deg; }
+  48% { translate: -50% calc(-50% - 110px); rotate: 3deg; }
+  60% { translate: -50% calc(-50% - 103px); rotate: -2deg; }
+  70% { opacity: 1; translate: -50% calc(-50% - 108px); rotate: 0deg; }
+  100% { opacity: 0; translate: calc(-50% + 280px) calc(-50% - 280px); rotate: 28deg; } }
+@keyframes ufolight { 0%, 24% { opacity: 0; scale: 1 0; } 31% { opacity: .95; scale: 1 1; } 40% { opacity: .65; } 50% { opacity: .95; }
+  64% { opacity: .85; scale: 1 1; } 72%, 100% { opacity: 0; scale: 1 0; } }
+@keyframes ufodrop {
+  0%, 30% { opacity: 0; translate: 0 -64px; scale: .2; filter: brightness(2.4) drop-shadow(0 0 10px #9fffcc); }
+  60% { opacity: 1; translate: 0 -6px; scale: 1; filter: brightness(1.6) drop-shadow(0 0 14px #9fffcc); }
+  70% { translate: 0 0; }
+  to { opacity: 1; translate: 0 0; scale: 1; filter: drop-shadow(0 4px 5px rgba(0,0,0,.5)); } }
+@media (prefers-reduced-motion: reduce) { .play.fx-spin, .play.fx-boomerang, .play.fx-ufo .card, .play.fx-ufo::before, .play.fx-ufo::after { animation: none !important; } .play.fx-ufo::before, .play.fx-ufo::after { display: none; } }
+/* Milk bomb (render.js milkHtml): after the bomber's hop (camera.css fx-hop), a puddle splashes out under the pile and
+   throws a few drops. Times count from the bomb (--el); each piece rests where it ends up. */
+.milk { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: -1; rotate: var(--th); pointer-events: none; }
+.milk .puddle { position: absolute; left: 0; top: 0; width: 31cqw; translate: -50% -50%; animation: puddle .8s cubic-bezier(.2,.8,.3,1) calc(750ms - var(--el)) both; }
+.milk .puddle svg { display: block; width: 100%; height: auto; overflow: visible; }
+@keyframes puddle { from { scale: .1; opacity: 0; } 25% { opacity: 1; } }
+.milk .drop { position: absolute; left: -.6cqw; top: -.6cqw; width: 1.2cqw; height: 1.2cqw; border-radius: 50%; background: #fbfaf4;
+  box-shadow: 0 0 0 .5px rgba(46,44,51,.2); transform: rotate(var(--a)) translateX(var(--r)); animation: drop .5s ease-out calc(800ms - var(--el)) both; }
+@keyframes drop { from { transform: rotate(var(--a)) translateX(2cqw) scale(.3); opacity: 0; } 25% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .milk *, .pod.fx-hop .face { animation: none !important; } }
 .rv-net .rv-ranked { max-height: min(16rem, 40svh); }
 /* Phone notch and home bar (the iOS app draws edge to edge). env() is 0 everywhere else. */
 body { padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(16px + env(safe-area-inset-bottom)) env(safe-area-inset-left); }

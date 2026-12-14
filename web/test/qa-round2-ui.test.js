@@ -20,7 +20,7 @@ const table = (n, cardsLeft, extra = {}, st = {}) => tableHtml({ lobby: lobbyOf(
 // ---- card-count badge ----
 test("cnt pill: .low only at 1 or 2 cards; none at 0 / when out", () => {
   const html = table(4, [13, 2, 1, 3]);
-  const cnts = [...html.matchAll(/<span class="cnt( low)?" title="(\d+) cards? left">(\d+)<\/span>/g)].map((m) => [m[3], !!m[1], m[2]]);
+  const cnts = [...html.matchAll(/<span class="cnt( low)?" title="(\d+) cards? left"><i class="cb"[^>]*>[\s\S]*?<\/i>(\d+)<\/span>/g)].map((m) => [m[3], !!m[1], m[2]]);
   assert.deepEqual(cnts, [["13", false, "13"], ["2", true, "2"], ["1", true, "1"], ["3", false, "3"]]);
   assert.match(html, /title="1 card left"/, "singular title");
   const out = table(4, [13, 0, 5, 5], {}, { finishOrder: [1] });
