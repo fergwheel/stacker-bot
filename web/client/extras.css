@@ -444,3 +444,10 @@ body::before { content: ""; position: fixed; z-index: 1000; top: 0; left: 0; rig
   .profilepage .pmain > .actions { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 20px; }
 }
 @media (min-width: 861px) { body:has(.profilepage) #screen { max-width: min(100vw, 94rem); padding-left: clamp(16px, 3vw, 48px); padding-right: clamp(16px, 3vw, 48px); } }
+
+/* Your avatar as a round badge: beside the Profile heading and the name on the home Profile tab; opens the Locker. */
+.pbadge { display: inline-block; flex: none; width: 52px; height: 52px; padding: 4px; margin-right: 10px; vertical-align: middle; border-radius: 50%;
+  background: var(--field); box-shadow: inset 0 0 0 2px var(--amber); transition: transform .12s; }
+.pbadge:hover { transform: scale(1.06); }
+.pbadge svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }
+.pbadge.small { width: 40px; height: 40px; padding: 3px; margin-right: .5rem; }

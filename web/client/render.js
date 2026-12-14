@@ -302,7 +302,7 @@ function valueHtml(v) {
   const note = left > 0 ? `<p class="aside">Value score shows after ${left} more choice${left === 1 ? "" : "s"}.</p>` : "";
   return `<div class="pstats vstats"><div><b>${score}</b><span>Value score ${help}</span></div>${stat(lost, "Given up a choice")}${stat(moves, "Choices")}</div>${note}${pop}`;
 }
-function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait = "3-5", pending, banner, err, board, profile, friends, openRow, myTable }) {
+function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait = "3-5", pending, banner, err, board, profile, look, friends, openRow, myTable }) {
   const seg = [3, 4, 5, 6, 7, 8].map((n) => `<label><input type="radio" name="numPlayers" value="${n}"${n === numPlayers ? " checked" : ""}><span>${n}</span></label>`).join("");
   const decks = [1, 2].map((d) => `<label><input type="radio" name="numDecks" value="${d}"${d === numDecks ? " checked" : ""}><span>${d} deck${d > 1 ? "s" : ""}</span></label>`).join("");
   const top = (board ?? []).slice(0, 5);
@@ -323,7 +323,7 @@ function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait
         : `<p class="empty">No ranked matches yet.</p>`}
 <div class="actions start"><a class="btn ghost" href="#leaderboard">Full leaderboard</a></div>`,
     profile: profile === undefined ? `<p class="aside">Loading…</p>`
-      : `<p class="pname">${esc(profile.name ?? name ?? "") || "You"}${profile.rating === null ? ' <span class="tag">unranked</span>' : ""}</p>${statsHtml(profile)}
+      : `<p class="pname">${badge(look, "small")}${esc(profile.name ?? name ?? "") || "You"}${profile.rating === null ? ' <span class="tag">unranked</span>' : ""}</p>${statsHtml(profile)}
 ${profile.recent.length ? `<ol class="recent">${profile.recent.slice(0, 2).map(recentLi).join("")}</ol>` : ""}
 <div class="actions start"><a class="btn ghost" href="#profile">Full profile</a><a class="btn ghost" href="#locker">Locker</a><a class="btn ghost" href="#games">Past games</a></div>`,
     learn: `<div class="learn"><a href="#howto"><b>How to play</b><span>The rules in seven short steps, with real cards.</span></a>
@@ -357,7 +357,9 @@ export function homeHtml({ tab = "play", from, fresh = false, ...form }) {
 
 // Profile page: everything the Profile tab shortens, plus the player code (the only way to move between browsers).
 // pid null: someone else's page, opened from the leaderboard; no player code, and "they" instead of "you".
-export function profileHtml(p, pid, codeErr = "", saved = null) {
+// Your avatar as a round badge, linking to the Locker to change it (yours only: other players' looks aren't sent).
+const badge = (look, cls = "") => `<a class="pbadge${cls ? ` ${cls}` : ""}" href="#locker" aria-label="Your look: change it in the Locker">${avatarSvg(look)}</a>`;
+export function profileHtml(p, pid, codeErr = "", saved = null, look = null) {
   const you = pid !== null;
   const body = p === undefined ? `<p class="aside">Loading…</p>`
     : p.missing ? `<p class="aside">No ranked player goes by that name.</p>`
@@ -367,7 +369,7 @@ export function profileHtml(p, pid, codeErr = "", saved = null) {
     ? `<a class="btn ghost" href="#">Home</a><a class="btn" href="#locker">Locker</a><a class="btn ghost" href="#games">Past games</a><a class="btn ghost" href="#leaderboard">Leaderboard</a>`
     : `<a class="btn ghost" href="#">Home</a><a class="btn ghost" href="#leaderboard">Leaderboard</a><a class="btn ghost" href="#profile">You</a>`;
   // Laptop: the page spans the screen, the main panel splits stats | matches, your settings sit in a side column (extras.css).
-  const panel = `<div class="narrow profilepage${you ? " you" : ""}"><section class="panel pmain"><h2>${you ? "Profile" : "Player"}</h2><div class="pgrid">${body}</div><div class="actions start">${nav}</div></section>`;
+  const panel = `<div class="narrow profilepage${you ? " you" : ""}"><section class="panel pmain"><h2>${you ? `${badge(look)}Profile` : "Player"}</h2><div class="pgrid">${body}</div><div class="actions start">${nav}</div></section>`;
   if (!you) return panel + `</div>`;
   const ok = (what) => (saved === what ? ` <span class="aside">Saved</span>` : "");
   const edit = `
