@@ -18,8 +18,9 @@ html:root .ring .pod .ct { display: none; }
 .pod .cnt { position: absolute; right: calc(100% + 6px); top: 50%; translate: 0 -50%; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px 0 7px;
   box-sizing: border-box; border-radius: 999px; background: rgb(18, 18, 24); box-shadow: inset 0 0 0 1.5px var(--field-line), 0 2px 6px rgba(0, 0, 0, .45);
   color: var(--amber); font: 800 1rem/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* a tiny card back before the number, so it reads as "cards left" */
-.pod .cnt::before { content: ""; flex: none; width: 9px; height: 13px; border-radius: 2px; border: 1.5px solid #f2ede4; background: linear-gradient(135deg, #b5473a, #6e231c); }
+/* a tiny card back before the number (the table deck's), so it reads as "cards left" */
+.pod .cnt .cb { flex: none; width: 9px; height: 13px; }
+.pod :is(.fan i, .cnt .cb) > .card { width: 100%; height: 100%; }
 .pod .cnt.low { color: var(--error); box-shadow: inset 0 0 0 1.5px var(--error), 0 2px 6px rgba(0, 0, 0, .45); } /* one or two cards left */
 .pod.right .cnt { right: auto; left: calc(100% + 5px); } /* seats on the right side: the chip goes on the outside */
 html:root .ring .pod:is(.passed:not(.turn), .out) { opacity: .85; } /* the avatar shows it now */
@@ -34,8 +35,8 @@ html:root .ring .pod.turn .av::after { content: ""; position: absolute; z-index:
 
 /* the cards they hold, fanned in front of the chest (one per card, up to 13) */
 .pod .fan { position: absolute; left: 50%; bottom: -5px; width: 0; height: 0; pointer-events: none; }
-.pod .fan i { position: absolute; left: -6px; bottom: 0; width: 12px; height: 17px; border-radius: 2px; border: 1px solid #f2ede4;
-  background: linear-gradient(135deg, #b5473a, #6e231c); box-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+/* each is the table deck's own back (cards-svg.js cardBackSvg), in your background's colours */
+.pod .fan i { position: absolute; left: -6px; bottom: 0; width: 12px; height: 17px; border-radius: 2px; box-shadow: 0 1px 2px rgba(0, 0, 0, .45);
   transform-origin: 50% 190%; rotate: calc(var(--j) * 5deg); translate: calc(var(--j) * 1.6px) 0; }
 
 /* typing a message: a bubble of dots, head tilted */
@@ -128,7 +129,7 @@ html.fx-table-back .ring > .disc, html.fx-table-back .ring .pile { animation: ta
   .pod .typing { right: -14px; padding: 4px 6px; }
   /* phones: the chip goes on the inside, toward the table centre, so the edge seats keep it on screen */
   .pod .cnt { height: 24px; padding: 0 7px 0 6px; gap: 4px; font-size: .95rem; right: auto; left: calc(100% + 3px); }
-  .pod .cnt::before { width: 7px; height: 11px; }
+  .pod .cnt .cb { width: 7px; height: 11px; }
   .pod.right .cnt { left: auto; right: calc(100% + 3px); }
 }
 @media (prefers-reduced-motion: reduce) { .pod .face, .pod .fan, .pod .typing i, html:root .ring .pod.turn .av::after { animation: none !important; } }

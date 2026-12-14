@@ -71,20 +71,22 @@ const seatMenu = (i, m) => `<div class="seatmenu"><button type="button" data-act
 // Camera views only (camera.css): avatar (a key, or null for an open chair; undefined draws none; avatars.js
 // picks it), fan (cards held in front, null for none), count (cards left, on a chip to the avatar's left;
 // it stands in for the line under the name), out (gone out: stands back from the table), fx ({ kind: "play" | "pass" | "out", el }: a one-off
-// move animation, el ms in), typing (a typing bubble). Every animation resumes mid-way on a re-render (negative delays).
+// move animation, el ms in), typing (a typing bubble), back (the table's deck, whose back the held cards show). Every
+// animation resumes mid-way on a re-render (negative delays).
 const FAN_MAX = 13;
-function avatarHtml({ i, avatar, fan, typing, count, frame }) {
+function avatarHtml({ i, avatar, fan, typing, count, frame, back = null }) {
   if (avatar === undefined) return "";
   // frame: a season top-3 finish ("gold" | "silver" | "bronze", server board.frameOf) rings the face.
   const face = `<span class="face${frame ? ` frame-${frame}` : ""}">${avatarSvg(avatar)}</span>`;
   const k = Math.min(fan ?? 0, FAN_MAX);
-  const cards = k ? `<span class="fan" aria-hidden="true">${Array.from({ length: k }, (_, j) => `<i style="--j:${(j - (k - 1) / 2).toFixed(1)}"></i>`).join("")}</span>` : "";
+  const cb = k || count ? cardBackSvg(back) : "";
+  const cards = k ? `<span class="fan" aria-hidden="true">${Array.from({ length: k }, (_, j) => `<i style="--j:${(j - (k - 1) / 2).toFixed(1)}">${cb}</i>`).join("")}</span>` : "";
   const dots = typing ? `<span class="typing" aria-label="typing"><i></i><i></i><i></i></span>` : "";
-  const chip = count ? `<span class="cnt${count <= 2 ? " low" : ""}" title="${count} card${count === 1 ? "" : "s"} left">${count}</span>` : "";
+  const chip = count ? `<span class="cnt${count <= 2 ? " low" : ""}" title="${count} card${count === 1 ? "" : "s"} left"><i class="cb" aria-hidden="true">${cb}</i>${count}</span>` : "";
   return `${face}${cards}${dots}${chip}`;
 }
 
-function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap = false, menu = null, avatar, fan = null, fx = null, typing = false, count = null, out = false, frame = null }) {
+function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap = false, menu = null, avatar, fan = null, fx = null, typing = false, count = null, out = false, frame = null, deckBack = null }) {
   const away = out && camOn() ? 7 : 0;
   const [x, y, sc] = pos(d, n, away);
   // Just gone out: the step back starts from the old spot (camera.css "stepaway").
@@ -94,7 +96,7 @@ function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap 
   const now = Math.round(globalThis.performance?.now() ?? 0);
   const more = [fx && `fx-${fx.kind}`, typing && "typing", emote && "talking", x > 55 && "right"].filter(Boolean).map((c) => " " + c).join("");
   const vars = `;--ph:-${(now + i * 730) % 3200}ms${fx ? `;--fel:-${Math.round(fx.el)}ms` : ""}${emote ? `;--tel:-${Math.round(emote.el)}ms` : ""}${back}`;
-  return `<div class="pod ${cls}${more}" data-seat="${i}" data-pod="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${sc.toFixed(3)}${vars}"><div class="av"><span class="num" aria-hidden="true">${plaque(i)}</span>${avatarHtml({ i, avatar, fan, typing, count, frame })}</div>` +
+  return `<div class="pod ${cls}${more}" data-seat="${i}" data-pod="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${sc.toFixed(3)}${vars}"><div class="av"><span class="num" aria-hidden="true">${plaque(i)}</span>${avatarHtml({ i, avatar, fan, typing, count, frame, back: deckBack })}</div>` +
     `${nm}${sub ? `<span class="ct">${esc(sub)}</span>` : ""}<span class="st">${esc(status)}</span>${control}${menu ? seatMenu(i, menu) : ""}${emote ? emoteHtml(emote, x) : ""}</div>`;
 }
 // A rating's rank as a chip: tier colour, "Gold II". Unranked under 5 rated matches.
@@ -569,6 +571,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const myHand = groups.flat();
   const gs = new Set(groups.slice(1).map((g) => g[0]));
   const avs = tableAvatars(lobby.seats);
+  const back = deckOf(lobby.deck); // the table's deck: the back of every face-down card there (null: classic)
   const pods = lobby.seats.map((s, i) => {
     const place = st.finishOrder.indexOf(i);
     const turn = st.turn === i;
@@ -579,12 +582,11 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     const left = st.cardsLeft[i];
     return pod({ i, d: (i - me + n) % n, n, name: name(i), sub: `${s.kind === "bot" ? "bot · " : ""}${left} card${left === 1 ? "" : "s"}`, status, cls, emote: emotes[i], tap: s.kind !== "open" && i !== you, menu: menu?.seat === i ? menu : null,
       avatar: avs[i], frame: lobby.seats[i].frame, fan: i === me || place >= 0 ? null : left, fx: fx[i] ?? null, typing: typing.has(i),
-      count: place >= 0 ? null : left, out: place >= 0 });
+      count: place >= 0 ? null : left, out: place >= 0, deckBack: back });
   }).join("");
   const plays = pile.length ? pile : st.table ? [{ seat: st.tableSeat, cards: st.table.cards }] : [];
   const what = st.table ? describePlay(st.table.cards, st.table.pattern) : "";
   // Deal: card backs fly from a deck in the middle to every seat, then your hand lands one card at a time.
-  const back = deckOf(lobby.deck); // the table's deck: its back's pattern (null: classic)
   const el = dealt === null ? "" : `--el:${Math.round(dealt)}ms`;
   const flies = dealt === null ? "" : lobby.seats.map((_, i) => {
     const [x, y] = flat((i - me + n) % n, n);

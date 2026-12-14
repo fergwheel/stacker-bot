@@ -13,8 +13,8 @@ const n = 4;
 const seats = [{ kind: "human", name: "Me" }, { kind: "human", name: "Ann" }, { kind: "bot", name: "" }, { kind: "human", name: "Bo" }].map((s) => ({ connected: true, agent: null, ...s }));
 const lobby = (deck) => ({ code: "ABCD", phase: "hand", host: 1, numPlayers: n, numDecks: 1, target: 6, moveSecs: 0, botWait: "1", rated: false, scores: Array(n).fill(0), deck, seats });
 const st = { seat: 0, turn: 0, hand: [89, 17], hands: null, table: { cards: [65], pattern: { kind: "single" } }, tableSeat: 0, finishOrder: [], passed: Array(n).fill(false), cardsLeft: [2, 3, 3, 3], history: [], timeLeft: null, numDecks: 1 };
-// Each card's id → its deck ("" for the classic face).
-const sets = (html) => Object.fromEntries(html.split('<svg class="card ').slice(1).map((c) => [c.match(/data-card="(\d+)"/)[1], c.match(/^[^>]*>(?:(?!<svg class="card )[\s\S])*?class="art art-(\w+)[ "]/)?.[1] ?? ""]));
+// Each face-up card's id → its deck ("" for the classic face); face-down backs (the others' fans) are skipped.
+const sets = (html) => Object.fromEntries(html.split('<svg class="card ').slice(1).filter((c) => !c.startsWith("back")).map((c) => [c.match(/data-card="(\d+)"/)[1], c.match(/^[^>]*>(?:(?!<svg class="card )[\s\S])*?class="art art-(\w+)[ "]/)?.[1] ?? ""]));
 // K♠ 81 by Ann (the host), Q♠ 73 by a bot, J♠ 65 by you; A♠ 89 in your hand; 17 (a 5) is a number card.
 const pile = [{ seat: 1, cards: [81] }, { seat: 2, cards: [73] }, { seat: 0, cards: [65] }];
 

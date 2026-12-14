@@ -119,6 +119,16 @@ test("card backs follow the deck: classic diamonds, CMS rings, Places contours, 
   const backs = dealing.split('<svg class="card back"').slice(1);
   assert.ok(backs.length >= 3);
   assert.ok(backs.every((b) => b.includes('href="#ca-spots"')), "the deal's backs are the table's deck");
+  // the cards the others hold (the fans) and the cards-left chips show it too, at every point of the hand
+  const playing = tableHtml({ lobby, st, selected: new Set(), canPlay: true, canPass: false, pile: [] });
+  const fans = playing.match(/<span class="fan"[\s\S]*?<\/span>/g) ?? [];
+  assert.equal(fans.length, 3, "one fan per other seat");
+  for (const f of fans) assert.ok(f.split("<i ").slice(1).every((c) => c.includes('class="card back"') && c.includes('href="#ca-spots"')), "every held card is the deck's back");
+  const chips = playing.match(/<span class="cnt[^"]*"[^>]*><i class="cb"[^>]*>[\s\S]*?<\/i>/g) ?? [];
+  assert.equal(chips.length, 4);
+  assert.ok(chips.every((c) => c.includes('href="#ca-spots"')));
+  const plain = tableHtml({ lobby: { ...lobby, deck: null }, st, selected: new Set(), canPlay: true, canPass: false, pile: [] });
+  assert.ok(plain.includes('<path d="M-80 4L-4 80') && !plain.includes("ca-spots"), "a classic table: diamond backs");
 });
 
 // catches: the drain going back to animating width/left (layout every frame: the stutter), or the clock's timer

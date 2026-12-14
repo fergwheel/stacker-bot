@@ -76,7 +76,13 @@ export function cardSvg(id, { selected = false, dim = false, small = false, them
 // fullBack), the classic deck's a diamond grid. The colours follow your background theme (.back-fill, --back-ink in
 // skins.css). theme: the deck's theme key, or null for classic.
 const DIAMONDS = `<path d="${Array.from({ length: 21 }, (_, i) => { const x = -80 + i * 7; return `M${x} 4L${x + 76} 80M${x + 76} 4L${x} 80`; }).join("")}"/>`;
-export const cardBackSvg = (theme = null) =>
+const BACKS = new Map(); // theme → markup: a table draws dozens of backs on every redraw
+export const cardBackSvg = (theme = null) => {
+  const key = isFullArt(theme) ? theme : null;
+  if (!BACKS.has(key)) BACKS.set(key, backSvg(key));
+  return BACKS.get(key);
+};
+const backSvg = (theme) =>
   `<svg class="card back" viewBox="0 0 60 84" role="img" aria-label="face-down card"><defs><clipPath id="cb-in"><rect x="4" y="4" width="52" height="76" rx="3"/></clipPath></defs>` +
   `<rect class="cf" x=".6" y=".6" width="58.8" height="82.8" rx="5"/><rect x="4" y="4" width="52" height="76" rx="3" class="back-fill"/>` +
   `<g class="back-pat" clip-path="url(#cb-in)">${fullBack(theme) || DIAMONDS}</g><rect class="back-rim" x="4" y="4" width="52" height="76" rx="3"/></svg>`;
