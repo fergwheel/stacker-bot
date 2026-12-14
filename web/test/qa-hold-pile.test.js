@@ -12,7 +12,8 @@ const lobby = { code: "ABCD", phase: "hand", host: 0, numPlayers: n, numDecks: 1
 const st = (table, tableSeat) => ({ seat: 0, turn: 0, hand: [17, 33], hands: null, table, tableSeat, finishOrder: [], passed: Array(n).fill(false), cardsLeft: [2, 3, 3, 3],
   history: [], timeLeft: null, numDecks: 1 });
 const args = { lobby, selected: new Set(), canPlay: true, canPass: false };
-const pileOf = (html) => html.match(/<div class="pile">([\s\S]*?)<\/div><div class="caption">/)[1];
+// The pile: each play is a <div class="play …"> inside <div class="pile">; the felt ends right after it.
+const pileOf = (html) => html.match(/<div class="pile">((?:<div class="play[^"]*"[^>]*>[\s\S]*?<\/svg><\/div>)*)/)[1];
 const cards = (html) => [...pileOf(html).matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]);
 
 test("held pile: table null + non-empty pile still draws the held plays", () => {

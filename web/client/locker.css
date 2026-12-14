@@ -1,0 +1,82 @@
+/* Locker (#locker, locker.js): avatar builder, skins, card sets, crates; the crate opening overlay; the crate note. */
+:root { --r-free: #6d6a70; --r-common: #9aa4b1; --r-rare: #4b7bff; --r-epic: #9b5cff; --r-legendary: #e4ae39; }
+.r-free { --rc: var(--r-free); } .r-common { --rc: var(--r-common); } .r-rare { --rc: var(--r-rare); } .r-epic { --rc: var(--r-epic); } .r-legendary { --rc: var(--r-legendary); }
+
+.locker { max-width: 860px; margin: 0 auto; }
+.lkhead { display: flex; gap: 18px; align-items: center; margin-bottom: 14px; }
+.lkstage { flex: none; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 40%, rgba(220, 164, 87, .22), transparent 70%), var(--field); box-shadow: inset 0 0 0 2px var(--field-line); }
+.lkbig { width: 112px; height: 112px; overflow: visible; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); }
+.lkmeta h2 { margin-bottom: .2rem; }
+.lkmeta .actions { margin-top: .6rem; }
+
+.lktabs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 -18px 14px; padding: 0 6px; border-bottom: 1px solid var(--line); }
+.lktabs button { min-height: 48px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--mute); cursor: pointer;
+  font: 800 1rem var(--display); text-transform: uppercase; letter-spacing: .08em; }
+.lktabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--amber); }
+.lkbadge { display: inline-grid; place-items: center; min-width: 1.3em; height: 1.3em; padding: 0 .3em; border-radius: 1em; background: #d6453d; color: #fff; font-size: .75rem; letter-spacing: 0; }
+
+.lkslots { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.lkslots button { min-height: 36px; padding: .3rem .75rem; border-radius: 999px; border: 2px solid var(--field-line); background: var(--field); color: var(--mute); cursor: pointer; font: 600 .85rem inherit; }
+.lkslots button[aria-pressed="true"] { color: #fff; background: var(--door); border-color: var(--door-hi); }
+.lkslots button.redsuit[aria-pressed="false"] { color: #e07a70; }
+
+.lkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.lkgrid.small { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
+.lktile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 6px; cursor: pointer; color: var(--ink);
+  background: var(--field); border: 2px solid var(--field-line); border-bottom: 4px solid var(--rc, var(--field-line)); border-radius: 6px; font: inherit; transition: transform .12s, border-color .12s; }
+.lktile:hover { transform: translateY(-2px); }
+.lktile.on { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber), 0 6px 16px rgba(0, 0, 0, .3); border-bottom-color: var(--rc, var(--amber)); }
+.lktile.locked .lkic { filter: grayscale(.9) brightness(.55); }
+.lktile.locked .lkname { color: var(--mute); }
+.lkic { display: grid; place-items: center; width: 100%; height: 64px; }
+.lkgrid.small .lkic { height: 44px; }
+.lkic > svg:not(.card) { width: 64px; height: 64px; overflow: hidden; border-radius: 4px; }
+.lkgrid.small .lkic > svg:not(.card) { width: 44px; height: 44px; }
+.lkic .card { --cw: 44px; }
+.lkname { font-size: .74rem; line-height: 1.15; text-align: center; }
+.lklock { position: absolute; top: 4px; right: 5px; font-size: .75rem; opacity: .85; }
+
+.lkhand { display: flex; justify-content: center; margin: 8px 0 10px; cursor: pointer; --cw: clamp(3.6rem, 15vw, 5.2rem); }
+.lkhand .card + .card { margin-left: calc(var(--cw) * -.28); }
+.lkhand .card { filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .4)); }
+
+.lkcrate { display: flex; gap: 16px; align-items: center; padding: 12px; margin-bottom: 12px; border-radius: 8px; background: var(--field); box-shadow: inset 0 0 0 2px var(--field-line); }
+.lkcrate.t-win { box-shadow: inset 0 0 0 2px rgba(228, 174, 57, .5); }
+.lkbox { flex: none; width: 84px; }
+.lkbox svg { width: 100%; display: block; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .4)); }
+.lkcount { color: var(--mute); }
+.lkodds { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .74rem; margin: .3rem 0 .6rem; }
+.lkodds span { color: var(--rc); }
+
+@media (max-width: 560px) {
+  .lkhead { gap: 12px; } .lkstage { width: 96px; height: 96px; } .lkbig { width: 82px; height: 82px; }
+  .lktabs { margin: 0 -14px 12px; } .lktabs button { font-size: .9rem; }
+  .lkgrid { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
+}
+
+/* Crate opening: a reel of tiles slows to a stop under the centre line. */
+.crateview { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(10, 10, 14, .88); }
+.crateview[hidden] { display: none; }
+.cvbox { width: min(760px, 100%); min-width: 0; padding: 18px; text-align: center; background: var(--panel); border-top: 3px solid var(--amber); border-radius: 4px 4px 10px 10px; }
+.cvreel { position: relative; height: 148px; margin: 12px -6px; overflow: hidden; border-radius: 6px; background: rgba(0, 0, 0, .35);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.cvstrip { display: flex; height: 100%; align-items: center; will-change: transform; }
+.cvtile { flex: none; width: 104px; height: 124px; margin: 0 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 6px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .05), color-mix(in srgb, var(--rc) 28%, transparent)); border-bottom: 4px solid var(--rc); }
+.cvtile .lkic { height: 72px; } .cvtile .lkic > svg:not(.card) { width: 72px; height: 72px; } .cvtile .card { --cw: 48px; }
+.cvtile.won { animation: cvwon .6s ease-out both; box-shadow: 0 0 0 2px var(--rc), 0 0 28px var(--rc); }
+.cvline { position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+.cvwon { margin: 6px 0 12px; animation: cvpop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.cvwon .kick { color: var(--rc); margin: 0; }
+.cvwon b { display: block; font: 900 2rem var(--display); color: var(--rc); text-transform: uppercase; letter-spacing: .04em; }
+@keyframes cvwon { 0% { transform: scale(1); } 50% { transform: scale(1.12); } 100% { transform: scale(1.06); } }
+@keyframes cvpop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* After a match: the crate you earned, linking to the Locker. */
+.cratenote { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 55; transform: translateX(-50%); display: flex; gap: 10px; align-items: center;
+  padding: 8px 16px 8px 8px; border-radius: 10px; background: var(--panel); box-shadow: 0 0 0 2px var(--amber), 0 12px 30px rgba(0, 0, 0, .5); color: var(--ink); text-decoration: none;
+  animation: cvpop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.cratenote[hidden] { display: none; }
+.cratenote .lkbox { width: 48px; }
+@media (prefers-reduced-motion: reduce) { .cvtile.won, .cvwon, .cratenote { animation: none; } }

@@ -1,0 +1,378 @@
+/* The table screen's layout (bar on top, hand and buttons at the bottom; a phone held upright moves the stats into
+   a sheet), plus the premove row, hold-to-pass, the sort button's label, card throwing, and the sheets. */
+
+/* Sort says the order the hand is in */
+.sortbtn span { margin-right: .35em; font-family: system-ui, sans-serif; font-weight: 400; }
+
+/* Hold Pass (off your turn): a fill sweeps across while you hold it */
+.btn.holdpass { position: relative; overflow: hidden; isolation: isolate; }
+.btn.holdpass small { margin-left: .4em; font-size: .62em; letter-spacing: .1em; opacity: .6; }
+.btn.holdpass .fill { position: absolute; inset: 0; z-index: -1; background: var(--amber); opacity: .35; transform: scaleX(0); transform-origin: left; }
+.btn.holdpass.holding .fill { animation: holdfill 650ms linear calc(-1 * var(--hel, 0ms)) forwards; }
+@keyframes holdfill { to { transform: scaleX(1); } }
+
+/* Premoves: one row above the hand, oldest on the left; each new one lands on the right */
+.premoves { justify-content: flex-start; flex-wrap: nowrap; align-items: center; gap: .45rem; overflow-x: auto; scrollbar-width: none; opacity: 1;
+  margin: .3rem 0 -.6rem; padding: 4px 2px; position: relative; z-index: 1; }
+.premoves::-webkit-scrollbar { display: none; }
+.premoves .pm { flex: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.premoves .pm.new { animation: pmin .25s ease-out calc(-1 * var(--pmel, 0ms)) both; } /* no chip box: just the number and the cards */
+.premoves .pm small { font-weight: 800; opacity: .75; }
+.premoves .pm.pass em { font: 800 .8rem var(--display); letter-spacing: .1em; text-transform: uppercase; font-style: normal; padding: 0 .3rem; color: var(--mute); }
+.premoves .pmx { flex: none; width: 30px; height: 30px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: transparent; color: var(--mute); box-shadow: inset 0 0 0 1.5px var(--ghost-line); font-size: .8rem; }
+@keyframes pmin { from { opacity: 0; transform: translateX(-10px) scale(.9); } }
+
+/* Throwing picked cards: they follow the pointer; above the hand they say what letting go does */
+.throwghost { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; }
+.throwghost .stack { display: flex; translate: -50% -75%; filter: drop-shadow(0 12px 16px rgba(0, 0, 0, .45)); transition: filter .15s, scale .15s; }
+.throwghost .stack svg { width: 58px; height: auto; flex: none; }
+.throwghost .stack svg + svg { margin-left: -34px; }
+.throwghost b { position: absolute; left: 0; bottom: calc(75% + 54px); translate: -50% 0; white-space: nowrap; padding: .15rem .6rem; border-radius: 999px;
+  font: 800 .85rem var(--display); letter-spacing: .1em; text-transform: uppercase; background: var(--panel); color: var(--ink); }
+.throwghost b:empty { display: none; }
+.throwghost.ready .stack { scale: 1.08; filter: drop-shadow(0 0 10px var(--amber)) drop-shadow(0 12px 16px rgba(0, 0, 0, .45)); }
+.throwghost.ready b { background: var(--amber); color: #2e2c33; }
+.throwghost.bad .stack { opacity: .6; }
+.throwghost.bad b { color: var(--error); }
+#screen.throwing .hand .cbtn[aria-pressed="true"] { opacity: .2; }
+
+/* Sheets (settings, game stats): drop from the top, over a dimmed table */
+.sheetwrap { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: flex-start; background: rgba(0, 0, 0, .45); animation: sheetfade .18s ease-out; }
+.sheet { position: relative; width: min(100%, 30rem); max-height: 86svh; overflow-y: auto; overscroll-behavior: contain; padding: calc(16px + env(safe-area-inset-top)) 18px 20px;
+  border-radius: 0 0 16px 16px; background: var(--bg); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); border-bottom: 3px solid var(--door); animation: sheetin .24s cubic-bezier(.2, .8, .3, 1); }
+.sheet::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--panel); }
+.sheet h3 { margin: 0 44px 10px 0; }
+.sheet h4 { margin: 16px 0 6px; font: 800 .78rem var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--mute); }
+.sheetx { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--field); font-size: 1rem; }
+.sheet .log { max-height: 15rem; overflow-y: auto; }
+.segrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.segrow button { min-height: 36px; padding: .3rem .8rem; border-radius: 999px; border: 0; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); font-size: .85rem; }
+.segrow button[aria-pressed="true"] { background: var(--amber); color: #2e2c33; box-shadow: none; font-weight: 700; }
+.tog { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: .92rem; cursor: pointer; }
+.tog input { position: absolute; opacity: 0; pointer-events: none; }
+.tog i { flex: none; position: relative; width: 44px; height: 26px; border-radius: 999px; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); transition: background .15s; }
+.tog i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--mute); transition: translate .15s, background .15s; }
+.tog input:checked + i { background: var(--amber); }
+.tog input:checked + i::after { translate: 18px 0; background: #fff; }
+.tog input:focus-visible + i { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Re-renders resume the open animation (--shel: ms since it opened) rather than replaying it. */
+.sheetwrap[style], .sheetwrap[style] .sheet { animation-delay: calc(-1 * var(--shel, 0ms)); }
+@keyframes sheetfade { from { background: transparent; } }
+@keyframes sheetin { from { transform: translateY(-100%); } }
+
+/* The table screen, every size: the site header gives way to an exit / logo / settings bar; the table on top, then
+   everything you touch at the bottom (premoves and chat, hand, buttons). Wide screens keep the stats panel on the
+   right; a phone held upright moves it into a sheet behind the last-move bar. */
+body:has(.tablegrid) { padding-bottom: 0; }
+body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid .actions .autopass, .tablecol .ring .emotebtn { display: none; }
+.mbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 0 12px; position: relative; z-index: 3; }
+.mexit, .mgear { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 40px; border: 0; border-radius: 999px; background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px var(--ghost-line); font: 800 .9rem var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.mexit { padding: 0 .9rem 0 .7rem; } .mexit span { font-size: 1.4rem; line-height: 0; margin-top: -2px; }
+.mgear { width: 40px; padding: 0; } .mgear svg { width: 22px; height: 22px; }
+.mbrand { position: absolute; left: 50%; top: calc(8px + env(safe-area-inset-top)); height: 40px; translate: -50% 0; display: flex; align-items: center; gap: .4rem; pointer-events: none; }
+.mbrand svg { width: 34px; height: 34px; } .mbrand .wordmark { font-size: 1.9rem; }
+.mstat { position: absolute; left: 50%; top: calc(50px + env(safe-area-inset-top)); translate: -50% 0; font-size: .75rem; color: var(--amber); white-space: nowrap; }
+.mright { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; min-width: 0; }
+.mlast { display: none; }
+.handtop { display: flex; align-items: flex-end; gap: 8px; min-height: 42px; margin-bottom: -16px; position: relative; z-index: 2; }
+.handtop .premoves { flex: 1 1 auto; min-width: 0; margin: 0; }
+.mchat { display: inline-flex; align-items: center; justify-content: center; flex: none; margin-left: auto; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ghost-line), 0 3px 8px rgba(0, 0, 0, .18); }
+.mchat svg { width: 23px; height: 23px; }
+/* the table's chat button (the lobby's, and the desktop table's) wears the same chat bubble, round and quiet */
+html:root .emotebtn { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 0;
+  background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ghost-line), 0 3px 8px rgba(0, 0, 0, .18); }
+html:root .emotebtn svg { width: 23px; height: 23px; }
+.tablecol { display: flex; flex-direction: column; min-height: calc(100svh - 64px - env(safe-area-inset-top)); }
+/* the table takes the height left over above the hand: ring height = width / --ar, so width = that height × --ar */
+.tablecol .ring { width: min(100%, 860px, max(320px, calc((100svh - 318px) * var(--ar, 1)))); } /* 318: the bars, the clock, the hand and the buttons */
+@media (min-width: 1300px) { body:has(.tablegrid) #screen { max-width: min(100vw, 88rem); } } /* big screens: room for a bigger table */
+/* the status line under the table is for screen readers only now; the turn clock is the bar on the left */
+.tablecol > .note { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tablecol > .handtop { margin-top: auto; }
+/* The move clock: a bar across the table column, between your seat and the premove row, that drains to the left. It
+   floats in the free space there (auto margins); the clear border keeps room for the seconds pill when there's none. */
+.tablecol > .turnbar { position: relative; flex: none; box-sizing: content-box; height: 18px; margin: auto 8px; border: 8px solid transparent;
+  border-inline-width: 0; border-radius: 9px; pointer-events: none;
+  background: linear-gradient(rgba(0, 0, 0, .34), rgba(0, 0, 0, .16)) content-box; box-shadow: inset 0 0 0 1px var(--field-line); }
+.tablecol:has(> .turnbar) > .handtop { margin-top: 0; }
+/* the fill: a rounded rectangle with diagonal stripes, shrinking toward the left (by width, so the corners keep their shape).
+   Your turn: amber, glowing, stripes sliding; red when time is low. Anyone else's: the same bar in a quiet gray. */
+.turnbar i { position: absolute; left: 0; top: 0; bottom: 0; width: max(18px, calc(var(--left, 1) * 100%)); border-radius: 7px;
+  background-color: var(--mute); opacity: .5; transition: background-color .3s, opacity .3s;
+  background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .22) 0 7px, rgba(255, 255, 255, 0) 7px 14px),
+    linear-gradient(rgba(255, 255, 255, .25), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .12)); background-size: 19.8px 19.8px, auto; }
+.turnbar.mine i { background-color: var(--amber); opacity: 1; box-shadow: 0 0 12px color-mix(in srgb, var(--amber) 55%, transparent);
+  animation: stripes 1s linear infinite; }
+.turnbar.mine.low i { background-color: var(--error); box-shadow: 0 0 12px color-mix(in srgb, var(--error) 60%, transparent); }
+@keyframes stripes { to { background-position: 19.8px 0, 0 0; } }
+.turnbar b { position: absolute; top: 50%; left: clamp(20px, calc(var(--left, 1) * 100%), calc(100% - 20px)); translate: -50% -50%;
+  min-width: 1.9em; text-align: center; font: 800 .82rem/1 var(--display); font-variant-numeric: tabular-nums;
+  padding: .3rem .45rem; border-radius: 8px; background: var(--panel); color: var(--mute); box-shadow: 0 0 0 1.5px currentColor, 0 2px 6px rgba(0, 0, 0, .35); }
+.turnbar:not(.mine) b { display: none; } /* someone else's turn: the gray bar drains, without the seconds */
+.turnbar.mine b { color: var(--amber); } .turnbar.mine.low b { color: var(--error); animation: clockpulse 1s ease-in-out infinite; }
+.turnbar b:empty { display: none; }
+/* the drain: one animation from the share left when the bar was drawn (--l0) to empty over the ms left (--rem). --left
+   is typed so it can animate (an untyped custom property would jump); the fill's width and the seconds chip follow it. */
+@property --left { syntax: "<number>"; inherits: true; initial-value: 1; }
+.turnbar.run { animation: drain var(--rem) linear both; }
+@keyframes drain { from { --left: var(--l0); } to { --left: 0; } }
+.tablecol .actions { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+.tablegrid aside .rules { margin-bottom: 4px; }
+.rules { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.rules li { padding: .2rem .65rem; border-radius: 999px; font-size: .8rem; box-shadow: inset 0 0 0 1px var(--field-line); }
+@media (min-width: 961px) { .tablegrid aside { height: calc(100svh - 76px); margin-top: 0; } }
+/* wide screens: settings opens as a card under the gear, not a full-width sheet */
+@media (min-width: 701px) {
+  .sheetwrap { justify-content: flex-end; padding: calc(56px + env(safe-area-inset-top)) max(16px, calc((100vw - 72rem) / 2 + 16px)) 0; background: rgba(0, 0, 0, .2); }
+  .sheet { width: 22rem; border-radius: 12px; border-bottom: 0; border-top: 3px solid var(--door); padding-top: 16px; animation-name: cardin; }
+  .sheetx { top: 10px; }
+  @keyframes cardin { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
+}
+
+/* Phones, either way up: the stats panel moves into a sheet behind the last-move bar under the gear. */
+@media (max-width: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
+  .tablegrid > aside.panel { display: none; }
+  .mbrand svg { width: 30px; height: 30px; } .mbrand .wordmark { font-size: 1.55rem; }
+  .mlast { display: flex; align-items: center; gap: 6px; max-width: 46vw; min-height: 32px; padding: 3px 6px 3px 10px; border: 0; border-radius: 10px; background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--field-line); font-size: .74rem; }
+  .mlast .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .mlast em { color: var(--mute); }
+  .mlast .mini { display: flex; flex: none; --cws: 20px; } .mlast .mini .card + .card { margin-left: -12px; }
+  .mlast i { font-style: normal; font-size: 1.1rem; color: var(--mute); }
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  #screen:has(.tablegrid) { padding: 0 10px; }
+  .mbar { padding-bottom: 0; }
+  .mstat { top: auto; bottom: -14px; }
+  .tablegrid { gap: 0; }
+  /* --abh: Play / Pass / Sort height, taller on taller phones. --room: everything but the table, with 52px cards. The table
+     keeps its size; your cards (--hcw) grow into whatever height is left under it (--ringh: the table's height when it
+     is as wide as it can be; on a short phone that's more than fits, and the cards stay 52px). */
+  .tablecol { min-height: calc(100svh - 88px - env(safe-area-inset-top)); --abh: clamp(46px, 7.2svh, 68px);
+    --room: calc(316px + var(--abh) + env(safe-area-inset-top) + env(safe-area-inset-bottom));
+    --ringh: calc((100vw - 64px) / 1.1 + 6px);
+    --hcw: clamp(52px, min(52px + (100svh - var(--room) - var(--ringh) - 24px) / 1.4, (100vw - 44px) / 4.25), 104px); }
+  /* (100vw - 44px) / 4.25: the widest card that still shows a whole "10" in its corner when 13 cards share the row (the
+     index ends 27% of the way across a card; each card shows (row - card) / 12 of itself, plus 2px to spare) */
+  html:not([data-cam]) .tablecol { --ringh: calc(100vw - 84px + 24px); }
+  /* full width, unless the screen is short: then the height left over sets it (a square top-down table is the tallest) */
+  .tablecol .ring { width: min(100% - 44px, calc((100svh - var(--room)) * var(--ar, 1))); margin-top: 6px; } /* the side seats stand past the rim: room for them */
+  html:not([data-cam]) .tablecol .ring { margin-top: 24px; } /* top-down: the top seat stands above the rim, clear of the bar */
+  html:not([data-cam]) .tablecol .ring { width: min(100% - 64px, calc((100svh - var(--room)) * var(--ar, 1))); } /* top-down: the side seats stand off the rim, so the table leaves them room */
+  .tablecol .hand { --cw: var(--hcw); padding-top: 22px; min-height: calc(var(--hcw) * 1.4 + 30px); } /* your cards: as big as the screen allows */
+  .tablecol .actions { flex-wrap: nowrap; gap: 8px; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
+  .tablecol .actions .btn { flex: 1 1 0; min-width: 0; min-height: var(--abh); padding-inline: .4rem; font-size: clamp(.95rem, 2.2svh, 1.2rem); }
+  .tablecol .actions .sortbtn { flex: 1.15 1 0; font-size: .82rem; white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { .sheetwrap, .sheet, .premoves .pm, .turnbar b, .turnbar i { animation: none; } }
+
+/* A phone on its side (short and wide): nothing scrolls. One slim bar on top (the last-move bar beside the gear),
+   then the table on the left at the full height left, and your side on the right: premoves and chat, hand, buttons. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #screen:has(.tablegrid) { max-width: none; padding: 0 max(12px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
+  body:has(.tablegrid) { overflow: hidden; }
+  .mbar { padding: calc(6px + env(safe-area-inset-top)) 0 4px; align-items: center; }
+  .mbrand { top: calc(6px + env(safe-area-inset-top)); }
+  .mstat { display: none; }
+  .mright { flex-direction: row-reverse; align-items: center; }
+  .tablegrid { display: block; gap: 0; }
+  .tablecol { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto auto; column-gap: 52px; /* room for the side seats, which stand past the rim */
+    height: calc(100svh - 50px - env(safe-area-inset-top)); min-height: 0; }
+  .tablecol .ring { grid-column: 1; grid-row: 1 / -1; align-self: center; margin: 0 0 0 34px;
+    width: min(44vw, calc((100svh - 82px - env(safe-area-inset-top)) * var(--ar, 1))); }
+  html:not([data-cam]) .tablecol .ring { width: min(44vw, calc(100svh - 116px - env(safe-area-inset-top))); } /* top-down's seats stand off every side */
+  .tablecol > .turnbar { grid-column: 2; grid-row: 1; align-self: end; margin: 0 6px 4px; } /* the clock: over your cards, under the free space */
+  .tablecol > .handtop { grid-column: 2; grid-row: 2; margin: 0 0 -14px; align-self: end; }
+  .tablecol .hand { grid-column: 2; grid-row: 3; align-self: end; padding-top: 18px; min-height: 0; container-type: inline-size; } /* cards fan to fit this column, not the screen */
+  .tablecol .actions { grid-column: 2; grid-row: 4; flex-wrap: nowrap; gap: 8px; padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); }
+  .tablecol .actions .btn { flex: 1 1 0; min-width: 0; padding-inline: .4rem; font-size: .84rem; white-space: nowrap; }
+}
+
+/* ---- Phones: no page scroll anywhere ----
+   Home: one screen tall. The title and demo table shrink on short screens; the panel takes the height left above the
+   tab bar, and only a long list inside a tab (ranks, friends, profile) scrolls, inside the panel. */
+@media (max-width: 860px) {
+  body:has(.home) { overflow: hidden; padding-bottom: 0; }
+  html:root .home { display: flex; flex-direction: column; height: calc(100svh - 22px); padding-bottom: calc(66px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+  html:root .home .panel.tabbed { flex: 1 1 auto; min-height: 0; margin-top: 8px; padding-top: 12px; padding-bottom: 12px; }
+  html:root .home .panel.tabbed::before { -webkit-mask: none; mask: none; }
+  .home .panes { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .home .panes::-webkit-scrollbar { display: none; }
+  .home .pane > .field, .home .setrow { margin-bottom: 10px; }
+  .home .setrow { row-gap: 10px; }
+}
+@media (max-width: 860px) and (max-height: 760px) {
+  .hero h1 { font-size: clamp(2.6rem, 11vw, 4rem); }
+  .home .demo { width: min(28vw, 130px); }
+  .home .field > span, .home .field > legend { margin-bottom: 4px; }
+  html:root .home .panel input, html:root .home .panel .btn, html:root .home .seg span, html:root .home .panel .dd-btn { min-height: 44px; }
+}
+/* Phone home, standing up: a header row. On the left, from the top: the theme toggle (named, as a pill), then the logo,
+   flush with the panel's left edge and big; on the right the demo table (cards dealt onto it), from the top of the
+   row, a little under the space left (its seat chips stand out past its rim). */
+@media (max-width: 860px) and (orientation: portrait) {
+  html:root body:has(.home) .skinbtn { top: 10px; min-height: 34px; padding: .2rem .8rem .2rem .55rem; }
+  html:root body:has(.home) .skinbtn span { display: inline; }
+  html:root .home .panel.tabbed { align-self: stretch; } /* full width on every tab, not just tabs whose content fills it */
+  /* the tab's scroll box leaves its buttons room for their shadows and focus rings (a full-width button's offset shadow
+     was cut off at its right edge), without moving anything */
+  html:root .home .panes { padding: 3px 6px 8px; margin: -3px -6px 0; }
+  html:root .hero { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto; column-gap: 10px; align-self: stretch; }
+  html:root .hero .kick { grid-column: 1; grid-row: 2; align-self: end; margin: 0 0 2px; }
+  html:root .hero h1 { grid-column: 1; grid-row: 3; align-self: end; margin: 0 0 6px; font-size: clamp(2.8rem, 12.5vw, 5rem); }
+  html:root .home .demo { grid-column: 2; grid-row: 1 / 4; justify-self: end; align-self: start; width: min(100% - 20px, 36vw, 200px); margin: 6px 10px 8px 0; }
+}
+@media (max-width: 860px) and (orientation: portrait) and (max-height: 760px) {
+  html:root .hero h1 { font-size: clamp(2.5rem, 11vw, 4rem); }
+  html:root .home .demo { width: min(100% - 20px, 30vw, 120px); }
+}
+@media (max-width: 860px) and (orientation: portrait) and (max-height: 700px) {
+  html:root .hero h1 { font-size: clamp(2.4rem, 10.5vw, 3.4rem); }
+  html:root .home .demo { width: min(100% - 20px, 84px); margin-bottom: 4px; } /* the Play tab, Join box included, still fits */
+}
+/* notices (like "won't count toward ranked") clear the tab bar, as errors already do */
+@media (max-width: 860px), (orientation: landscape) and (max-height: 500px) { html:root body:has(.home) #notice { z-index: 70; bottom: calc(84px + env(safe-area-inset-bottom)); } }
+/* phone on its side: the title and demo table stand to the left, the panel fills the right */
+@media (orientation: landscape) and (max-height: 500px) {
+  body:has(.home) { overflow: hidden; padding-bottom: 0; }
+  html:root .home { display: grid; grid-template-columns: minmax(150px, 30%) minmax(0, 1fr); column-gap: 20px; align-items: stretch; margin-top: -36px;
+    height: calc(100svh - 22px); padding: 0 0 calc(64px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+  .home .hero { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  .home .hero h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); }
+  .home .demo { width: min(100%, calc(100svh - 200px)); margin: 6px 0 0; }
+  html:root .home .panel.tabbed { min-height: 0; margin: 0; padding: 10px 16px; max-height: none; }
+  html:root .home .panel.tabbed::before { -webkit-mask: none; mask: none; }
+  .home .panes { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .home .pane[inert] { display: none; }
+  .home .pane > .field, .home .setrow { margin-bottom: 8px; }
+  html:root .home .panel input, html:root .home .panel .btn, html:root .home .seg span, html:root .home .panel .dd-btn { min-height: 40px; font-size: .95rem; }
+  /* the tab bar along the bottom, as on a phone held upright */
+  html:root .home .tabs { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; margin: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-radius: 0; box-shadow: none;
+    background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border-top: 1px solid var(--line); }
+  html:root .tabs .thumb { display: none; }
+  html:root .home .tabs button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 48px; font-size: .68rem; }
+  html:root .home .tabs button[aria-selected="true"] { color: var(--amber); }
+  html:root .tabs .ti { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+}
+
+/* Lobby on a phone: one screen tall. The share panel tightens up on top and the table takes the height left below it
+   (the ring is sized by that height, seats included). On its side: the panel on the left, the table on the right. */
+@media (max-width: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
+  body:has(.lobbygrid) { overflow: hidden; padding-bottom: 0; }
+  /* no theme button or settings chips up top: the theme is in the in-game settings, the rules under the gear */
+  body:has(.lobbygrid) header.top .skinbtn, #screen:has(.lobbygrid) > .topmeta { display: none; }
+  html:root .lobbygrid { display: flex; flex-direction: column; gap: 6px; height: calc(100svh - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 2px 0 0; }
+  .lobbygrid > .panel { flex: none; padding: 12px 14px; }
+  .lobbygrid > .panel > p, .lobbygrid > .panel > .linkrow, .lobbygrid > .panel > .rankchip { margin: 0 0 6px; }
+  .lobbygrid > .panel > p { display: none; } /* the "send this to the group chat" label and the two hints: the buttons say it */
+  .lobbygrid > .panel > .actions { margin: 0 0 6px; padding: 0; }
+  .lobbygrid > .panel > .actions.lfr { margin: 0; }
+  .lobbygrid > .panel .sthead h2 { margin: 0; font-size: 1.6rem; }
+  .lobbygrid > .panel .sthead { margin-bottom: 4px; }
+  .lobbygrid > div:not(.panel) { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  /* square ring, as big as the leftover box allows once the seats around it (≈48px each side) have room */
+  html:root .lobbygrid .ring { width: min(100% - 70px, 100cqh - 96px, 420px); margin: 0; }
+  .lobbygrid > div:not(.panel) { container-type: size; align-self: stretch; width: 100%; } /* size containment: it must be told its width */
+}
+/* Standing up, the table runs the screen's width (the side seats sit at its edges, inside it). Your seat moves down
+   and the seat across moves up until both sit 8px clear of the table's edge: "You" below it, the across seat's bot
+   picker above it. A seat is a fixed size but the table scales, so each shift is a fixed part plus a share of the
+   table's width (a margin's % is that width). The table is also capped by height, so those seats fit above and below
+   it. Top-down draws a round table, taller than Seated's oval, so its seats go further out and the table is smaller. */
+@media (max-width: 700px) and (orientation: portrait) {
+  html:root .lobbygrid .ring { width: min(100% - 8px, (100cqh - 222px) * 2.15, 460px); }
+  html:root .lobbygrid :is(.ring[data-n="4"] .pod[data-pod="2"], .ring[data-n="2"] .pod[data-pod="1"]) { margin-top: calc(8.9% - 69px); }
+  html:root .lobbygrid .ring .pod.me { margin-top: calc(64px - 10.5%); }
+  html:root:not([data-cam]) .lobbygrid .ring { width: min(100% - 8px, (100cqh - 228px) / .7, 460px); }
+  html:root:not([data-cam]) .lobbygrid :is(.ring[data-n="4"] .pod[data-pod="2"], .ring[data-n="2"] .pod[data-pod="1"]) { margin-top: calc(-69px - 2%); }
+  html:root:not([data-cam]) .lobbygrid .ring .pod.me { margin-top: calc(59px - 2.75%); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  html:root .lobbygrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 16px; height: calc(100svh - 92px - env(safe-area-inset-bottom)); }
+  .lobbygrid > .panel { align-self: start; max-height: 100%; padding: 10px 14px; }
+  .lobbygrid > .panel :is(.btn, input, .dd-btn, .fbtn) { min-height: 38px; }
+  .lobbygrid > .panel .sthead h2 { font-size: 1.35rem; }
+  .lobbygrid > .panel .gear { width: 36px; height: 36px; }
+  .lobbygrid > div:not(.panel) { height: 100%; }
+}
+
+/* Hand review: its own screen over the hand summary, sliding in from the right. A bar on top (Back · title · Ready);
+   only the review under it scrolls. --swel: ms since it opened or closed, so a redraw resumes the slide. */
+body:has(.rvscreen) { overflow: hidden; }
+/* the review is its own screen: no camera / bomb / theme buttons, no table code chip */
+body:has(.rvscreen) header.top, #screen:has(.rvscreen) > .topmeta { display: none; }
+.rvscreen { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); }
+.rvbar { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  background: var(--panel); box-shadow: 0 1px 0 var(--line), 0 6px 16px rgba(0, 0, 0, .18); }
+.rvbar b { flex: 1; min-width: 0; text-align: center; font: 800 .9rem var(--display); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rvbar .btn { flex: none; width: auto; min-height: 40px; margin: 0; padding: 0 .9rem; font-size: .85rem; white-space: nowrap; }
+.rvbar .rvback span { font-size: 1.3rem; line-height: 0; margin-right: 2px; }
+.rvbar .rvnext.aside { flex: none; margin: 0; font-size: .8rem; }
+.rvbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 max(12px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.rvbody #review { max-width: 46rem; margin: 0 auto; }
+.rvbody .rv-controls { top: 0; }
+.overgrid.swing:not(.back) > .rvscreen { animation: rvin .36s cubic-bezier(.2, .8, .3, 1) calc(-1 * var(--swel, 0ms)) both; }
+.overgrid.swing:not(.back) > .panel { animation: rvout .36s cubic-bezier(.2, .8, .3, 1) calc(-1 * var(--swel, 0ms)) both; }
+.overgrid.swing.back > .panel { animation: rvback .36s cubic-bezier(.2, .8, .3, 1) calc(-1 * var(--swel, 0ms)) both; }
+@keyframes rvin { from { transform: translateX(100%); } }
+@keyframes rvout { to { transform: translateX(-30%); opacity: .4; } }
+@keyframes rvback { from { transform: translateX(-30%); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .overgrid.swing > .rvscreen, .overgrid.swing > .panel { animation: none; } }
+
+/* Hand summary on a phone: one screen. Tighter rows (a bot's "(bot)" tag stays on the name's line); on its side, the
+   result and buttons on the left and the standings on the right. */
+@media (max-width: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
+  body:has(.overgrid) { overflow: hidden; padding-bottom: 0; }
+  .overgrid { padding: 6px 0 0; }
+  .overgrid > .panel .standings td, .overgrid > .panel .standings th { padding-top: 6px; padding-bottom: 6px; }
+  .overgrid > .panel .standings td small { display: inline; white-space: nowrap; }
+  .overgrid > .panel .winner { margin-bottom: 4px; }
+  .overgrid > .panel > .actions { margin-bottom: 0; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .overgrid { max-width: none; }
+  .overgrid > .panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 22px; align-content: start; padding: 12px 18px; }
+  .overgrid > .panel > * { grid-column: 1; margin-top: 0; }
+  .overgrid > .panel > .standings { grid-column: 2; grid-row: 1 / span 12; align-self: start; margin: 0; }
+  .overgrid > .panel .winner { font-size: clamp(1.4rem, 3.4vw, 2rem); }
+  .overgrid > .panel > .actions { flex-wrap: wrap; gap: 8px; }
+  .overgrid > .panel > .actions .btn { min-height: 42px; }
+}
+
+/* Join with a code: a box of its own under Start a table, on the Play tab (there's no Join tab). */
+.joinbox { margin-top: 18px; padding: 12px 14px 14px; border-radius: 14px; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); }
+.joinbox > .field { margin: 0 0 8px; }
+.joinbox > .row { display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; }
+.joinbox > .row input { flex: 1 1 auto; min-width: 0; }
+.joinbox > .row .btn { flex: none; width: auto; padding-inline: 1.4rem; }
+@media (max-width: 860px) { .joinbox { margin-top: 12px; padding: 10px 12px 12px; } }
+@media (max-width: 860px) and (max-height: 700px) {
+  .joinbox > .field { display: none; } /* short phones: the box is just the code and Join (the field says "Table code") */
+  .home .demo { width: 84px; }
+}
+@media (max-width: 860px) and (max-height: 660px) {
+  html:root .home .panel input, html:root .home .panel .btn, html:root .home .seg span, html:root .home .panel .dd-btn { min-height: 40px; }
+}
+/* phone on its side: Join sits beside Start a table instead of under it */
+@media (orientation: landscape) and (max-height: 500px) {
+  #pane-play { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-content: start; }
+  #pane-play > * { grid-column: 1 / -1; }
+  #pane-play > .row:not(.setrow) { grid-column: 1; align-self: center; margin: 0; }
+  #pane-play > .joinbox { grid-column: 2; margin: 0; padding: 0; background: none; box-shadow: none; align-self: center; }
+  #pane-play > .joinbox > .field { display: none; }
+  #pane-play > .ferr { grid-column: 1 / -1; }
+  html:root #pane-play > .setrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } /* Play to · Time per move · Bot thinking, one row */
+}
+@media (max-width: 860px) and (max-height: 660px) { .joinbox { margin-top: 6px; } }
+@media (orientation: landscape) and (max-height: 500px) { #pane-play > .field, #pane-play > fieldset, #pane-play > .setrow { margin-bottom: 8px; } }
+
+
+/* Beach, Alpine and Rooftop sit the button row on a frosted panel sized to its buttons (skins.css). At the table the
+   buttons share the row's width on a phone, so there the panel spans the column instead of shrinking around them. */
+@media (max-width: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
+  html:root[data-skin]:is([data-skin="beach"], [data-skin="alpine"], [data-skin="rooftop"]) .tablecol .actions:not(.start) {
+    width: auto; margin-inline: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+}

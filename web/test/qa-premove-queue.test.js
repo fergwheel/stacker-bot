@@ -128,8 +128,7 @@ test("view: one premove -> its cards leave the hand, one numbered chip, 'Premove
   assert.equal((h.match(/class="pm"/g) || []).length, 1);
   assert.match(h, /<small>1<\/small>/);
   assert.match(h, /data-act="premove"[^>]*>Premove next</);
-  assert.match(h, /data-act="unpremove"[^>]*>Cancel premove</);
-  assert.match(h, /Premove: pair of/i);
+  assert.match(h, /data-act="unpremove"[^>]*aria-label="Cancel the premove"/); // the ✕ at the end of the row
 });
 
 test("view: two premoves -> numbered 1,2 in order, 'Cancel premoves', status 'Premoves: X, then Y.'", () => {
@@ -137,8 +136,7 @@ test("view: two premoves -> numbered 1,2 in order, 'Cancel premoves', status 'Pr
   assert.deepEqual(dataCards(h), [c(3, 1), c(6, 0), c(6, 1)].sort((a, b) => a - b));
   const strip = h.slice(h.indexOf('class="premoves"'));
   assert.ok(strip.indexOf("<small>1</small>") < strip.indexOf("<small>2</small>"));
-  assert.match(h, /data-act="unpremove"[^>]*>Cancel premoves</);
-  assert.match(h, /Premoves: [^<]+, then [^<]+\./);
+  assert.match(h, /data-act="unpremove"[^>]*aria-label="Cancel all premoves"/);
 });
 
 test("view: watcher never hides cards or shows strip even if stale premoves exist", () => {
@@ -157,7 +155,7 @@ test("view: on your turn with a queue left (turn===seat) still hides queued card
   const h = view([[c(10, 0), c(10, 1)]], { canPlay: true, canPremove: false }, { turn: 0 });
   assert.equal(dataCards(h).length, 4);
   assert.match(h, /data-act="play"/);
-  assert.match(h, /Cancel premove</);
+  assert.match(h, /aria-label="Cancel the premove"/);
 });
 
 test("howto text mentions queueing", () => {
