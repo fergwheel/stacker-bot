@@ -271,6 +271,6 @@ test("season pass: XP reaches tiers, each tier claims once, past the track a Com
 // the crate counts fetched at connect (a crate just won shows ×0).
 test("crate note leaves the finished table; opening #locker refetches the locker", () => {
   const app = readFileSync(new URL("../client/app.js", import.meta.url), "utf8");
-  assert.match(app, /crateNote\(crate\.tier, \(\) => \(S\.joined \? leaveTable\("locker"\)/);
+  assert.match(app, /crateNote\(crate\.tier, undefined, \(\) => \(S\.joined \? leaveTable\("locker"\)/);
   assert.match(app, /if \(route\(\)\.locker\) fetchLocker\(\);/);
 });

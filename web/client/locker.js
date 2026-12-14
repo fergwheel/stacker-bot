@@ -189,10 +189,13 @@ function layer(id, onClick) {
   return v;
 }
 let lookView = null, passView = null, view = null;
-const look = () => (lookView ??= layer("lookview"));
+// It sits outside #screen, so its clicks don't reach app.js: route them to onLockerClick here.
+const look = () => (lookView ??= layer("lookview", (e) => {
+  const b = e.target.closest("[data-act]");
+  if (b && onLockerClick(b.dataset.act, b)) dispatchEvent(new Event("lockerchange"));
+}));
 
-// The look popup: the Locker's tabs without its page, opened from a lobby (its clicks go through app.js like any
-// other data-act, so onLockerClick handles them).
+// The look popup: the Locker's tabs without its page, opened from a lobby.
 function openLook() {
   if (!L.data) return;
   const v = look();

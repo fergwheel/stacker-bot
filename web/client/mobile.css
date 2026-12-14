@@ -95,6 +95,12 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   .mbrand { position: static; translate: none; order: -1; height: auto; }
   .mbrand svg { width: 40px; height: 40px; } .mbrand .wordmark { font-size: 2.4rem; }
   .mright { margin-left: auto; }
+  /* desktop only: a bigger wordmark and buttons, and the table a little lower and left so the space round it evens out */
+  .mbrand svg { width: 50px; height: 50px; } .mbrand .wordmark { font-size: 3rem; }
+  .mexit, .mgear { min-height: 48px; font-size: 1.05rem; } .mexit { padding: 0 1.1rem 0 .85rem; } .mgear { width: 48px; } .mgear svg { width: 26px; height: 26px; }
+  .tablecol .ring { width: min(100%, 680px, max(320px, calc(100svh - 420px))); margin-top: clamp(12px, 3svh, 40px); translate: -4% 0; }
+  .tablecol .actions .btn { min-height: 56px; padding-inline: 1.7rem; font-size: 1.2rem; }
+  .tablecol { min-height: calc(100svh - 74px - env(safe-area-inset-top)); } /* the taller bar, so the page still fits the window */
 }
 /* the status line under the table is for screen readers only now; the turn clock is the bar on the left */
 .tablecol > .note { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
