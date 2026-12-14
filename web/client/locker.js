@@ -126,8 +126,11 @@ function decksPane() {
     const id = deckId(view.key, s), mine = have.has(id), rarity = SUIT_RARITY[s], cost = CRAFT_COST[rarity], can = L.data.frags >= cost;
     const status = mine ? `<span class="lkinuse">✓ Yours</span>`
       : `<button type="button" class="btn chipbtn${can ? "" : " ghost"}" data-act="lkCraft" data-item="${esc(id)}"${can ? "" : " disabled"} title="${can ? `Unlock it for ${cost} fragments` : `${cost} fragments, or pull it from a crate`}">Unlock · ${cost}</button>`;
-    const cards = CARD_RANKS.map((r) => `<span class="lkrank r-${rarity}" aria-label="${esc(view.cards?.[`${s}:${r}`] ?? RANK_WORD[r])}, ${RANK_WORD[r]} of ${SUIT_NAMES[s]}">` +
-      `${cardSvg(faceCard(`${s}:${r}`), { themes: { [s]: view.key } })}<span class="lkname">${esc(view.cards?.[`${s}:${r}`] ?? RANK_WORD[r])}</span></span>`).join("");
+    // A card of a suit you hold opens the inspect view; a locked one is only a preview.
+    const cards = CARD_RANKS.map((r) => { const name = view.cards?.[`${s}:${r}`] ?? RANK_WORD[r], label = `${esc(name)}, ${RANK_WORD[r]} of ${SUIT_NAMES[s]}`;
+      const inner = `${cardSvg(faceCard(`${s}:${r}`), { themes: { [s]: view.key } })}<span class="lkname">${esc(name)}</span>`;
+      return mine ? `<button type="button" class="lkrank r-${rarity}" data-act="lkInspect" data-theme="${esc(view.key)}" data-ck="${s}:${r}" aria-label="${label}: look closer">${inner}</button>`
+        : `<span class="lkrank r-${rarity}" aria-label="${label}">${inner}</span>`; }).join("");
     return `<div class="lksuitrow r-${rarity}${mine ? "" : " locked"}"><div class="lksuithead"><b class="${s >= 2 ? "redsuit" : ""}">${SUIT_SYMS[s]} ${esc(themeSuitName(view, s))}</b>` +
       `<span class="lkrar">${RARITY_NAME[rarity]}</span>${mine ? "" : `<span class="lklock" aria-hidden="true">🔒</span>`}${status}</div><div class="lkranks">${cards}</div></div>`;
   }).join("");
@@ -241,6 +244,7 @@ function handle(act, el) {
     save();
   } else if (act === "lkBase") { L.draft = cleanLook({ ...L.draft, base: it.key }, have); save(); }
   else if (act === "lkPlay") playDeck(el.dataset.theme ?? "");
+  else if (act === "lkInspect") { inspect(el.dataset.theme, el.dataset.ck, el); return false; }
   else if (act === "lkBg") { L.bg = it.key; save(); }
   else if (act === "lkBomb") { L.bomb = it.key; save(); }
   else if (act === "lkOpen") {
@@ -304,6 +308,58 @@ export function showGift() {
 <div class="gfcrates">${g.crates.filter((t) => CRATES[t]).map((t) => `<span class="r-${t}"><span class="lkbox" aria-hidden="true">${crateArt(t)}</span>${esc(CRATES[t].name)}</span>`).join("")}</div>
 <div class="actions"><button type="button" class="btn" data-act="gfOpen">Open them</button><button type="button" class="btn ghost" data-act="gfClose">Later</button></div>`;
   giftView.hidden = false;
+}
+
+// ---------- card inspect ----------
+// A card of a suit you hold, large on a dimmed backdrop. Press it, or drag a finger or the mouse across it, and it tilts
+// away from where you touch, as if its centre sat on a swivel; let go and it eases back flat. A 2 plays its landing
+// once as it opens. The deck's line about the card (THEMES about) sits under it. Closes on the backdrop, the close
+// button or Esc.
+const TILT = 11; // degrees at the card's edge
+let inspectView = null, inspectFrom = null;
+function inspect(theme, ck, from) {
+  const t = themeOf(theme), [s, r] = (ck ?? "").split(":"), suit = Number(s);
+  if (!t || !CARD_RANKS.includes(r) || !owned().has(deckId(t.key, suit))) return;
+  if (!inspectView) {
+    inspectView = Object.assign(document.createElement("div"), { id: "cardinspect", className: "cardinspect", hidden: true });
+    inspectView.setAttribute("role", "dialog");
+    inspectView.setAttribute("aria-modal", "true");
+    document.body.append(inspectView);
+    inspectView.addEventListener("click", (e) => { if (e.target.closest(".cicard")) return; if (e.target === inspectView || e.target.closest("[data-ci-close]") || !e.target.closest(".cibox")) closeInspect(); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && inspectView && !inspectView.hidden) { e.stopImmediatePropagation(); closeInspect(); } }, true);
+    addEventListener("hashchange", () => closeInspect());
+  }
+  const name = t.cards?.[ck] ?? RANK_WORD[r], about = t.about?.[ck] ?? "";
+  inspectFrom = from ?? null;
+  inspectView.setAttribute("aria-label", `${name}, ${RANK_WORD[r]} of ${SUIT_NAMES[suit]}`);
+  inspectView.innerHTML = `<button type="button" class="ciclose" data-ci-close aria-label="Close">✕</button>` +
+    `<div class="cibox"><div class="cistage"><div class="cicard${r === "2" ? " play2" : ""}" style="--el:0ms">${cardSvg(faceCard(ck), { themes: { [suit]: t.key } })}<i class="ciglare" aria-hidden="true"></i></div></div>` +
+    `<div class="citext"><h2>${esc(name)}</h2><p class="cisub">${RANK_WORD[r]} of ${esc(themeSuitName(t, suit))} · ${esc(t.name)}</p>${about ? `<p class="ciabout">${esc(about)}</p>` : ""}</div></div>`;
+  inspectView.hidden = false;
+  tilt(inspectView.querySelector(".cicard"));
+  inspectView.querySelector(".ciclose").focus({ preventScroll: true });
+}
+function closeInspect() {
+  if (!inspectView || inspectView.hidden) return;
+  inspectView.hidden = true;
+  inspectView.innerHTML = "";
+  if (inspectFrom?.isConnected) inspectFrom.focus({ preventScroll: true });
+  inspectFrom = null;
+}
+// The swivel: while a pointer is down on the card, the face turns away from it (perspective on .cistage); the glare
+// follows the contact point. Pointer capture keeps a drag going past the card's edge.
+function tilt(c) {
+  let id = null;
+  const at = (e) => { const b = c.getBoundingClientRect(), cl = (v) => Math.max(-1, Math.min(1, v));
+    const nx = cl((e.clientX - b.left) / b.width * 2 - 1), ny = cl((e.clientY - b.top) / b.height * 2 - 1);
+    c.style.setProperty("--rx", `${(-ny * TILT).toFixed(2)}deg`); c.style.setProperty("--ry", `${(nx * TILT).toFixed(2)}deg`);
+    c.style.setProperty("--gx", `${((nx + 1) * 50).toFixed(1)}%`); c.style.setProperty("--gy", `${((ny + 1) * 50).toFixed(1)}%`); };
+  const up = (e) => { if (e.pointerId !== id) return; id = null; c.classList.remove("held"); c.style.setProperty("--rx", "0deg"); c.style.setProperty("--ry", "0deg"); };
+  c.addEventListener("pointerdown", (e) => { if (id !== null) return; id = e.pointerId; c.setPointerCapture?.(e.pointerId); c.classList.add("held"); at(e); e.preventDefault(); });
+  c.addEventListener("pointermove", (e) => { if (e.pointerId === id) at(e); });
+  c.addEventListener("pointerup", up);
+  c.addEventListener("pointercancel", up);
+  c.addEventListener("lostpointercapture", up);
 }
 
 // ---------- season pass ----------
