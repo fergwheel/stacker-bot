@@ -32,7 +32,7 @@ const PARTS = {
   face: [["none", "None", "free"], ["blush", "Blush", "free"],
     ["freckles", "Freckles", "common"], ["bandaid", "Band-aid", "common"], ["mustache", "Mustache", "rare"], ["beard", "Beard", "rare"], ["scar", "Scar", "rare"], ["paint", "War paint", "epic"]],
   hair: [["none", "None", "free"], ["short", "Short", "free"], ["part", "Side part", "free"],
-    ["long", "Long", "common"], ["buzz", "Buzz", "common"], ["bun", "Bun", "rare"], ["mohawk", "Mohawk", "rare"], ["afro", "Afro", "rare"], ["pigtails", "Pigtails", "rare"], ["spiky", "Spiky", "epic"], ["flame", "Flame", "legendary"]],
+    ["long", "Long", "free"], ["buzz", "Buzz", "common"], ["bun", "Bun", "rare"], ["mohawk", "Mohawk", "rare"], ["afro", "Afro", "rare"], ["pigtails", "Pigtails", "rare"], ["spiky", "Spiky", "epic"], ["flame", "Flame", "legendary"]],
   hairColor: [["black", "Black", "free"], ["brown", "Brown", "free"], ["blonde", "Blonde", "free"], ["ginger", "Ginger", "free"], ["grey", "Grey", "free"],
     ["pink", "Pink", "rare"], ["blue", "Blue", "rare"], ["green", "Green", "rare"], ["violet", "Violet", "epic"]],
   outfit: [["plain", "Plain", "free"], ["redtee", "Red tee", "free"], ["bluetee", "Blue tee", "free"], ["hoodie", "Hoodie", "free"],
@@ -44,10 +44,10 @@ const PARTS = {
 };
 
 // Premade skins: [key, name, rarity, hat?]. hat false: it already wears one, so the hat slot is off.
-const BASES = [["plain", "Default", "free", true], ["custom", "Your own", "free", true],
+const BASES = [["plain", "Default", "free", true], ["plainlong", "Default (long hair)", "free", true], ["custom", "Your own", "free", true],
   ["frog", "Frog", "rare", true], ["cat", "Cat", "rare", true], ["duck", "Duck", "rare", true], ["ghost", "Ghost", "rare", true], ["doctor", "Doctor", "rare", true],
-  ["zombie", "Zombie", "epic", true], ["skeleton", "Skeleton", "epic", true], ["alien", "Alien", "epic", true], ["shark", "Shark", "epic", true], ["cowboy", "Cowboy", "epic", false], ["wizard", "Wizard", "epic", false],
-  ["vampire", "Vampire", "legendary", true], ["robot", "Robot", "legendary", true]];
+  ["zombie", "Zombie", "epic", true], ["skeleton", "Skeleton", "epic", true], ["alien", "Alien", "epic", true], ["shark", "Shark", "epic", true], ["cowboy", "Cowboy", "epic", false], ["wizard", "Wizard", "epic", false], ["princess", "Princess", "epic", false], ["witch", "Witch", "epic", false],
+  ["vampire", "Vampire", "legendary", true], ["robot", "Robot", "legendary", true], ["athena", "Athena", "legendary", false]];
 
 // Face-card sets: [key, name, rarity, blurb]. The pieces per theme depend on its rarity (top of this file).
 export const THEMES = [["garden", "Garden", "common", "Gnomes, a bee queen and a sunflower ace"], ["pirates", "Pirates", "rare", "Deckhands, a captain and a kraken"], ["jungle", "Jungle", "rare", "Monkeys, a parrot queen and a lion king"],

@@ -172,6 +172,7 @@ function customSvg(l) {
 const person = (l) => customSvg({ face: "none", hair: "short", hairColor: "brown", ...l });
 export const AVATARS = [
   ["plain", "Default", person({ skin: "light", eyes: "dots", mouth: "smile", outfit: "plain" })],
+  ["plainlong", "Default (long hair)", person({ skin: "light", eyes: "dots", mouth: "smile", face: "blush", hair: "long", outfit: "redtee" })],
   ["doctor", "Doctor", person({ skin: "tan", eyes: "dots", mouth: "smile", hair: "part", outfit: "labcoat" }) +
     line("M25.4 47Q21.4 56 28.2 59.6M38.6 47Q42.6 55 36.4 59", 1.8, "#3a3f48") + C(33, 60, 2.6, "#c8ced6", 1.5, "#3a3f48") + FE(32.2, 59.2, 0.8, 0.8, "#fff") +
     line("M20.4 23Q32 15.6 43.6 23", 1.6, "#3a3f48") + C(32, 19.4, 4.6, "#dfe6ee", 1.6, "#5a6470") + C(32, 19.4, 1.8, "#9fb3c8", 0.8, "#5a6470") + FE(30.4, 17.8, 1.3, 0.8, "#fff", 0.8, -30)],
@@ -228,10 +229,26 @@ export const AVATARS = [
     ${head("#e9e4f0")}${P("M17.2 28C17.4 16.4 25 12.6 32 12.6S46.6 16.4 46.8 28C42.4 22 38 20 32 25C26 20 21.6 22 17.2 28Z", "#2e2c33", 1.6, "#15151c")}${line("M22 17.4q4-2.4 9-2.6M36 14.8q4.4.8 7 4", 1.3, "#6a6a78", 0.8)}
     ${[26.5, 37.5].map((x) => `<ellipse cx="${x}" cy="30" rx="2.1" ry="2.5" fill="#c4222f"/><circle cx="${x + 0.8}" cy="29" r=".8" fill="#fff"/>`).join("")}${line("M23.4 26.8l5.2 1.2M40.6 26.8l-5.2 1.2", 1.7, "#3a2a30")}
     ${line("M27.6 35.6q4.4 3 8.8 0", 1.7, MC)}<path d="M29 36.6l1 2.8 1-2.3zM35 36.6l-1 2.8-1-2.3z" fill="#fff" stroke="#8a5a50" stroke-width=".9" stroke-linejoin="round"/>`],
+  ["princess", "Princess", person({ skin: "light", eyes: "dots", mouth: "smile", face: "blush", hair: "long", hairColor: "blonde" }) +
+    body("#f48fc0", C(15.4, 52.6, 4.6, "#f9b3d6", 1.6) + C(48.6, 52.6, 4.6, "#f9b3d6", 1.6) + line("M22.4 47.6Q27.4 52.4 32 49.2Q36.6 52.4 41.6 47.6", 1.8, "#fff", 0.9)) +
+    line("M27 45.8q5 4.2 10 0", 1, "#e2b443") + C(32, 50, 1.5, "#5ff0ff", 0.8, "#1a8aa0") +
+    P("M22 17.6L21.4 11L25.6 14.4L28.6 8.6L32 4.6L35.4 8.6L38.4 14.4L42.6 11L42 17.6Q32 15.4 22 17.6Z", "#f2c94c", 1.4, "#a97a10") + C(32, 10.6, 1.8, "#ff7ab8", 0.8, "#9a2a66") +
+    C(25.6, 14.2, 0.9, "#5ff0ff", 0) + C(38.4, 14.2, 0.9, "#5ff0ff", 0) + line("M24 15.4q3-1.2 6-1.4", 0.9, "#fffbe0", 0.8) + sparkle(45, 8, 1.7)],
+  ["witch", "Witch", person({ skin: "light", eyes: "dots", mouth: "smirk", face: "freckles", hair: "long", hairColor: "ginger" }) +
+    body("#3d2b5a", P("M22 46.4L27 52.4L32 47.8L37 52.4L42 46.4Q32 50.4 22 46.4Z", "#6a4bc0", 1.4) + C(32, 55, 1.4, "#9ad46e", 0.8)) +
+    E(32, 19.8, 19.4, 3.8, "#3a2d4a") + P("M21 19.6Q27 10 30.6 1.6Q36 6 38.6 4.4Q38.4 10 43 19.6Q32 22 21 19.6Z", "#4a3a5e") +
+    line("M21.8 17.4Q32 19.6 42.2 17.4", 2.4, "#9ad46e") + R(29.4, 15.8, 5.2, 3.8, 0.6, "#e2b443", 1, "#a97a10") + line("M25.4 13q2.6-5 4.4-9", 1.2, "#fff", 0.3)],
+  ["athena", "Athena", person({ skin: "tan", eyes: "dots", mouth: "smile", hair: "long", hairColor: "black" }) +
+    body("#f4f1ea", P("M42 46.6L53 53L30 64H19Z", "#e6dfcf", 1.2, "#b8ae98") + line("M42.4 47L20.6 64", 1.6, "#e2b443") + C(42.6, 48.8, 2.3, "#e2b443", 1, "#a97a10")) +
+    P("M17.4 22Q16 30 18.6 37.4L22.2 36.4Q20.8 29.4 22 23Z", "#d9a441", 1.6) + P("M46.6 22Q48 30 45.4 37.4L41.8 36.4Q43.2 29.4 42 23Z", "#d9a441", 1.6) +
+    P("M23 12.4Q22 2.6 32 1.8Q42 2.6 41 12.4Q32 8 23 12.4Z", "#c8352e", 1.6) + line("M26 9.6q1-4 3-5.6M32 7.8V3M38 9.6q-1-4-3-5.6", 1, "#8a1e1a", 0.7) +
+    P("M16.8 25C16.4 13.6 23.6 9.4 32 9.4S47.6 13.6 47.2 25Q32 20.6 16.8 25Z", "#d9a441") + line("M17.6 23.4Q32 19.2 46.4 23.4", 1.4, "#f2c94c") +
+    P("M30.8 21.8h2.4v5.6l-1.2 1.4-1.2-1.4z", "#d9a441", 1) + line("M22 16q4-4 9-4.6", 1.4, "#fff", 0.5)],
 ];
 // Where each premade skin's head is, as [centre y, radius, eye y], so a hat and glasses land on it.
 const ANCHOR = { plain: [29, 14, 30], doctor: [29, 14, 30], frog: [24, 15, 20], cat: [31, 16, 29], cowboy: [29, 14, 30], alien: [29, 16, 29], wizard: [29, 14, 30],
-  shark: [31, 17, 27], duck: [29, 15, 26], ghost: [27, 19, 28], robot: [28, 16, 26], zombie: [29, 14, 29.5], skeleton: [29, 14, 29], vampire: [29, 14, 30] };
+  shark: [31, 17, 27], duck: [29, 15, 26], ghost: [27, 19, 28], robot: [28, 16, 26], zombie: [29, 14, 29.5], skeleton: [29, 14, 29], vampire: [29, 14, 30],
+  plainlong: [29, 14, 30], princess: [29, 14, 30], witch: [29, 14, 30], athena: [29, 14, 30] };
 function accessories(l) {
   const [cy, r, ey] = ANCHOR[l.base] ?? ANCHOR.plain, s = r / 14;
   const hat = hatAllowed(l) ? (HAT[l.hat] ?? HAT.none)() : "";
