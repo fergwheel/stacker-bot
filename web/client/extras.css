@@ -237,6 +237,14 @@ body::before { content: ""; position: fixed; z-index: 1000; top: 0; left: 0; rig
   100% { opacity: 0; transform: translate(var(--tx, -50%), -22px); }
 }
 @media (prefers-reduced-motion: reduce) { .pod .emote { animation-name: emote-calm; } @keyframes emote-calm { 0%, 85% { opacity: 1; transform: translate(var(--tx, -50%), 0); } 100% { opacity: 0; transform: translate(var(--tx, -50%), 0); } } }
+/* Watchers (spectate): a count in the ring's top-left corner, and a watcher's emote as a "name message" bubble under it. */
+.watchers { position: absolute; top: -8px; left: 0; z-index: 4; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 55%; pointer-events: none; font-size: 13px; }
+.lobbygrid .watchers { top: -42px; }
+.watchers .wcount { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); white-space: nowrap; }
+.watchers .wsay { padding: 6px 10px; border-radius: 14px; background: #fff; color: #111; font-weight: 600; overflow-wrap: anywhere; box-shadow: 0 4px 12px #0006; animation: wsay 2.5s ease-out both; }
+.watchers .wsay b { color: #555; margin-right: 4px; }
+.watchers .wsay img { width: 28px; height: 28px; vertical-align: middle; }
+@keyframes wsay { 0% { opacity: 0; transform: translateY(6px); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .lobbygrid .emotebtn { top: -42px; } /* the lobby ring is drawn smaller, so its top-right seat (8 players) reaches the corner; sit in the 48px margin above it */
 /* Phrase emotes ("Keep it calm"): a speech bubble with a tail pointing down at the seat, instead of a big emoji. */
 .pod .emote.say { font-size: 14px; font-weight: 600; white-space: nowrap; color: #111; background: #fff; padding: 6px 10px; border-radius: 14px; margin-bottom: 8px; box-shadow: 0 4px 12px #0006; }

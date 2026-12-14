@@ -400,6 +400,15 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
       l.watchers.forEach((w) => sendTo(w, msg));
     }
   };
+  // A watcher's emote: the seat rules (what may be sent, masking, one a second) without "Keep it calm"/🥜 effects.
+  const watcherEmote = (ws, m) => {
+    const fixed = isEmote(m.emoji) || isPhrase(m.emoji) || isCustom(m.emoji);
+    if (!fixed && !isText(m.emoji)) return fail(ws, "that isn't an emoji or a short message");
+    const t = Date.now();
+    if (t - (ws.emoteAt ?? 0) < 1000) return;
+    ws.emoteAt = t;
+    broadcast(ws.watching, { type: "emote", seat: null, name: ws.watchName, emoji: fixed ? m.emoji : maskText(m.emoji.trim()) });
+  };
   const unwatch = (ws) => {
     if (!ws.watching) return;
     const l = ws.watching;
@@ -988,6 +997,9 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
       if (!l || l.dead) return fail(ws, "no such lobby");
       unwatch(ws);
       ws.watching = l;
+      // The name a watcher's messages go out under; optional, "Watcher" when missing or not allowed.
+      const name = typeof m.name === "string" ? m.name.trim() : "";
+      ws.watchName = name.length >= 1 && name.length <= 24 && !unsafeName(name) ? name : "Watcher";
       l.watchers.add(ws);
       sendTo(ws, { type: "watching", code: l.code });
       sendLobby(l);
@@ -1245,7 +1257,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         if (m.type === "leave" && ws.watching) return unwatch(ws);
         if (m.type === "create" || m.type === "join" || m.type === "rejoin" || m.type === "spectate") {
           if (ws.binding) return fail(ws, "already in a lobby");
-          if (typeof m.code === "string" && m.type === "spectate") return handlers.spectate(ws, { code: m.code.toUpperCase() });
+          if (typeof m.code === "string" && m.type === "spectate") return handlers.spectate(ws, { code: m.code.toUpperCase(), name: m.name });
           if (m.type === "spectate") return fail(ws, "code required");
           unwatch(ws);
           if (m.type !== "create" && (typeof m.code !== "string" || (m.type === "rejoin" && typeof m.token !== "string")))
@@ -1253,6 +1265,9 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
           if (m.type !== "create") m.code = m.code.toUpperCase();
           return handlers[m.type](ws, m);
         }
+        // A watcher may emote too (no seat: it goes out with seat null and its name). Typing isn't shown for watchers.
+        if (ws.watching && m.type === "emote") return watcherEmote(ws, m);
+        if (ws.watching && m.type === "typing") return;
         if (!ws.binding) return fail(ws, "not in a lobby");
         handlers[m.type](ws, m, ws.binding);
       } catch (e) {

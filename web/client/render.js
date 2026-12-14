@@ -4,7 +4,7 @@ import { classify } from "/engine/patterns.js";
 import { placePoints } from "/engine/game.js";
 import { botLabel, offeredBots } from "./bots.js";
 import { groupHand } from "./hand-sort.js";
-import { CUSTOM, isCustom, isPhrase, isSaid } from "./emote.js";
+import { CUSTOM, emoteMs, isCustom, isPhrase, isSaid } from "./emote.js";
 import { rankOf } from "./ranks.js";
 import { avatarSvg, tableAvatars } from "./avatars.js";
 import { cardBackSvg, cardName, cardSvg, describePlay } from "./cards-svg.js";
@@ -141,9 +141,16 @@ function messHtml(seed, count, near = 18, far = 29) {
 }
 const seedOf = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
 
-// canEmote: a seated player gets the emoji button in the ring's empty top-right corner (the popover is in index.html).
-const ring = (inner, turnSlot, n, canEmote = false) =>
-  `<div class="ring" data-n="${n}" style="${camStyle()}">${canEmote ? `<button type="button" data-act="emote" class="emotebtn" aria-label="Chat: send an emoji or a message">${CHAT}</button>` : ""}<div class="disc"></div>${turnSlot === null ? "" : `<div class="rimarc" style="--a:${angle(turnSlot, n) + 90}deg" aria-hidden="true"></div>`}${inner}</div>`;
+// Top-left of the ring: how many people are watching (lobby.watchers), and the last watcher's emote as a
+// "name: message" bubble (e: { name, emoji, el } or undefined).
+function watchersHtml(k, e) {
+  if (!k && !e) return "";
+  const said = e && (isCustom(e.emoji) ? `<img src="${CUSTOM[e.emoji]}" alt="${esc(e.emoji.replace("-", " "))}">` : esc(e.emoji));
+  return `<div class="watchers">${k ? `<span class="wcount" role="status">👁 ${k} watching</span>` : ""}${e ? `<span class="wsay" style="animation-duration:${emoteMs(e.emoji)}ms;animation-delay:-${Math.round(e.el)}ms"><b>${esc(e.name)}</b> ${said}</span>` : ""}</div>`;
+}
+// canEmote: a seated player or a watcher gets the emoji button in the ring's empty top-right corner (the popover is in index.html).
+const ring = (inner, turnSlot, n, canEmote = false, watchers = "") =>
+  `<div class="ring" data-n="${n}" style="${camStyle()}">${watchers}${canEmote ? `<button type="button" data-act="emote" class="emotebtn" aria-label="Chat: send an emoji or a message">${CHAT}</button>` : ""}<div class="disc"></div>${turnSlot === null ? "" : `<div class="rimarc" style="--a:${angle(turnSlot, n) + 90}deg" aria-hidden="true"></div>`}${inner}</div>`;
 
 const chips = (list, extra = "") => `<div class="topmeta">${list.map((c) => `<span class="chip">${c}</span>`).join("")}${extra}</div>`;
 
@@ -500,7 +507,7 @@ ${isHost && !full && offered.length ? `<div class="linkrow fillrow"><select id="
 <div class="actions start">${isHost ? btn("start", "Deal", { disabled: !full, pending }) : ""}${btn("leave", "Leave", { cls: "ghost" })}</div>
 ${isHost && !full ? `<p class="aside">Fill every chair to deal.</p>` : ""}
 ${rankChip(lobby, full)}${friendsBtn}</section>
-<div>${ring(center + pods, null, n, seat !== null)}</div></div>${friendsSheet}`;
+<div>${ring(center + pods, null, n, true, watchersHtml(lobby.watchers, emotes[null]))}</div></div>${friendsSheet}`;
 }
 
 const pct = (v, t) => Math.min(100, Math.max(0, (v / t) * 100)).toFixed(1);
@@ -635,9 +642,9 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const sheetHtml = sheetBody ? `<div class="sheetwrap" data-act="sheet" data-sheet="" style="--shel:${Math.round(sheetEl)}ms"><section class="sheet ${sheet}" role="dialog" aria-modal="true" aria-label="${sheet === "stats" ? "Game stats" : "Settings"}" data-act="noop">
 <button type="button" class="sheetx" data-act="sheet" data-sheet="" aria-label="Close">✕</button>${sheetBody}</section></div>` : "";
   return `${mbar}${chips([`Table ${esc(lobby.code)}`, `first to ${lobby.target}`, clockChip(lobby)], watch && you !== null ? btn("watchAll", "Back to my seat", { cls: "ghost chipbtn" }) : btn("leave", watch ? "Stop watching" : "Leave match", { cls: "ghost chipbtn" }))}<div class="tablegrid${ending !== null ? " ending" : ""}"${ending !== null ? ` style="--el:${Math.round(ending)}ms"` : ""}>
-<div class="tablecol">${ring(center + pods, st.turn === null ? null : (st.turn - me + n) % n, n, you !== null)}
+<div class="tablecol">${ring(center + pods, st.turn === null ? null : (st.turn - me + n) % n, n, true, watchersHtml(lobby.watchers, emotes[null]))}
 <p class="note" role="status">${esc(note)}</p>
-${watchbar}<div class="handtop">${turnbar}${pmRow}${you !== null ? `<button type="button" data-act="emote" class="mchat" aria-label="Chat: send an emoji or a message">${CHAT}</button>` : ""}</div><div class="hand${rows.length > 1 ? " split" : ""}${dealt === null ? "" : " dealing"}" style="--k:${myHand.length};--g:${gs.size};${el}">${hand}</div>
+${watchbar}<div class="handtop">${turnbar}${pmRow}<button type="button" data-act="emote" class="mchat" aria-label="Chat: send an emoji or a message">${CHAT}</button></div><div class="hand${rows.length > 1 ? " split" : ""}${dealt === null ? "" : " dealing"}" style="--k:${myHand.length};--g:${gs.size};${el}">${hand}</div>
 ${actions}</div>
 <aside class="panel"><h3>Table ${esc(lobby.code)}</h3><ul class="rules">${rules.slice(1).map((r) => `<li>${r}</li>`).join("")}</ul><h3>Scores</h3>${scoresHtml(lobby, you)}
 <h3>Recent plays</h3>${log ? `<ol class="log">${log}</ol>` : `<p class="aside">No plays yet.</p>`}</aside></div>${sheetHtml}`;

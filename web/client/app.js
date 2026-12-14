@@ -23,7 +23,7 @@ const HOLD_PASS_MS = 650; // hold Pass this long, off your turn, to queue a pass
 const pref = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } } };
 const S = {
   boardAll: pref.get("boardAll") === "1", // leaderboard: everyone, not only players with 5+ matches
-  emotes: new Map(), // seat → { emoji, at }: shown over that seat for emoteMs
+  emotes: new Map(), // seat → { emoji, name, at }: shown over that seat for emoteMs; seat null = a watcher (name is theirs)
   seatFx: new Map(), // seat → { kind: "play" | "pass" | "out", at }: that seat's last move, animated on its avatar for FX_MS
   typing: new Map(), // seat → at: that seat is typing a message (until it stops, sends, or TYPING_MS)
   muted: new Set((() => { try { return JSON.parse(pref.get("muted")) ?? []; } catch { return []; } })()), // leaderboard (else table) names whose messages you hide
@@ -341,12 +341,12 @@ const net = createNet({
     S.status = s === "connected" ? "" : "Reconnecting…";
     if (s === "connected") peekAll();
     if (s === "connected") S.autoKey = null; // an auto-pass sent on a dead socket never arrived: let it fire again
-    if (s === "connected" && S.watch) net.send({ type: "spectate", code: S.watch }); // a new socket watches nothing yet
+    if (s === "connected" && S.watch) net.send({ type: "spectate", code: S.watch, name: store.get() }); // a new socket watches nothing yet
     render();
   },
   onMessage(m) {
     // Before pending is cleared: someone's emoji must not re-enable a button you just pressed.
-    if (m.type === "emote") return void (S.typing.delete(m.seat), S.emotes.set(m.seat, { emoji: m.emoji, at: performance.now() }), setTimeout(render, emoteMs(m.emoji) + 50), render());
+    if (m.type === "emote") return void (S.typing.delete(m.seat), S.emotes.set(m.seat, { emoji: m.emoji, name: m.name, at: performance.now() }), setTimeout(render, emoteMs(m.emoji) + 50), render());
     if (m.type === "typing") return void (m.on ? S.typing.set(m.seat, performance.now()) : S.typing.delete(m.seat), setTimeout(render, TYPING_MS + 50), render());
     S.pending = false;
     if (m.type === "hello") {
@@ -748,7 +748,7 @@ function liveEmotes() {
   const now = performance.now(), live = {};
   for (const [seat, e] of S.emotes) {
     if (now - e.at >= emoteMs(e.emoji)) S.emotes.delete(seat);
-    else if (!(isSaid(e.emoji) && S.muted.has(muteKey(seat)))) live[seat] = { emoji: e.emoji, el: now - e.at };
+    else if (!(isSaid(e.emoji) && S.muted.has(muteKey(seat)))) live[seat] = { emoji: e.emoji, name: e.name, el: now - e.at };
   }
   return live;
 }
@@ -1196,7 +1196,7 @@ screen.addEventListener("click", (e) => {
   else if (act === "holdHint") { /* handled by holdPass (pointer events) */ }
   else if (act === "howNext" || act === "howBack") { S.howto = Math.max(0, Math.min(GUIDES[route().howto].steps.length - 1, S.howto + (act === "howNext" ? 1 : -1))); render(); }
   else if (act === "review") { S.reviewing = !S.reviewing; S.swingAt = performance.now(); render(); }
-  else if (act === "spectate") send({ type: "spectate", code: route().lobbyCode });
+  else if (act === "spectate") send({ type: "spectate", code: route().lobbyCode, name: store.get() });
   else if (act === "view") { S.view = Number(e.target.closest("[data-seat]").dataset.seat); render(); }
   else if (act === "watchAll") { S.view = S.view === null ? S.st?.turn ?? 0 : null; render(); }
   else if (act === "leave" && S.watch) {
