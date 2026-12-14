@@ -65,9 +65,23 @@ function emoteHtml(e, x) {
   if (!isSaid(e.emoji)) return `<span class="emote" ${at}>${esc(e.emoji)}</span>`;
   return `<span class="emote say${isPhrase(e.emoji) ? "" : ` typed${x < 35 ? " l" : x > 65 ? " r" : ""}`}" ${at}>${esc(e.emoji)}</span>`;
 }
-// menu: null, or { muted, report, reported } for the open seat menu. tap: the name opens that menu (another person's seat).
-const seatMenu = (i, m) => `<div class="seatmenu"><button type="button" data-act="mute" data-seat="${i}">${m.muted ? "Unmute messages" : "Mute messages"}</button>` +
-  (m.report ? `<button type="button" data-act="report" data-seat="${i}"${m.reported ? " disabled" : ""}>${m.reported ? "Reported" : "Report"}</button>` : "") + `</div>`;
+// menu: null, or the open seat's card (app.js seatMenu): { muted, report, reported, kind, name, lb, ask, player, friends, newTab }.
+// tap: the name opens that card (another person's seat). The card is a small profile: avatar, leaderboard name, rank and
+// rating (from the `player` reply for `ask`), Add friend / its state, a Profile link, then Mute and Report.
+function seatMenu(i, m, avatar) {
+  const p = m.player, found = p && !p.missing;
+  const elo = !m.ask ? `<span class="aside">${m.kind === "bot" ? "Bot" : "Guest · not ranked"}</span>`
+    : !p ? `<span class="aside">Loading…</span>`
+    : found && p.rating !== null ? `${tierChip(p.rating, p.rated.matches)}<b class="elo">${p.rating}</b>`
+    : `${tierChip(null, 0)}`;
+  const shown = m.lb ?? m.name, also = m.lb && m.lb !== m.name ? `<small>at the table: ${esc(m.name)}</small>` : "";
+  const link = found ? `<a class="btn ghost" href="#player=${encodeURIComponent(p.name ?? m.ask)}"${m.newTab ? ' target="_blank" rel="noopener"' : ""}>Profile</a>` : "";
+  const acts = friendBtn(m.lb, m.friends) + link;
+  return `<div class="seatmenu seatcard" role="dialog" aria-label="${esc(shown)}"><div class="pchd">${avatar === undefined ? "" : `<span class="pcav">${avatarSvg(avatar)}</span>`}<div><b class="pcname">${esc(shown)}</b>${m.kind === "bot" ? ' <span class="tag">bot</span>' : ""}${also}</div></div>` +
+    `<div class="pcelo">${elo}</div>${acts ? `<div class="pcacts">${acts}</div>` : ""}<hr>` +
+    `<button type="button" data-act="mute" data-seat="${i}">${m.muted ? "Unmute messages" : "Mute messages"}</button>` +
+    (m.report ? `<button type="button" data-act="report" data-seat="${i}"${m.reported ? " disabled" : ""}>${m.reported ? "Reported" : "Report"}</button>` : "") + `</div>`;
+}
 // Camera views only (camera.css): avatar (a key, or null for an open chair; undefined draws none; avatars.js
 // picks it), fan (cards held in front, null for none), count (cards left, on a chip to the avatar's left;
 // it stands in for the line under the name), out (gone out: stands back from the table), fx ({ kind: "play" | "pass" | "out", el }: a one-off
@@ -94,10 +108,10 @@ function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap 
   const back = fx?.kind === "out" && away ? `;--bx:${(x0 - x).toFixed(2)}cqw;--by:${((y0 - y) / camOf().ar).toFixed(2)}cqw` : "";
   const nm = tap ? `<button type="button" class="nm" data-act="seatMenu" data-seat="${i}" aria-haspopup="menu">${esc(name)}</button>` : `<span class="nm">${esc(name)}</span>`;
   const now = Math.round(globalThis.performance?.now() ?? 0);
-  const more = [fx && `fx-${fx.kind}`, typing && "typing", emote && "talking", x > 55 && "right"].filter(Boolean).map((c) => " " + c).join("");
+  const more = [fx && `fx-${fx.kind}`, typing && "typing", emote && "talking", x > 55 && "right", x < 45 && "left"].filter(Boolean).map((c) => " " + c).join("");
   const vars = `;--ph:-${(now + i * 730) % 3200}ms${fx ? `;--fel:-${Math.round(fx.el)}ms` : ""}${emote ? `;--tel:-${Math.round(emote.el)}ms` : ""}${back}`;
   return `<div class="pod ${cls}${more}" data-seat="${i}" data-pod="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${sc.toFixed(3)}${vars}"><div class="av"><span class="num" aria-hidden="true">${plaque(i)}</span>${avatarHtml({ i, avatar, fan, typing, count, frame, back: deckBack })}</div>` +
-    `${nm}${sub ? `<span class="ct">${esc(sub)}</span>` : ""}<span class="st">${esc(status)}</span>${control}${menu ? seatMenu(i, menu) : ""}${emote ? emoteHtml(emote, x) : ""}</div>`;
+    `${nm}${sub ? `<span class="ct">${esc(sub)}</span>` : ""}<span class="st">${esc(status)}</span>${control}${menu ? seatMenu(i, menu, avatar) : ""}${emote ? emoteHtml(emote, x) : ""}</div>`;
 }
 // A rating's rank as a chip: tier colour, "Gold II". Unranked under 5 rated matches.
 const tierChip = (rating, matches) => { const r = rankOf(rating, matches); return `<span class="rank ${(r.tier ?? r).toLowerCase()}"><i aria-hidden="true"></i>${r.name ?? r}</span>`; };

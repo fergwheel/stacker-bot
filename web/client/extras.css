@@ -333,9 +333,26 @@ body::before { content: ""; position: fixed; z-index: 1000; top: 0; left: 0; rig
 .pod button.nm { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: .86rem; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 @media (max-width: 600px) { .pod button.nm { font-size: .74rem; } }
 .seatmenu { position: absolute; z-index: 6; left: 50%; top: 100%; translate: -50% 4px; display: grid; gap: 2px; padding: 4px; width: max-content; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 24px #0008; }
-.seatmenu button { padding: 8px 12px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
-.seatmenu button:hover, .seatmenu button:focus-visible { background: var(--line); }
-.seatmenu button:disabled { opacity: .6; cursor: default; }
+.seatmenu > button { padding: 8px 12px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
+.seatmenu > button:hover, .seatmenu > button:focus-visible { background: var(--line); }
+.seatmenu > button:disabled { opacity: .6; cursor: default; }
+/* The seat card: a small profile (avatar, leaderboard name, rank and rating, Add friend, Profile) over Mute / Report. */
+.seatmenu.seatcard { width: min(230px, 86vw); padding: 10px; gap: 6px; text-align: left; white-space: normal; }
+.seatcard .pchd { display: flex; align-items: center; gap: 10px; }
+.seatcard .pcav { flex: none; width: 44px; height: 44px; padding: 3px; border-radius: 50%; background: var(--field); box-shadow: inset 0 0 0 2px var(--amber); }
+.seatcard .pcav svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.seatcard .pcname { font: 700 1rem/1.2 var(--display); overflow-wrap: anywhere; }
+.seatcard .tag { font: 600 .6rem "Archivo", sans-serif; text-transform: uppercase; letter-spacing: .1em; color: var(--mute); border: 1px solid var(--line); border-radius: 999px; padding: .1rem .45rem; }
+.seatcard small { display: block; color: var(--mute); font-size: .75rem; }
+.seatcard .pcelo { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.seatcard .pcelo .rank { font-size: .8rem; }
+.seatcard .elo { font: 700 1.05rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.seatcard .pcacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.seatcard .pcacts .btn, .pcard .pcacts button { flex: 1; padding: 7px 10px; font-size: .8rem; text-align: center; min-height: 0; }
+.seatcard .pcacts .aside { flex: 1; text-align: center; font-size: .8rem; }
+/* A side seat's card opens inward so it stays on screen. */
+.pod.left .seatcard { left: 0; translate: 0 4px; } .pod.right .seatcard { left: auto; right: 0; translate: 0 4px; }
+.seatcard hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
 /* Rank chips: tier colours on the leaderboard and profiles. */
 /* Rank: a tier gem and the name in the display face, the same everywhere it shows. */
 .rank { display: inline-flex; align-items: center; gap: 7px; font: 700 .95rem/1 var(--display); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }

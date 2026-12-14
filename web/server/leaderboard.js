@@ -331,7 +331,10 @@ export function openLeaderboard(file, reserved = [], botNames = {}, season = 1, 
     // ponytail: a renamed player's old row name can briefly match a newcomer's; the higher-rated row wins.
     player(name) {
       const hit = [...rows].filter(([id, r]) => shown(id, r.name) === name).sort(([a], [b]) => ratings.get(b) - ratings.get(a))[0];
-      return hit ? this.profile(hit[0]) : null;
+      if (hit) return this.profile(hit[0]);
+      // Named this season but no rated match yet (no board row): still a profile, unranked.
+      const o = owner.get(key(name));
+      return o && nameOf.get(o) === name ? this.profile(o) : null;
     },
     // One browser's stats. rating/best/rank are null until it finishes a rated match.
     profile(id) {
