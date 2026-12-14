@@ -1,6 +1,6 @@
 // Locker: crates earned at match end, opened on the server, looks checked against what you own, seats carry looks.
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -179,4 +179,12 @@ test("crate tiers that are only Object.prototype keys are refused and write noth
   }
   assert.deepEqual(lk.get("someone-123").crates, { win: 0, second: 0 });
   assert.deepEqual(openLocker(file).get("someone-123").crates, { win: 0, second: 0 }); // nothing was written
+});
+
+// catches: the crate note only linking to #locker (you stay seated at the finished table) and the Locker showing
+// the crate counts fetched at connect (a crate just won shows ×0).
+test("crate note leaves the finished table; opening #locker refetches the locker", () => {
+  const app = readFileSync(new URL("../client/app.js", import.meta.url), "utf8");
+  assert.match(app, /crateNote\(crate\.tier, \(\) => \(S\.joined \? leaveTable\("locker"\)/);
+  assert.match(app, /if \(route\(\)\.locker\) fetchLocker\(\);/);
 });

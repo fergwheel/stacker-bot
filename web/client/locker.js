@@ -189,10 +189,11 @@ function equip(id) {
   dispatchEvent(new Event("lockerchange")); // app.js re-renders
 }
 
-// A note after a match: which crate you just earned, with a link to open it.
-export function crateNote(tier) {
+// A note after a match: which crate you just earned. Tapping it calls go() (app.js: leave the table, open #locker).
+export function crateNote(tier, go) {
   let n = document.getElementById("cratenote");
-  if (!n) { n = Object.assign(document.createElement("a"), { id: "cratenote", className: "cratenote", href: "#locker" }); document.body.append(n); n.addEventListener("click", () => { L.tab = "crates"; n.hidden = true; }); }
+  if (!n) { n = Object.assign(document.createElement("a"), { id: "cratenote", className: "cratenote", href: "#locker" }); document.body.append(n); n.addEventListener("click", (e) => { e.preventDefault(); L.tab = "crates"; n.hidden = true; n._go?.(); }); }
+  n._go = go;
   n.innerHTML = `<span class="lkbox" aria-hidden="true">${crateArt(tier)}</span><span><b>${CRATES[tier].name}!</b> Tap to open it in your Locker.</span>`;
   n.hidden = false;
   clearTimeout(n._t);

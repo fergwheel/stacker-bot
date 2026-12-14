@@ -72,6 +72,7 @@ document.addEventListener("keydown", (e) => {
 // A first visit (no player id yet) opens the tutorial table (#tutorial); How to play links to it too.
 if (!pref.get("pid") && !location.hash) history.replaceState(null, "", "#tutorial");
 let pid = pref.get("pid") || (() => { const id = crypto.randomUUID(); pref.set("pid", id); return id; })();
+const fetchLocker = () => lockerOpen((x) => net.send({ ...x, pid }));
 const screen = $("screen");
 const inviteBox = Object.assign(document.createElement("div"), { id: "invites" });
 document.body.append(inviteBox);
@@ -360,7 +361,7 @@ const net = createNet({
       S.models = m.models ?? [];
       // Your look and card sets, on every connect: your hand and plays wear them. Only a server that has lockers
       // says so (an older one would answer "unknown message type").
-      if (m.locker) lockerOpen((x) => net.send({ ...x, pid }));
+      if (m.locker) fetchLocker();
       startTutorial();
     } else if (m.type === "joined") {
       if (S.joined?.code !== m.code) S.handScores.clear(), S.invited.clear();
@@ -422,7 +423,8 @@ const net = createNet({
       S.over = m; S.selected.clear(); S.error = "";
       if (again) return render();
       const crate = m.crates?.find((c) => c.seat === S.joined?.seat);
-      if (crate) crateNote(crate.tier); // you placed first or second: a crate is waiting in your Locker
+      // You placed first or second: a crate is waiting in your Locker. Opening it from the note leaves the finished table.
+      if (crate) crateNote(crate.tier, () => (S.joined ? leaveTable("locker") : (location.hash = "locker")));
       scoreMyHand(m.record);
       S.revealAt = performance.now();
       S.final = S.st ? finalState(S.st, m.record) : null;
@@ -1205,17 +1207,7 @@ screen.addEventListener("click", (e) => {
     Object.assign(S, { watch: null, view: null, lobby: null, st: null, over: null, final: null, reviewing: false });
     location.hash = "";
   }
-  else if (act === "leave") {
-    S.sheet = null;
-    // Mid-match your seat is kept (rejoin from home); before the deal you just leave the table.
-    const keep = S.lobby && S.lobby.phase !== "matchOver" && S.lobby.phase !== "lobby";
-    net.send({ type: "leave" });
-    if (keep) unlive(); else clearSession();
-    Object.assign(S, { joined: null, lobby: null, st: null, over: null, final: null, reviewing: false, error: "", seated: null });
-    location.hash = "";
-    peekAll();
-    render();
-  }
+  else if (act === "leave") leaveTable();
 });
 
 // #tutorial: sit down at a tutorial table (engine/tutorial.js) once connected, unless this browser holds a seat.
@@ -1360,10 +1352,23 @@ screen.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.id === "pastcode") return void screen.querySelector("[data-act=pastCode]")?.click();
   if (e.key === "Enter" && e.target.matches("input#name, input#code")) (e.target.closest(".row") ?? screen).querySelector("[data-act=create],[data-act=join]")?.click();
 });
+// Leave your table for `to` (home by default). Mid-match your seat is kept (rejoin from home); before the deal or
+// after the match you just leave it.
+function leaveTable(to = "") {
+  S.sheet = null;
+  const keep = S.lobby && S.lobby.phase !== "matchOver" && S.lobby.phase !== "lobby";
+  net.send({ type: "leave" });
+  if (keep) unlive(); else clearSession();
+  Object.assign(S, { joined: null, lobby: null, st: null, over: null, final: null, reviewing: false, error: "", seated: null });
+  location.hash = to;
+  peekAll();
+  render();
+}
 window.addEventListener("hashchange", () => {
   // Navigating off a watched table stops watching it.
   if (S.watch && route().lobbyCode !== S.watch) { net.send({ type: "leave" }); Object.assign(S, { watch: null, view: null, lobby: null, st: null, over: null, final: null }); }
   if (location.hash === "#friends") S.tab = "friends";
+  if (route().locker) fetchLocker(); // crates earned since the last fetch (a match just won) show up
   S.error = ""; S.errAt = null; S.peek = undefined; if (route().howto) S.howto = 0; peekAll(); startTutorial(); render(); });
 render();
 
