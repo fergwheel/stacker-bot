@@ -446,7 +446,8 @@ body { background: radial-gradient(70% 55% at 30% 45%, rgba(255,214,160,.07), tr
 .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--mute); opacity: .5; }
 .dot.on { background: #8fc28a; opacity: 1; box-shadow: 0 0 6px #8fc28a; }
 #invites { position: fixed; z-index: 60; top: 10px; left: 50%; translate: -50% 0; width: min(32rem, calc(100% - 32px)); display: grid; gap: 8px; }
-#invites:empty { display: none; }
+#invites:not(:has(.invite)) { display: none; }
+#invites > div { display: contents; }
 .invite { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 6px; border-left: 3px solid var(--amber); background: rgba(18, 18, 24, .96); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .invite .actions { display: flex; gap: 6px; }
 .invite .btn { min-height: 38px; padding: .4rem .9rem; font-size: .9rem; text-decoration: none; }

@@ -226,6 +226,21 @@ export function reelItems(tier, n, rand = Math.random) {
   });
 }
 
+// Watched openings: an Epic or Legendary crate is announced to everyone online, and its spin waits WATCH_MS so they
+// can tap to watch. The server sends the opener and the watchers the same seed, so every screen rolls the same reel.
+export const WATCHED = new Set(["epic", "legendary"]);
+export const WATCH_MS = 3000;
+// A small seeded random (mulberry32): the same seed gives the same numbers on every device.
+export function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 // ---- season pass ----
 // Seasons are calendar months in Pacific time, "YYYY-MM"; the same month is the leaderboard season. XP comes from
 // play: XP.hand per hand played, XP.place[i] for finishing a match in place i (1st first), XP.firstWin for the first

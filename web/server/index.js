@@ -19,7 +19,7 @@ import { isEmote, isPhrase, isCustom, isText, NUTS, RENAMED } from "../client/em
 import { openGames } from "./games.js";
 import { ahead, openLeaderboard } from "./leaderboard.js";
 import { openLocker } from "./locker.js";
-import { KEEP_SEASON, XP, dayOf, rollDrop, seasonOf } from "../client/cosmetics.js";
+import { KEEP_SEASON, WATCHED, WATCH_MS, XP, dayOf, rollDrop, seasonOf } from "../client/cosmetics.js";
 import { makePusher } from "./push.js";
 import { unsafeName, maskText } from "./names.js";
 import { netAgentsFromManifest } from "./netBot.js";
@@ -197,7 +197,7 @@ const withTimeout = (promise) => {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 };
 
-export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS, lockerFile, crateRandom = Math.random } = {}) {
+export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS, lockerFile, crateRandom = Math.random, crateWatchMs = WATCH_MS } = {}) {
   const games = openGames(gamesFile);
   const board = openLeaderboard(resultsFile, [...Object.keys(agents), BOT_NAME, ...Object.values(rankedBots)],
     Object.fromEntries(Object.entries(rankedBots).map(([agent, name]) => ["bot:" + agent, name])), SEASON, now);
@@ -289,6 +289,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
   // ---- friends: presence and invites ----
   // A socket says who it is with a `friends` message; from then on it gets its list whenever it changes.
   const online = new Map(); // pid → Set of sockets
+  let crateWatchId = 0; // watched crate openings (Epic, Legendary) so far
   const okPid = (p) => typeof p === "string" && p.length >= 8 && p.length <= 64;
   const tableOf = (pid) => [...lobbies.values()].find((l) => !l.dead && l.seats.some((s) => s.kind === "human" && s.pid === pid && s.ws));
   const statusOf = (pid) => {
@@ -1258,7 +1259,21 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
           if (m.type === "openCrate") {
             const r = locker.open(m.pid, m.tier, crateRandom, now());
             if (r.error) return fail(ws, r.error);
-            return reply({ opened: { tier: m.tier, items: r.items, frags: r.frags } });
+            const seed = Math.floor(Math.random() * 2 ** 32); // the reel's filler and stop, the same on every screen
+            const opened = { tier: m.tier, items: r.items, frags: r.frags, seed };
+            if (!WATCHED.has(m.tier) || !crateWatchMs || !r.items.length) return reply({ opened });
+            // Epic and Legendary: written already; everyone else online hears of it now and sees the spin with the
+            // opener once the window to tap Watch is up.
+            const id = ++crateWatchId, others = () => [...online].filter(([pid]) => pid !== m.pid).flatMap(([, set]) => [...set]);
+            const from = board.lastNameOf(m.pid) ?? "Someone", look = locker.get(m.pid, season).look;
+            for (const w of others()) sendTo(w, { type: "crateWatch", id, from, look, tier: m.tier, in: crateWatchMs });
+            const t = setTimeout(() => {
+              if (closed) return;
+              reply({ opened });
+              for (const w of others()) sendTo(w, { type: "crateSpin", id, tier: m.tier, item: r.items[0], frags: r.frags, seed });
+            }, crateWatchMs);
+            t.unref?.();
+            return;
           }
           if (m.type === "craft") {
             const r = locker.craft(m.pid, m.item, now());

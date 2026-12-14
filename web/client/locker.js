@@ -7,7 +7,7 @@
 import { avatarSvg } from "./avatars.js";
 import { cardBackSvg, cardSvg, setCardThemes } from "./cards-svg.js";
 import { BACKGROUNDS, BOMBS, CARD_RANKS, CRAFT_COST, CRATES, FRAGMENTS, CUSTOM_START, DECK_LOOT, DEFAULT_LOOK, EMOTES, ITEMS, LOOT, RANK_WORD, RARITIES, RARITY_NAME, SLOTS, SLOT_NAME, SUIT_NAMES, SUIT_RARITY,
-  SUIT_SYMS, THEMES, XP, bases, canGive, cleanBomb, cleanCards, cleanLook, deckCards, deckComplete, deckHave, deckId, deckOf, hatAllowed, isTier, owns, partsOf, passFor, reelItems, seasonEndAfter,
+  SUIT_SYMS, THEMES, XP, bases, canGive, cleanBomb, cleanCards, cleanLook, deckCards, deckComplete, deckHave, deckId, deckOf, hatAllowed, isTier, owns, partsOf, passFor, reelItems, seasonEndAfter, seeded, WATCHED, WATCH_MS,
   themeOf, themeSuitName, tierOf } from "./cosmetics.js";
 import { crateArt, crateOpenArt } from "./crate-art.js";
 import { CUSTOM } from "./emote.js";
@@ -392,10 +392,20 @@ function tapCrate() {
   if (v.dataset.state !== "closed") return;
   v.dataset.state = "rolling";
   v.querySelector(".cvcrate").classList.add("shake");
-  v.querySelector(".cvsub").textContent = "Opening…";
+  const sub = v.querySelector(".cvsub");
+  sub.textContent = "Opening…";
   L.send({ type: "openCrate", tier: v.dataset.tier });
+  // Epic and Legendary: everyone online gets WATCH_MS to tap Watch before the server sends the result.
+  if (!WATCHED.has(v.dataset.tier)) return;
+  const end = Date.now() + WATCH_MS;
+  const tick = () => {
+    if (v.dataset.state !== "rolling") return;
+    sub.textContent = `Everyone online can watch this one · ${Math.max(1, Math.ceil((end - Date.now()) / 1000))}`;
+    if (Date.now() < end) setTimeout(tick, 200);
+  };
+  tick();
 }
-function reveal({ tier, items, frags = 0 }) {
+function reveal({ tier, items, frags = 0, seed = Math.floor(Math.random() * 2 ** 32) }) {
   const v = overlay();
   if (v.hidden || v.dataset.tier !== tier || v.dataset.state !== "rolling") return;
   v.dataset.state = "open";
@@ -410,27 +420,34 @@ function reveal({ tier, items, frags = 0 }) {
     v.firstChild.insertAdjacentHTML("beforeend", `<div class="actions"><button type="button" class="btn" data-act="cvClose">Close</button></div>`);
     return;
   }
-  setTimeout(() => roll(v, tier, item, frags), reduce() ? 0 : 650); // let the lid pop first
+  setTimeout(() => roll(v, tier, item, frags, seed), reduce() ? 0 : 650); // let the lid pop first
 }
-function roll(v, tier, item, frags) {
+// The reel in overlay v (.cvcrate, .cvreel, .cvstrip, .cvsub): hides the crate and slows a strip of tiles to a stop on
+// item. seed picks the filler and where on the winning tile it stops, so a watcher's screen rolls the same reel.
+export function spinReel(v, tier, item, seed, done) {
+  const rand = seeded(seed);
   v.querySelector(".cvcrate").hidden = true;
   const reel = v.querySelector(".cvreel");
   reel.hidden = false;
-  const items = reelItems(tier, WIN_AT + 6);
+  const items = reelItems(tier, WIN_AT + 6, rand);
   items[WIN_AT] = item;
   const strip = v.querySelector(".cvstrip");
   strip.innerHTML = items.map((id) => { const it = ITEMS.get(id); return `<div class="cvtile r-${it.rarity}"><span class="lkic">${itemIcon(id)}</span><span class="lkname">${esc(it.name)}</span></div>`; }).join("");
   const mid = reel.clientWidth / 2;
-  const jitter = (Math.random() - 0.5) * (TILE * 0.6);
+  const jitter = (rand() - 0.5) * (TILE * 0.6);
   const end = -(WIN_AT * TILE + TILE / 2 - mid + jitter);
   strip.style.transform = "translateX(0)";
   void strip.offsetWidth;
   strip.style.transition = reduce() ? "none" : "transform 5s cubic-bezier(.08,.62,.14,1)";
   strip.style.transform = `translateX(${end}px)`;
   v.querySelector(".cvsub").textContent = "";
-  const done = () => {
+  const stop = () => { strip.children[WIN_AT].classList.add("won"); done(); };
+  if (reduce()) stop();
+  else strip.addEventListener("transitionend", stop, { once: true });
+}
+function roll(v, tier, item, frags, seed) {
+  spinReel(v, tier, item, seed, () => {
     const it = ITEMS.get(item);
-    strip.children[WIN_AT].classList.add("won");
     v.dataset.item = item;
     const more = L.data.crates[tier] > 0 && canGive(tier, owned());
     const deck = it.kind === "deck", full = deck && deckComplete(owned(), it.theme);
@@ -441,9 +458,7 @@ function roll(v, tier, item, frags) {
     const label = it.kind === "bg" ? "Use scene" : it.kind === "bomb" ? "Use it" : deck ? (full ? "Play with it" : "See the deck") : "Wear it";
     v.firstChild.insertAdjacentHTML("beforeend", `<div class="cvwon r-${it.rarity}"><span class="kick">${RARITY_NAME[it.rarity]}</span><b>${esc(it.name)}</b>${sub}</div>
 <div class="actions">${wearable ? `<button type="button" class="btn" data-act="cvEquip">${label}</button>` : ""}${more ? `<button type="button" class="btn ghost" data-act="cvAgain">Open another</button>` : ""}<button type="button" class="btn ghost" data-act="cvClose">Close</button></div>`);
-  };
-  if (reduce()) done();
-  else strip.addEventListener("transitionend", done, { once: true });
+  });
 }
 
 // Put on something just unlocked, and show it in its tab. A deck suit shows its deck, which you start playing with

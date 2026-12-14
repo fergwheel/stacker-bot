@@ -9,6 +9,7 @@ import { CARD_CSS, cardSvg } from "./cards-svg.js";
 import { BOMB_FX, bombFx } from "./bombfx.js";
 import { crateNote, lockerHtml, lockerLook, lockerOpen, myBg, onLocker, onLockerClick, ownedBgs, ownsEmote, passCard, setBg, xpNote } from "./locker.js";
 import { BACKGROUNDS } from "./cosmetics.js";
+import { onCrateSpin, onCrateWatch, watchInit } from "./cratewatch.js";
 import { CUSTOM, DEFAULT_EMOJI, emoteMs, isCustom, isEmote, isPhrase, isSaid, isText, parseFavs, PHRASES, serializeFavs, toggleFav } from "./emote.js";
 import { clearSession, createNet, inApp, isLive, loadSession, saveSession, serverOrigin, unlive } from "./net.js";
 import { CAMS, GUIDES, TABS, esc, invitesHtml, isRankedSetup, boardHtml, gamesHtml, handOverHtml, homeHtml, profileHtml, howtoHtml, joinHtml, keepReview, lobbyHtml, seatBanner, seasonNameHtml, tableHtml, updateHtml } from "./render.js";
@@ -83,10 +84,14 @@ if (!pref.get("pid") && !location.hash) history.replaceState(null, "", "#tutoria
 let pid = pref.get("pid") || (() => { const id = crypto.randomUUID(); pref.set("pid", id); return id; })();
 const fetchLocker = () => lockerOpen((x) => net.send({ ...x, pid }), pid);
 const screen = $("screen");
+// The bar above the page: someone's crate you can watch (cratewatch.js), then invites from friends.
 const inviteBox = Object.assign(document.createElement("div"), { id: "invites" });
+const watchBar = document.createElement("div"), inviteList = document.createElement("div");
+inviteBox.append(watchBar, inviteList);
 document.body.append(inviteBox);
-function invites() { inviteBox.innerHTML = invitesHtml(S.invites); }
-inviteBox.addEventListener("click", (e) => {
+watchInit(watchBar);
+function invites() { inviteList.innerHTML = invitesHtml(S.invites); }
+inviteList.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]");
   if (!b) return;
   S.invites = S.invites.filter((v) => v.code !== b.dataset.code); // Join follows its link to the table's join page
@@ -493,6 +498,11 @@ const net = createNet({
       S.invites = [m, ...S.invites.filter((v) => v.code !== m.code)].slice(0, 3);
       chime();
       invites();
+    } else if (m.type === "crateWatch") {
+      onCrateWatch(m);
+      chime();
+    } else if (m.type === "crateSpin") {
+      onCrateSpin(m);
     } else if (m.type === "inviteSent") {
       S.invited.add(m.name);
     } else if (m.type === "leaderboard") {
