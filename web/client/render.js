@@ -676,9 +676,11 @@ ${watch ? "" : `<h4>Passing</h4>${tog("autopass", "Auto-pass when I can't beat i
 // summary back). swing: { el, back } ms since the last open/close (back: it was a close), so a redraw resumes the slide.
 export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pending, el = 1e5, friends, swing = null }) {
   const name = (i) => (i === seat ? "You" : seatName(lobby, i));
+  const perfect = over.perfect ?? [];
+  const perf = (i) => perfect.find((p) => p.seat === i);
   const out = (i) => (over.lost?.includes(i) ? 1 : 0); // away 1+ minute: ranked below everyone who stayed
   const order = lobby.seats.map((_, i) => i).sort((a, b) => out(a) - out(b) || over.scores[b] - over.scores[a] || over.points[b] - over.points[a]);
-  const rows = order.map((i, k) => `<tr style="--d:${250 + k * 70}ms"${i === seat ? ' class="me"' : ""}><td class="num">${k + 1}</td><td>${esc(name(i))}${lobby.seats[i]?.kind === "bot" ? " <small>(bot)</small>" : ""}${over.lost?.includes(i) ? " <small>(away · counts as a loss)</small>" : ""} ${seatFriend(lobby, i, seat, friends)}</td>` +
+  const rows = order.map((i, k) => `<tr style="--d:${250 + k * 70}ms"${i === seat ? ' class="me"' : ""}><td class="num">${k + 1}</td><td>${esc(name(i))}${lobby.seats[i]?.kind === "bot" ? " <small>(bot)</small>" : ""}${over.lost?.includes(i) ? " <small>(away · counts as a loss)</small>" : ""}${perf(i) ? ` <span class="perftag" title="Every choice this hand was stackerbot's top move">Perfect ${perf(i).moves}/${perf(i).moves}</span>` : ""} ${seatFriend(lobby, i, seat, friends)}</td>` +
     `<td class="num">${over.points[i] > 0 ? "+" : ""}${over.points[i]}</td><td class="barcell"><div class="bar${i === seat ? " me" : ""}"><i style="width:${pct(over.scores[i], lobby.target)}%;--from:${pct(over.scores[i] - over.points[i], lobby.target)}%"></i></div></td><td class="num"><b>${over.scores[i]}</b></td></tr>`).join("");
   const best = order.reduce((a, i) => (over.points[i] > over.points[a] ? i : a), order[0]);
   const won = over.matchWinner !== null && over.matchWinner !== undefined;
@@ -691,6 +693,7 @@ export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pe
   const mine = won && seat !== null ? over.ratings?.[seat] : null;
   const stamp = mine ? `<div class="elostamp ${mine.change > 0 ? "up" : mine.change < 0 ? "down" : ""}" role="status"><b>${signed(mine.change)}</b><span>rating ${mine.rating}</span></div>`
     : won && seat !== null && lobby.rated === false ? `<div class="elostamp casual" role="status"><b>Casual</b><span>not rated</span></div>` : "";
+  const seal = perfect.length ? perfectSeal(perfect.map((p) => name(p.seat)), perfect[0].moves) : "";
   const sub = won ? "" : tied ? "Tied at the top, so there's another hand." : `Nobody has reached ${lobby.target} yet.`;
   // The next hand deals once lobby.readyNeeded of the people here are ready (server rule: 3/4, rounded up).
   const readyTally = `${(lobby.ready ?? []).length}/${lobby.readyNeeded ?? 1} ready`;
@@ -708,11 +711,22 @@ export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pe
   const review = reviewing ? `<section class="rvscreen" aria-label="Hand review"><div class="rvbar"><button type="button" class="btn ghost rvback" data-act="review"><span aria-hidden="true">‹</span> Back</button><b>Hand review</b>${barNext}</div>
 <div class="rvbody"><div id="review"></div></div></section>` : "";
   return `${chips([`Table ${esc(lobby.code)}`])}<div class="overgrid reveal${reviewing ? " reviewing" : ""}${sw}"><section class="panel"${reviewing ? " inert" : ""}>
-${stamp}<span class="kick">${won ? "Match over" : "Hand over"}</span><p class="winner">${esc(title)}</p>${sub ? `<p>${sub}</p>` : ""}${avg}
+${seal}${stamp}<span class="kick">${won ? "Match over" : "Hand over"}</span><p class="winner">${esc(title)}</p>${sub ? `<p>${sub}</p>` : ""}${avg}
 <table class="standings"><thead><tr><th class="num">#</th><th>Player</th><th class="num">Hand</th><th>To ${lobby.target}</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
 <div id="hostr" class="hostr"></div>
 <div class="actions start">${next}${btn("review", "Review hand", { cls: "ghost" })}</div></section>
 ${review}</div>`;
+}
+
+// Perfect hand: a gold seal pinned to the results' top-left corner, for everyone at the table. names: who got it.
+function perfectSeal(names, moves) {
+  const who = names.length === 1 ? names[0] : `${names.length} players`;
+  return `<div class="perfseal" role="status" aria-label="Perfect hand: ${esc(names.join(", "))}, every choice was stackerbot's top move" title="${esc(names.join(", "))}: every choice was stackerbot's top move"><svg viewBox="0 0 100 100" aria-hidden="true">
+<circle cx="50" cy="50" r="48" fill="#e6b84a"/><circle cx="50" cy="50" r="40" fill="#c9952c"/>
+<g class="ring"><path id="perfring" d="M50 50 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0" fill="none"/><text font-size="8" font-weight="900" letter-spacing="1.4" fill="#1b140c" font-family="system-ui,sans-serif" textLength="272" lengthAdjust="spacingAndGlyphs"><textPath href="#perfring" textLength="272" lengthAdjust="spacingAndGlyphs">PERFECT HAND · PLAYED LIKE STACKERBOT ·</textPath></text></g>
+<rect x="31" y="30" width="38" height="28" rx="7" fill="#1b140c"/><circle cx="42" cy="42" r="4.5" fill="#e6b84a"/><circle cx="58" cy="42" r="4.5" fill="#e6b84a"/><rect x="41" y="50" width="18" height="3" rx="1.5" fill="#e6b84a"/><rect x="48" y="22" width="4" height="8" fill="#1b140c"/><circle cx="50" cy="21" r="3.5" fill="#1b140c"/>
+<text x="50" y="70" text-anchor="middle" font-size="8" font-weight="900" fill="#1b140c" font-family="system-ui,sans-serif" textLength="${Math.min(46, 6 * who.length)}" lengthAdjust="spacingAndGlyphs">${esc(who.toUpperCase())}</text>
+<text x="50" y="80" text-anchor="middle" font-size="8" font-weight="900" fill="#1b140c" font-family="system-ui,sans-serif">${names.length === 1 ? `${moves}/${moves}` : ""}</text></svg></div>`;
 }
 
 // The hand-over screen redraws on every message (someone leaving, a ready tally). A review already open
