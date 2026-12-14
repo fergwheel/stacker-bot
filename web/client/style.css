@@ -456,6 +456,8 @@ body { background: radial-gradient(70% 55% at 30% 45%, rgba(255,214,160,.07), tr
    without data-skin. A skin brings its colors, type, borders and shadows (skins.css); it never sets these radii. ---- */
 html:root .panel, html:root .home .panel.tabbed::before { border-radius: 22px; }
 html:root .home .panel.tabbed::before { -webkit-mask: none; mask: none; }
+/* no fade, so no room for one: the 130px bottom padding would only hide the end of a scrolling tab */
+html:root .home .panel.tabbed { padding-bottom: 36px; }
 html:root .btn { border-radius: 999px; }
 html:root :is(input, select, .seg span, .dd-btn) { border-radius: 12px; }
 html:root :is(.chip, .rankchip, .tag, .badge) { border-radius: 999px; }
