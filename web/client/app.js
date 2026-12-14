@@ -7,7 +7,7 @@ import { SCRIPTS, TIPS, TOUR } from "./tutorial.js";
 import { onTipAct, showTip } from "./coach.js";
 import { CARD_CSS, cardSvg } from "./cards-svg.js";
 import { BOMB_FX, bombFx } from "./bombfx.js";
-import { crateNote, lockerHtml, lockerLook, lockerOpen, myBg, onLocker, onLockerClick, ownedBgs, ownsEmote, passCard, setBg, xpNote } from "./locker.js";
+import { crateNote, lockerHtml, showGift, lockerLook, lockerOpen, myBg, onLocker, onLockerClick, ownedBgs, ownsEmote, passCard, setBg, xpNote } from "./locker.js";
 import { BACKGROUNDS } from "./cosmetics.js";
 import { CUSTOM, DEFAULT_EMOJI, emoteMs, isCustom, isEmote, isPhrase, isSaid, isText, parseFavs, PHRASES, serializeFavs, toggleFav } from "./emote.js";
 import { clearSession, createNet, inApp, isLive, loadSession, saveSession, serverOrigin, unlive } from "./net.js";
@@ -1288,6 +1288,8 @@ const TARGETS = { cards: ".hand button.hint", play: '[data-act="play"]', pass: '
 const targets = (at) => (at ? [...document.querySelectorAll(at.startsWith("seat") ? `.pod[data-seat="${at.slice(4)}"]` : TARGETS[at] ?? at)] : []);
 function updateCoach() {
   const c = coachNow();
+  // A waiting gift popup (locker.js) shows only once the tutorial and the tour are over, so neither covers it.
+  if (!c && S.tour === null && !S.lobby?.tutorial && !S.pending && location.hash !== "#tutorial") showGift();
   if (!c) return showTip(null);
   if (c.key !== S.tipKey) (S.tipKey = c.key), (S.tipI = 0);
   const i = Math.min(S.tipI, c.tips.length - 1), last = i === c.tips.length - 1;

@@ -128,7 +128,7 @@ export function onLocker(m) {
   if (m.opened) reveal(m.opened);
   if (m.claimed) claimed(m.claimed);
   if (m.daily) crateNote(m.daily, "Your daily crate. Tap to open it in your Locker.");
-  if (m.gift) giftPop(m.gift);
+  if (m.gift) L.gift = m.gift; // shown by showGift once no tutorial or tour is on screen
   redraw();
 }
 // Every change saves after a short pause (the server drops anything you don't own).
@@ -206,8 +206,12 @@ function openLook() {
   v.firstChild.innerHTML = lockerHtml(true);
 }
 
-// The one-time gift (PROTOCOL.md, "Locker"): its message and crates, with a way to open them.
-function giftPop(g) {
+// The one-time gift (PROTOCOL.md, "Locker"): its message and crates, with a way to open them. app.js calls this
+// whenever the coach is idle; it shows a gift that is waiting, once.
+export function showGift() {
+  const g = L.gift;
+  if (!g) return;
+  L.gift = null;
   giftView ??= layer("giftview", (e) => {
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "gfClose" || act === "gfOpen") giftView.hidden = true;
