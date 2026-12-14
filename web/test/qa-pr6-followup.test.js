@@ -25,7 +25,7 @@ test("locker: no non-tier value is accepted by open or grant, and nothing is wri
     assert.deepEqual(lk.open("pid-12345678", tier), { error: "no such crate" }, String(tier));
     assert.ok(!lk.grant("pid-12345678", tier), String(tier));
   }
-  assert.deepEqual(lk.get("pid-12345678").crates, { common: 0, rare: 0, epic: 0, legendary: 0, pack: 0 });
+  assert.deepEqual(lk.get("pid-12345678").crates, { common: 0, rare: 0, epic: 0, legendary: 0 });
   assert.equal(Object.keys(Object.prototype).length, 0, "Object.prototype untouched");
   assert.equal({}.win, undefined);
   assert.ok(!existsSync(file) || readFileSync(file, "utf8").trim() === "", "nothing written");
@@ -36,7 +36,7 @@ test("locker: a real tier still grants and opens after refused ones", () => {
   lk.grant("pid-12345678", "constructor");
   lk.grant("pid-12345678", "common");
   lk.grant("pid-12345678", "rare");
-  assert.deepEqual(lk.get("pid-12345678").crates, { common: 1, rare: 1, epic: 0, legendary: 0, pack: 0 });
+  assert.deepEqual(lk.get("pid-12345678").crates, { common: 1, rare: 1, epic: 0, legendary: 0 });
   const r = lk.open("pid-12345678", "common", () => 0.5);
   assert.ok(Array.isArray(r.items) && r.items.length === 1);
   assert.equal(lk.get("pid-12345678").crates.common, 0);
@@ -53,7 +53,7 @@ test("locker: a log that already holds prototype-key crate/open lines replays wi
   writeFileSync(file, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
   const lk = openLocker(file);
   const g = lk.get("pid-12345678");
-  assert.deepEqual(g.crates, { common: 1, rare: 0, epic: 0, legendary: 0, pack: 0 }, "an old win crate replays as common");
+  assert.deepEqual(g.crates, { common: 1, rare: 0, epic: 0, legendary: 0 }, "an old win crate replays as common");
   assert.ok(!g.owned.includes("base:doctor"), "the refused open's item is not granted");
   assert.equal({}.constructor, Object);
 });

@@ -112,23 +112,15 @@ for (let row = 0; row < ROWS; row++)
   }
 document.body.prepend(floor);
 
-// Backgrounds (skins.css): Locker items now. At a table everyone sees the host's (lobby.bg); elsewhere your own. The
-// header button cycles the ones you own. index.html applies the last one shown before first paint.
-const SKINS = [["", "Patio"], ...BACKGROUNDS.filter(([k]) => k !== "patio")];
-const root = document.documentElement, skinBtn = $("skin");
+// Backgrounds (skins.css): Locker items. Yours only, at a table too: nobody else sees it. You change it in the Locker
+// or in the in-game settings (the ⚙ sheet's Theme row, the ones you own). index.html applies the last one before first paint.
+const root = document.documentElement;
+const ownedSkins = () => BACKGROUNDS.filter(([k]) => ownedBgs().includes(k)).map(([k, name]) => [k === "patio" ? "" : k, name]);
 function applySkin() {
-  const bg = (S.lobby && route().lobbyCode ? S.lobby.bg : myBg()) ?? pref.get("skin") ?? "";
+  const bg = myBg() ?? pref.get("skin") ?? "";
   const k = bg === "patio" ? "" : bg;
   if ((root.dataset.skin ?? "") !== k) { if (k) root.dataset.skin = k; else delete root.dataset.skin; pref.set("skin", k); }
-  if (!skinBtn) return;
-  const name = (SKINS.find(([s]) => s === k) ?? SKINS[0])[1];
-  skinBtn.querySelector("span").textContent = name;
-  skinBtn.setAttribute("aria-label", `Background: ${name}. Change it`);
 }
-skinBtn?.addEventListener("click", () => {
-  const mine = ownedBgs(), at = mine.indexOf(myBg() ?? "patio");
-  if (mine.length > 1) setBg(mine[(at + 1) % mine.length]);
-});
 
 // Bomb animations (bombfx.js), in every view, top-down too. A real bomb picks one at random from BOMB_FX: a nuke with
 // the bomb's rank in the cloud, or the table cracking under the bomb and falling apart ("flip", the player who was
@@ -906,7 +898,7 @@ function drawScreen() {
       slideMarker(() => (screen.innerHTML = tableHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), fx: liveFx(), typing: liveTyping(),
         lobby, st: ending ? S.final : st, selected: S.selected, ...(ending ? { canPlay: false, canPass: false } : legality()), pending: S.pending,
         pile: ending ? [...S.pile, { seat: S.final.tableSeat, cards: S.final.table.cards }].slice(-6) : st.table || performance.now() < S.holdUntil ? S.pile : [], autoPass: S.autoPass, combos: S.combos, order: S.order, passAll: S.passAll,
-        sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: SKINS, skin: root.dataset.skin ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
+        sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: ownedSkins(), skin: root.dataset.skin ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
         land: performance.now() - S.landAt < PILE_FX_MS ? performance.now() - S.landAt : null,
         milk: ending || !(st.table || performance.now() < S.holdUntil) ? [] : S.milk.map((m) => ({ seat: m.seat, el: performance.now() - m.at })),
         dealt: !ending && dealt < 2500 ? dealt : null, ending: ending ? sinceReveal : null,
@@ -1241,7 +1233,7 @@ screen.addEventListener("click", (e) => {
   else if (act === "premove") { if (premoveable().canPremove) S.premoves.push([...S.selected].sort((a, b) => a - b)), S.selected.clear(); render(); }
   else if (act === "unpremove") { S.premoves = []; render(); }
   else if (act === "sheet") { const k = e.target.closest("[data-sheet]").dataset.sheet || null; if (k !== S.sheet) S.sheetAt = performance.now(); S.sheet = k; render(); }
-  else if (act === "setSkin") { setSkin(e.target.closest("[data-k]").dataset.k); render(); }
+  else if (act === "setSkin") { setBg(e.target.closest("[data-k]").dataset.k || "patio"); render(); } // your own background, saved to your Locker
   else if (act === "holdHint") { /* handled by holdPass (pointer events) */ }
   else if (act === "howNext" || act === "howBack") { S.howto = Math.max(0, Math.min(GUIDES[route().howto].steps.length - 1, S.howto + (act === "howNext" ? 1 : -1))); render(); }
   else if (act === "review") { S.reviewing = !S.reviewing; S.swingAt = performance.now(); render(); }

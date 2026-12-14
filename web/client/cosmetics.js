@@ -1,17 +1,17 @@
-// Cosmetics catalog: every avatar part, premade skin, face card, background and picture emote, their rarity, what is
-// free, and how crates, card packs and the season pass give them. Data only, no drawing (avatars.js and card-art.js
-// draw). Shared: the server imports it to check looks and roll crates and packs, so what one gives and what you may
-// wear are decided there.
+// Cosmetics catalog: every avatar part, premade skin, deck, background and picture emote, their rarity, what is free,
+// and how crates and the season pass give them. Data only, no drawing (avatars.js and card-art.js draw). Shared: the
+// server imports it to check looks and roll crates, so what one gives and what you may wear are decided there.
 //
 // Item ids: "<slot>:<key>" for a part (e.g. "hat:crown"), "base:<key>" for a premade skin, "bg:<key>" for a
-// background, "emote:<token>" for a picture emote, and "card:<theme>:<suit>:<rank>" for one face card: suit 0-3 is
-// ♠ ♣ ♦ ♥ (engine/cards.js order), rank one of J Q K A 2. A face card's rarity is its rank's (RANK_RARITY).
+// background, "emote:<token>" for a picture emote, and "deck:<theme>:<suit>" for one suit of a deck (suit 0-3 is
+// ♠ ♣ ♦ ♥, engine/cards.js order). A deck comes in four pieces, its suits, each with its suit's rarity (SUIT_RARITY:
+// ♠ common, ♣ rare, ♦ epic, ♥ legendary). Crates give suits like any other item, but a suit can come again: a repeat
+// turns into fragments, and fragments unlock a missing suit (CRAFT_COST by its rarity).
 //
 // A look is { base, skin, eyes, mouth, face, hair, hairColor, outfit, hat, glasses }. base "custom" builds the bust
 // from the parts; any other base is a premade skin, and of the parts only hat and glasses apply (no hat on a skin
-// that already wears one). Cards are { 0: theme | null, 1: …, 2: …, 3: … }: the theme each suit's face cards wear
-// (null: the classic face). A suit can wear a theme only once you hold all five of that theme's cards in that suit
-// (suitComplete); you collect them one at a time from card packs, or craft a missing one with fragments.
+// that already wears one). Cards are { 0: theme | null, 1: …, 2: …, 3: … }: one deck on all four suits, or none
+// (classic), and only a deck you hold all four suits of. The host's deck is the table's: everyone there plays with it.
 
 export const RARITIES = ["common", "rare", "epic", "legendary"];
 export const RARITY_NAME = { common: "Common", rare: "Rare", epic: "Epic", legendary: "Legendary" };
@@ -48,33 +48,36 @@ const BASES = [["plain", "Default", "free", true], ["custom", "Your own", "free"
   ["zombie", "Zombie", "epic", true], ["skeleton", "Skeleton", "epic", true], ["alien", "Alien", "epic", true], ["shark", "Shark", "epic", true], ["cowboy", "Cowboy", "epic", false], ["wizard", "Wizard", "epic", false],
   ["vampire", "Vampire", "legendary", true], ["robot", "Robot", "legendary", true]];
 
-// Face-card themes. Each theme is 20 cards (J Q K A 2 of each suit), each its own item, pulled from card packs.
-// Face-card themes. Each theme is 20 cards (J Q K A 2 of each suit), each its own item, pulled from card packs.
-// { key, name, blurb, suits?, cards? }: suits names the theme's take on ♠ ♣ ♦ ♥ (default: the suit names);
-// cards names single cards by "<suit>:<rank>" (default: "<theme> <rank><suit symbol>"). The art is card-art.js ART[key], or card-full.js for a full-art theme;
-// a theme with no art yet still works, its cards just draw the classic face.
+// Decks. Each themes the face cards (J Q K A 2) of all four suits; you unlock it a suit at a time.
+// { key, name, blurb, suits?, cards? }: suits names the deck's take on ♠ ♣ ♦ ♥ (default: the suit names);
+// cards names single cards by "<suit>:<rank>". The art is card-full.js; a card with no art yet draws the classic face.
 export const THEMES = [
-  { key: "substances", name: "Substances", blurb: "Beers, weed, narcotics and psychedelics, one suit each",
-    suits: ["Beers", "Weed", "Narcotics", "Psychedelics"],
-    cards: { "0:J": "Natty Ice", "0:Q": "Busch Light", "0:K": "Coors Light", "0:A": "Sapporo", "0:2": "Spotted Cow",
-      "1:J": "Joint", "1:Q": "Pipe", "1:K": "Edible", "1:A": "Vaporizer", "1:2": "Chops",
-      "2:J": "Cocaine", "2:Q": "Heroin", "2:K": "Fentanyl", "2:A": "Nitrous", "2:2": "Adderall",
-      "3:J": "Shrooms", "3:Q": "Acid", "3:K": "Salvia", "3:A": "Ayahuasca", "3:2": "DMT Cart" } },
   { key: "cms", name: "CMS Athletics", blurb: "Stags and Athenas: swim and dive, baseball, track, and the strangest intramurals",
     suits: ["Swim & Dive", "Baseball", "Track & Field", "Intramurals"],
     cards: { "0:J": "Freestyle", "0:Q": "Butterfly", "0:K": "Lifeguard", "0:A": "Anchor Leg", "0:2": "High Dive",
       "1:J": "Catcher", "1:Q": "Pitcher", "1:K": "Slugger", "1:A": "Grand Slam", "1:2": "Home Run",
       "2:J": "Hurdler", "2:Q": "Relay", "2:K": "Shot Put", "2:A": "Long Jump", "2:2": "Javelin",
       "3:J": "Dodgeball", "3:Q": "Cornhole", "3:K": "Trivia Night", "3:A": "Bowling", "3:2": "Innertube Polo" } },
+  { key: "animals", name: "Animals", blurb: "Birds, mammals, sea life and reptiles",
+    suits: ["Birds", "Mammals", "Sea Life", "Reptiles"],
+    cards: { "0:J": "Toucan", "0:Q": "Peacock", "0:K": "Eagle", "0:A": "Owl", "0:2": "Hummingbird",
+      "1:J": "Fox", "1:Q": "Panda", "1:K": "Lion", "1:A": "Elephant", "1:2": "Wolf",
+      "2:J": "Octopus", "2:Q": "Jellyfish", "2:K": "Shark", "2:A": "Sea Turtle", "2:2": "Whale",
+      "3:J": "Gecko", "3:Q": "Tortoise", "3:K": "Crocodile", "3:A": "Cobra", "3:2": "Chameleon" } },
+  { key: "places", name: "Places", blurb: "Mountains, rivers, islands and cities",
+    suits: ["Mountains", "Rivers", "Islands", "Cities"],
+    cards: { "0:J": "Matterhorn", "0:Q": "Fuji", "0:K": "Everest", "0:A": "Kilimanjaro", "0:2": "Vesuvius",
+      "1:J": "Mississippi", "1:Q": "Nile", "1:K": "Amazon", "1:A": "Colorado", "1:2": "Niagara",
+      "2:J": "Easter Island", "2:Q": "Santorini", "2:K": "Hawaii", "2:A": "Madagascar", "2:2": "Bermuda",
+      "3:J": "New York", "3:Q": "London", "3:K": "Rome", "3:A": "Sydney", "3:2": "Paris" } },
 ];
 export const SUIT_NAMES = ["Spades", "Clubs", "Diamonds", "Hearts"];
 export const SUIT_SYMS = ["♠", "♣", "♦", "♥"];
-// The themed ranks, low to high, and each one's rarity: the 2 (the top card) is the legendary pull.
+// The themed ranks, low to high.
 export const CARD_RANKS = ["J", "Q", "K", "A", "2"];
-export const RANK_RARITY = { J: "common", Q: "rare", K: "rare", A: "epic", 2: "legendary" };
+// Each suit's rarity as a deck piece: spades are the common pull, hearts the legendary one.
+export const SUIT_RARITY = ["common", "rare", "epic", "legendary"];
 export const RANK_WORD = { J: "Jack", Q: "Queen", K: "King", A: "Ace", 2: "Two" };
-// Every "<suit>:<rank>" key of a cards map, suit by suit.
-export const CARD_KEYS = [0, 1, 2, 3].flatMap((s) => CARD_RANKS.map((r) => `${s}:${r}`));
 export const themeOf = (key) => THEMES.find((t) => t.key === key) ?? null;
 export const themeSuitName = (t, s) => t?.suits?.[s] ?? SUIT_NAMES[s];
 export const RANK_NAMES = ["3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A", "2"];
@@ -98,23 +101,35 @@ export const KEPT = new Set(["bg:notebook", "bg:beach", "bg:alpine", "bg:rooftop
 // Season-pass items: only from that season's pass, never from a crate. id → season ("YYYY-MM").
 export const EXCLUSIVE = { "hat:frostcrown": "2026-12" };
 
-// id → { id, kind: "part" | "base" | "card" | "bg" | "emote", slot?, key, name, rarity, exclusive? }; a card also has
-// theme, suit, rank, ck ("<suit>:<rank>").
+// id → { id, kind: "part" | "base" | "deck" | "bg" | "emote", slot?, key, name, rarity, exclusive? }; a deck piece also
+// has theme and suit.
 export const ITEMS = new Map();
 for (const [slot, list] of Object.entries(PARTS)) for (const [key, name, rarity] of list) ITEMS.set(`${slot}:${key}`, { id: `${slot}:${key}`, kind: "part", slot, key, name, rarity });
 for (const [key, name, rarity, hat] of BASES) ITEMS.set(`base:${key}`, { id: `base:${key}`, kind: "base", key, name, rarity, hat });
 for (const t of THEMES)
-  for (const ck of CARD_KEYS) {
-    const [s, rank] = ck.split(":"), suit = +s, id = `card:${t.key}:${ck}`;
-    ITEMS.set(id, { id, kind: "card", key: t.key, theme: t.key, suit, rank, ck, rarity: RANK_RARITY[rank], name: t.cards?.[ck] ?? `${t.name} ${rank}${SUIT_SYMS[suit]}` });
+  for (const suit of [0, 1, 2, 3]) {
+    const id = `deck:${t.key}:${suit}`;
+    ITEMS.set(id, { id, kind: "deck", key: t.key, theme: t.key, suit, rarity: SUIT_RARITY[suit], name: `${t.name}: ${themeSuitName(t, suit)} ${SUIT_SYMS[suit]}` });
   }
 for (const [key, name, rarity] of BACKGROUNDS) ITEMS.set(`bg:${key}`, { id: `bg:${key}`, kind: "bg", key, name, rarity });
 for (const [key, name, rarity] of EMOTES) ITEMS.set(`emote:${key}`, { id: `emote:${key}`, kind: "emote", key, name, rarity });
 for (const [id, season] of Object.entries(EXCLUSIVE)) ITEMS.get(id).exclusive = season;
-export const cardId = (theme, ck) => `card:${theme}:${ck}`;
-// The five cards of one theme in one suit, and whether you hold them all (then that suit can wear the theme).
-export const suitCards = (theme, suit) => CARD_RANKS.map((r) => cardId(theme, `${suit}:${r}`));
-export const suitComplete = (owned, theme, suit) => !!themeOf(theme) && suitCards(theme, suit).every((id) => owned.has(id));
+export const deckId = (theme, suit) => `deck:${theme}:${suit}`;
+// A deck's four pieces, which of them you hold, and whether you hold them all (then you can play with it).
+export const deckPieces = (theme) => [0, 1, 2, 3].map((s) => deckId(theme, s));
+export const deckHave = (owned, theme) => deckPieces(theme).filter((id) => owned.has(id)).length;
+export const deckComplete = (owned, theme) => !!themeOf(theme) && deckHave(owned, theme) === 4;
+// The one deck a cards map wears (null: classic).
+export const deckOf = (cards) => (cards && typeof cards === "object" ? [0, 1, 2, 3].map((s) => cards[s]).find((t) => typeof t === "string" && themeOf(t)) ?? null : null);
+export const deckCards = (theme) => Object.fromEntries([0, 1, 2, 3].map((s) => [s, theme || null]));
+
+// Decks from before the suit pieces (PR 6's Locker): their pieces no longer exist. Each one a player held is
+// replayed as fragments, what a repeat of it was worth (the deck's rarity then), so nothing earned is lost.
+const OLD_DECKS = { garden: "common", pirates: "rare", jungle: "rare", spooky: "epic", space: "epic", royal: "legendary" };
+export function oldPieceFrags(id) {
+  const m = typeof id === "string" && !ITEMS.has(id) && /^deck:([a-z]+)(?::|$)/.exec(id);
+  return m && Object.hasOwn(OLD_DECKS, m[1]) ? FRAGMENTS[OLD_DECKS[m[1]]] : 0;
+}
 
 export const partsOf = (slot) => PARTS[slot].map(([key]) => ITEMS.get(`${slot}:${key}`));
 export const bases = () => BASES.map(([key]) => ITEMS.get(`base:${key}`));
@@ -135,46 +150,37 @@ export function cleanLook(look, owned = new Set()) {
   }
   return out;
 }
-// Each suit keeps its theme only if you hold all five of that theme's cards in it; anything else (unknown themes,
-// suits not complete, the old whole-deck and per-card shapes) is the classic face.
+// The whole deck wears one theme: the first deck named in cards that you hold all four suits of, else classic.
 export function cleanCards(cards, owned = new Set()) {
   const c = cards && typeof cards === "object" ? cards : {};
-  return Object.fromEntries([0, 1, 2, 3].map((s) => [s, typeof c[s] === "string" && suitComplete(owned, c[s], s) ? c[s] : null]));
+  return deckCards([0, 1, 2, 3].map((s) => c[s]).find((t) => typeof t === "string" && deckComplete(owned, t)) ?? null);
 }
 // The background worn: an owned one, else the default.
 export const cleanBg = (bg, owned = new Set()) => (typeof bg === "string" && ITEMS.has(`bg:${bg}`) && owns(owned, `bg:${bg}`) ? bg : "patio");
 // Whether a look shows a hat: not on a premade skin that already wears one.
 export const hatAllowed = (look) => ITEMS.get(`base:${look.base}`)?.hat !== false;
-// How much of a theme you own: { have, total }.
-export function themeProgress(owned, theme) {
-  const have = CARD_KEYS.filter((k) => owned.has(cardId(theme, k))).length;
-  return { have, total: CARD_KEYS.length };
-}
-
-// ---- crates and card packs ----
-// Crates come in four qualities and hold avatar items (parts, skins), scenes and picture emotes: winning a match gives
-// a Common crate, better ones come from the season pass. A card pack holds PACK_SIZE face cards: finishing second gives
-// one. Each pull picks a rarity by the odds (percent, shown to players as is), then an item of it you don't have.
-export const PACK_SIZE = 3;
+// ---- crates ----
+// Crates come in four qualities and hold avatar items (parts, skins), scenes, picture emotes and deck suits: winning
+// a match gives a Common crate, better ones come from the season pass. Opening one picks a rarity by the odds
+// (percent, shown to players as is), then an item of it: a deck suit can come again (a repeat gives fragments),
+// anything else only if you don't have it.
 export const CRATES = {
-  common: { name: "Common crate", holds: "avatar", size: 1, odds: { common: 70, rare: 24, epic: 5, legendary: 1 } },
-  rare: { name: "Rare crate", holds: "avatar", size: 1, odds: { common: 40, rare: 42, epic: 15, legendary: 3 } },
-  epic: { name: "Epic crate", holds: "avatar", size: 1, odds: { common: 15, rare: 45, epic: 32, legendary: 8 } },
-  legendary: { name: "Legendary crate", holds: "avatar", size: 1, odds: { common: 0, rare: 30, epic: 45, legendary: 25 } },
-  pack: { name: "Card pack", holds: "cards", size: PACK_SIZE, odds: { common: 30, rare: 42, epic: 21, legendary: 7 } },
+  common: { name: "Common crate", odds: { common: 70, rare: 24, epic: 5, legendary: 1 } },
+  rare: { name: "Rare crate", odds: { common: 40, rare: 42, epic: 15, legendary: 3 } },
+  epic: { name: "Epic crate", odds: { common: 15, rare: 45, epic: 32, legendary: 8 } },
+  legendary: { name: "Legendary crate", odds: { common: 0, rare: 30, epic: 45, legendary: 25 } },
 };
-// Crate tiers from before the four qualities (PR 6): replayed as Common crates.
-export const OLD_TIERS = { win: "common", second: "common" };
+// Crate tiers from before the four qualities (PR 6), and the card pack of a build that never shipped: replayed as
+// Common crates.
+export const OLD_TIERS = { win: "common", second: "common", pack: "common" };
 // A real tier name (not "constructor" or anything else off Object.prototype).
 export const isTier = (tier) => typeof tier === "string" && Object.hasOwn(CRATES, tier);
-// What each can hold: every item that isn't free or a season-pass exclusive.
-export const AVATAR_LOOT = [...ITEMS.values()].filter((it) => it.rarity !== "free" && !it.exclusive && it.kind !== "card");
-export const CARD_LOOT = [...ITEMS.values()].filter((it) => it.kind === "card");
-export const LOOT = [...AVATAR_LOOT, ...CARD_LOOT];
-export const lootOf = (tier) => (CRATES[tier].holds === "cards" ? CARD_LOOT : AVATAR_LOOT);
+// What a crate can hold: every item that isn't free or a season-pass exclusive.
+export const LOOT = [...ITEMS.values()].filter((it) => it.rarity !== "free" && !it.exclusive);
+export const DECK_LOOT = LOOT.filter((it) => it.kind === "deck");
 
-// Fragments: a pass item you already hold gives FRAGMENTS[rarity]; crafting a missing face card costs
-// CRAFT_COST[rarity], four duplicates' worth.
+// Fragments: a deck suit (or pass item) you already hold gives FRAGMENTS[rarity]; unlocking a missing suit costs
+// CRAFT_COST[rarity], four repeats' worth.
 export const FRAGMENTS = { common: 5, rare: 10, epic: 25, legendary: 60 };
 export const CRAFT_COST = { common: 20, rare: 40, epic: 100, legendary: 240 };
 
@@ -183,34 +189,26 @@ const pickRarity = (odds, rand) => {
   for (const r of RARITIES) { if (x < odds[r]) return r; x -= odds[r]; }
   return "common";
 };
-// Open one crate or pack: a list of item ids, at most its size, never one you own and never the same one twice.
-// A rarity you have all of moves to the next one down, then up; near a full collection you get what's left, and
-// [] once you own everything it can hold.
+// Open one crate: a list of item ids, one long (a list so a bigger crate could hold more). A rarity with nothing left
+// for you moves to the next one down, then up; with suits in every rarity, there is always something.
 export function rollCrate(tier, owned, rand = Math.random) {
   if (!isTier(tier)) return [];
-  const { odds, size } = CRATES[tier], loot = lootOf(tier), got = [];
-  for (let n = 0; n < size; n++) {
-    const i = RARITIES.indexOf(pickRarity(odds, rand));
-    const order = [...RARITIES.slice(0, i + 1).reverse(), ...RARITIES.slice(i + 1)];
-    let hit = null;
-    for (const r of order) {
-      const pool = loot.filter((it) => it.rarity === r && !owned.has(it.id) && !got.includes(it.id));
-      if (pool.length) { hit = pool[Math.floor(rand() * pool.length)].id; break; }
-    }
-    if (!hit) break;
-    got.push(hit);
+  const i = RARITIES.indexOf(pickRarity(CRATES[tier].odds, rand));
+  const order = [...RARITIES.slice(0, i + 1).reverse(), ...RARITIES.slice(i + 1)];
+  for (const r of order) {
+    const pool = LOOT.filter((it) => it.rarity === r && (it.kind === "deck" || !owned.has(it.id)));
+    if (pool.length) return [pool[Math.floor(rand() * pool.length)].id];
   }
-  return got;
+  return [];
 }
-// Whether a crate or pack would give you anything (false: you own all it can hold).
-export const canGive = (tier, owned) => isTier(tier) && lootOf(tier).some((it) => !owned.has(it.id));
+// Whether a crate would give you anything (false only with no loot at all).
+export const canGive = (tier, owned) => isTier(tier) && LOOT.some((it) => it.kind === "deck" || !owned.has(it.id));
 // Filler for the crate's opening reel: random items at the crate's odds (owned or not; it is only the show).
 export function reelItems(tier, n, rand = Math.random) {
-  const loot = lootOf(tier);
   return Array.from({ length: n }, () => {
     const rarity = pickRarity(CRATES[tier].odds, rand);
-    const pool = loot.filter((it) => it.rarity === rarity);
-    return (pool.length ? pool : loot)[Math.floor(rand() * (pool.length || loot.length))].id;
+    const pool = LOOT.filter((it) => it.rarity === rarity);
+    return (pool.length ? pool : LOOT)[Math.floor(rand() * (pool.length || LOOT.length))].id;
   });
 }
 

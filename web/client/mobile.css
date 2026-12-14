@@ -222,12 +222,10 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   .home .field > span, .home .field > legend { margin-bottom: 4px; }
   html:root .home .panel input, html:root .home .panel .btn, html:root .home .seg span, html:root .home .panel .dd-btn { min-height: 44px; }
 }
-/* Phone home, standing up: a header row. On the left, from the top: the theme toggle (named, as a pill), then the logo,
+/* Phone home, standing up: a header row. On the left the logo,
    flush with the panel's left edge and big; on the right the demo table (cards dealt onto it), from the top of the
    row, a little under the space left (its seat chips stand out past its rim). */
 @media (max-width: 860px) and (orientation: portrait) {
-  html:root body:has(.home) .skinbtn { top: 10px; min-height: 34px; padding: .2rem .8rem .2rem .55rem; }
-  html:root body:has(.home) .skinbtn span { display: inline; }
   html:root .home .panel.tabbed { align-self: stretch; } /* full width on every tab, not just tabs whose content fills it */
   /* the tab's scroll box leaves its buttons room for their shadows and focus rings (a full-width button's offset shadow
      was cut off at its right edge), without moving anything */
@@ -274,8 +272,8 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
    (the ring is sized by that height, seats included). On its side: the panel on the left, the table on the right. */
 @media (max-width: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
   body:has(.lobbygrid) { overflow: clip; padding-bottom: 0; } /* clip, not hidden: a focused dropdown near the edge can't scroll the page sideways */
-  /* no theme button or settings chips up top: the theme is in the in-game settings, the rules under the gear */
-  body:has(.lobbygrid) header.top .skinbtn, #screen:has(.lobbygrid) > .topmeta { display: none; }
+  /* no settings chips up top: the rules are under the gear */
+  #screen:has(.lobbygrid) > .topmeta { display: none; }
   html:root .lobbygrid { display: flex; flex-direction: column; gap: 6px; height: calc(100svh - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 2px 0 0; }
   .lobbygrid > .panel { flex: none; padding: 12px 14px; }
   .lobbygrid > .panel > p, .lobbygrid > .panel > .linkrow, .lobbygrid > .panel > .rankchip { margin: 0 0 6px; }
@@ -318,7 +316,7 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
 /* Hand review: its own screen over the hand summary, sliding in from the right. A bar on top (Back · title · Ready);
    only the review under it scrolls. --swel: ms since it opened or closed, so a redraw resumes the slide. */
 body:has(.rvscreen) { overflow: hidden; }
-/* the review is its own screen: no camera / bomb / theme buttons, no table code chip (phones and small windows only) */
+/* the review is its own screen: no camera / bomb buttons, no table code chip (phones and small windows only) */
 @media (max-width: 1099px) { body:has(.rvscreen) header.top, #screen:has(.rvscreen) > .topmeta { display: none; } }
 .rvscreen { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); }
 .rvbar { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));

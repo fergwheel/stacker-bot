@@ -5,9 +5,9 @@
 import { BAD_DECK, RANK_NAMES, SUIT_SYMBOLS, cardText, deckOf, rankOf, suitOf } from "/engine/cards.js";
 import { CARD_ART_CSS, isFullArt, themedCenter } from "./card-art.js";
 
-// The face cards this player has equipped: one theme (or null, the classic face) per suit, { 0..3 } (cosmetics.js
-// cleanCards). Your own map draws your hand and your plays; other people's plays use theirs (render.js passes
-// seat.deck). setCardThemes() is called when your locker loads or changes.
+// The deck you play with, as a cards map { 0..3: theme | null } (cosmetics.js cleanCards): it draws cards off the
+// table (reviews, the tutorial). At a table every card is drawn in the table's deck, the host's (render.js passes
+// lobby.deck). setCardThemes() is called when your locker loads or changes.
 let THEMED = { 0: null, 1: null, 2: null, 3: null };
 export const setCardThemes = (t) => { THEMED = { 0: null, 1: null, 2: null, 3: null, ...(t && typeof t === "object" ? t : {}) }; };
 // Whether a theme has art for this card yet (a theme can ship before its art: its cards draw the classic face).
@@ -34,7 +34,7 @@ export const cardName = (id) => cardText(id).replace("'", "") + (deckOf(id) === 
 
 // One card face as an <svg> string. The element carries data-card="<id>" for click handling.
 // options: selected (outlined), dim (greyed, e.g. placed elsewhere), small (log rows: bigger index, no pip).
-// themes: a cards map to draw with instead of yours (another player's, or the locker's previews).
+// themes: a cards map to draw with instead of yours (the table's deck, or the locker's previews).
 export function cardSvg(id, { selected = false, dim = false, small = false, themes = THEMED } = {}) {
   const r = rankOf(id);
   const rank = RANK_NAMES[r];

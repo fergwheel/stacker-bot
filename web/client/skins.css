@@ -10,15 +10,8 @@
 @font-face { font-family: "Courier Prime"; src: url(/fonts/courier-prime.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Courier Prime"; src: url(/fonts/courier-prime-700.woff2) format("woff2"); font-weight: 600 900; font-display: swap; }
 
-/* the toggle */
+/* no theme button in the header: you pick your background in the Locker or the in-game settings */
 #status { margin-left: auto; }
-.skinbtn { display: inline-flex; align-items: center; gap: .45rem; min-height: 36px; padding: .25rem .7rem; border-radius: 999px; font-size: .8rem;
-  background: rgba(0,0,0,.3); border: 1px solid var(--field-line); color: var(--ink); white-space: nowrap; backdrop-filter: blur(6px); }
-.skinbtn:hover { border-color: var(--amber); }
-.skinbtn i { width: 14px; height: 14px; border-radius: 50%; flex: none; background: linear-gradient(135deg, var(--amber) 0 50%, var(--door) 50%); box-shadow: 0 0 0 1px var(--line); }
-@media (max-width: 600px) { .skinbtn span { display: none; } .skinbtn { padding: .25rem .55rem; } }
-/* phone home: the demo table fills the header's right side, so the toggle sits in the free corner above the title */
-@media (max-width: 860px) { body:has(.home) header.top { position: relative; } body:has(.home) .skinbtn { position: absolute; left: 16px; top: 6px; z-index: 4; min-height: 30px; } }
 
 /* ---- shared by every skin: no patio mess, no porch lamp over the seats, the turn arc in the skin's accent ---- */
 [data-skin] .floor, [data-skin] .mess { display: none; }
@@ -156,7 +149,7 @@
 [data-skin="notebook"] .rv-root { --panel: #fbf8f1; }
 [data-skin="notebook"] .btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 [data-skin="notebook"] .btn.ghost { background: #fbf8f1; color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
-[data-skin="notebook"] :is(.chip, .skinbtn, .watchbar > button:not(.btn), .zonecards, .se-root .zones button[data-target]) { background: transparent; border: 1.5px solid var(--ink); }
+[data-skin="notebook"] :is(.chip, .watchbar > button:not(.btn), .zonecards, .se-root .zones button[data-target]) { background: transparent; border: 1.5px solid var(--ink); }
 [data-skin="notebook"] :is(.log li, .rv-move, .rv-ranked li) { border-bottom: 1px dotted rgba(29, 27, 25, .35); }
 [data-skin="notebook"] :is(.bar, .rv-bar) { background: transparent; border: 1.5px solid var(--ink); height: 10px; }
 [data-skin="notebook"] .bar > i { background: repeating-linear-gradient(-45deg, var(--door) 0 3px, transparent 3px 6px); }

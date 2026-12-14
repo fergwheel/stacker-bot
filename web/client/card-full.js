@@ -1,7 +1,8 @@
 // Full-art face-card themes: the art covers the whole face, not just the middle. card-art.js hands these themes here.
-// Layout (every card of a full-art theme): the suit's soft tint; a sunburst of rays from the card's centre, fading
-// outward (on a 2 the rays turn and a holo foil shifts over the face); a faint band down each side; the card's name up
-// the left side and down the right, so it shows in a fanned hand; and a double-ended picture: the top half is drawn
+// Layout (every card of a full-art theme): the suit's soft tint; the theme's background from the card's centre, fading
+// outward: a sunburst of rays, or rings (on a 2 the rays turn or the rings ripple, and a holo foil shifts over the
+// face); a faint band down each side; the card's name up the left side and down the right, so it shows in a fanned
+// hand; and a double-ended picture: the top half is drawn
 // once and again turned round the centre (30,42), split by a diagonal. Pieces that cross the middle are drawn whole,
 // once ("back" under the halves, "front" over them), and are symmetric about the centre, so the halves join like an
 // ambigram. The corner indexes are cards-svg.js's own, in the classic places and colours. All in card units (60×84).
@@ -16,11 +17,13 @@ const RED = (s) => s >= 2;
 // Traditional court colours, plus the few natural tones the pictures need.
 const COL = { Y: "#e9b93f", R: "#c8443a", B: "#2f5ea8", K: "#2e2c33", W: "#f6efe0", T: "#c98f4a", Tk: "#8a5530", Tl: "#e3b56f", G: "#5f9a4a", Gd: "#3d6b34", V: "#8a5cb8", Lb: "#9fc3e8",
   S: "#cdd1d8", Sd: "#9aa1ad", O: "#e8893a", Gl: "#94c35a", Br: "#6b4226", Pb: "#8ab8e8", Pd: "#4f7fb8", Ash: "#9a9590", N: "#24396b",
-  Am: "#d0842a", Cr: "#d9b98a", Wt: "#a9d3ef", Bg: "#f1f5fa", Rl: "#e8857c", Mr: "#8a2a35", Md: "#5f1d27" };
+  Am: "#d0842a", Cr: "#d9b98a", Wt: "#a9d3ef", Bg: "#f1f5fa", Rl: "#e8857c", Mr: "#8a2a35", Md: "#5f1d27",
+  Pk: "#ec9fb5", Dg: "#56545e", Tq: "#79b8a6" };
 const SW = .85, LW = .7; // outline and detail line widths: nothing thinner reads at hand size
 
 // Shapes: P filled path, L line, C circle, E ellipse, grp a group with a class. o: { at: "back" | "front", bare
-// (no outline), w (line width), dash, tf (transform) }.
+// (no outline), w (line width), dash, tf (transform), st (a group's style) }. Inside an animated fx2 group every shape
+// turns and scales about its own box (card-art.js), so a tf there goes on the fx2 group itself, never on its shapes.
 const P = (d, k, o) => ({ t: "p", d, k, ...o }), L = (d, k, o) => ({ t: "l", d, k, ...o });
 const C = (cx, cy, r, k, o) => ({ t: "c", cx, cy, r, k, ...o }), E = (cx, cy, rx, ry, k, o) => ({ t: "e", cx, cy, rx, ry, k, ...o });
 const grp = (cls, items, o) => ({ t: "g", cls, items, ...o });
@@ -38,104 +41,9 @@ function veins(x0, y0, x1, y1, w) {
   const p = (t, s = 0) => `${r2(x0 + dx * t + nx * s)} ${r2(y0 + dy * t + ny * s)}`;
   return `M${p(.12)}L${p(.86)}` + [.35, .6].map((t) => `M${p(t)}L${p(t + .16, .62)}M${p(t)}L${p(t + .16, -.62)}`).join("");
 }
-// The ayahuasca vine: two woody strands winding round each other, symmetric about the centre.
-const strand = (sign) => "M" + Array.from({ length: 35 }, (_, i) => { const y = 25 + i; return `${r2(30 + sign * 3.2 * Math.sin((y - 42) * Math.PI / 8))} ${y}`; }).join("L");
 
-// ---- the Substances ♥ Psychedelics cards (top half; see the layout note above) ----
-// A dried magic mushroom's cap, its stem's top at (x,y), tipped by deg: a bell with a pointed top, darker there,
-// wrinkled, the rim wavy and curled under.
-const cap = (x, y, deg) => { const o = { tf: `translate(${x} ${y}) rotate(${deg})` }; return [
-  P("M-5.6 .6Q-4.2 1.8-2.8 .8Q-1.4 2 0 1Q1.4 2.1 2.8 .9Q4.2 1.9 5.6 .5C6.2-3 3.6-6.4 1.4-7.6Q0-9.4-1.4-7.6C-3.6-6.4-6.2-3-5.6 .6Z", "T", o),
-  P("M-2.6-6.4C-1.7-7-1.1-7.9 0-7.9C1.1-7.9 1.7-7 2.6-6.4C1.4-5.6-1.4-5.6-2.6-6.4Z", "Tk", { ...o, bare: true }),
-  L("M-4.9 .2Q-2.4-.9 0-.5Q2.4-.9 4.9 .1", "Tk", { ...o, w: .9 }),
-  L("M-1.8-5.2Q-3.4-3-3.6-1.2M1.6-5.2Q3.2-3 3.4-1M0-5.4V-2", "Tk", o),
-  L("M-4.4-3.2Q-3.8-5.2-2.4-6.2", "Tl", { ...o, w: .9 }),
-]; };
-// A stem from a cap at (x,y), through the centre, to the cap's turned-round twin: wavy, the same both ways round.
-function stemPts(x, y, a = 0, b = 1) {
-  const dx = x - 30, dy = y - 42, len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len;
-  return "M" + Array.from({ length: 25 }, (_, i) => { const t = a + (b - a) * i / 24, w = .9 * Math.sin(Math.PI * 1.5 * t);
-    return `${r2(30 + dx * t + nx * w)} ${r2(42 + dy * t + ny * w)}`; }).join("L");
-}
-const STEMS = [[21.9, 20.5], [38.6, 21.9], [30, 14]];
-const SHROOMS = [
-  // Three dried mushrooms, their stems crossing in the middle into the three turned round below.
-  ...STEMS.map(([x, y]) => L(stemPts(x, y, -1), "K", { at: "back", w: 3.3 })),
-  ...STEMS.map(([x, y]) => L(stemPts(x, y, -1), "W", { at: "back", w: 1.7 })),
-  ...STEMS.map(([x, y]) => L(stemPts(x, y, .2, .5), "B", { w: .8 })),
-  ...cap(21.4, 19.6, -28), ...cap(39, 21, 26), ...cap(30, 13, 0),
-  star(18.4, 6.6, 1.6, "R"), star(41.6, 6.6, 1.6, "B"),
-];
 
-const sheetGrid = Array.from({ length: 4 }, (_, i) => { const t = (i + 1) / 5, a = 14 * t;
-  return `M${r2(30 - a)} ${r2(28 + a)}L${r2(44 - a)} ${r2(42 + a)}M${r2(30 + a)} ${r2(28 + a)}L${r2(16 + a)} ${r2(42 + a)}`; }).join("");
-const ACID = [
-  // A blotter sheet across the middle, perforated, printed with an eye; a dropper above lets fall a drop.
-  P("M30 28L44 42L30 56L16 42Z", "W", BACK),
-  L(sheetGrid, "K", { at: "back", w: .6, dash: ".9 .8" }),
-  P("M20.4 42C24 37.2 36 37.2 39.6 42C36 46.8 24 46.8 20.4 42Z", "Y", BACK),
-  C(30, 42, 4, "B", BACK), C(30, 42, 1.7, "K", BACK),
-  C(31.3, 40.7, .75, "W", { at: "back", bare: true }), C(28.7, 43.3, .75, "W", { at: "back", bare: true }),
-  L("M30 35.6V33.8M24.2 37.4L23 35.8M35.8 37.4L37 35.8M30 48.4V50.2M24.2 46.6L23 48.2M35.8 46.6L37 48.2", "R", BACK),
-  P("M26.4 9C26.4 5 28 3.6 30 3.6C32 3.6 33.6 5 33.6 9V12.4H26.4Z", "R"),
-  L("M28 6.6C28.2 5.8 28.6 5.3 29.2 5.1", "W"),
-  P("M25.6 12.4H34.4V14.6H25.6Z", "Y"),
-  P("M27.2 14.6H32.8V21.4L30.9 25.6H29.1L27.2 21.4Z", "W"),
-  P("M27.9 17.8H32.1V21.2L30.6 24.6H29.4L27.9 21.2Z", "Lb", { bare: true }),
-  P("M30 27.4C31.4 29.4 31.8 30.4 31.8 31.2C31.8 32.4 31 33.2 30 33.2C29 33.2 28.2 32.4 28.2 31.2C28.2 30.4 28.6 29.4 30 27.4Z", "Lb"),
-  L("M26.4 28.4L27.2 29.8M33.6 28.4L32.8 29.8", "K"),
-  star(19.6, 11, 2.2, "R"), star(40.4, 11, 2.2, "R"), star(20.4, 24, 1.6, "B"), star(39.6, 24, 1.6, "B"),
-];
-
-const SALVIA = [
-  // A sprig: big opposite leaves, a flower spike of white flowers in violet cups; the middle node's four leaves make an X.
-  P("M29.1 5H30.9V42H29.1Z", "G"),
-  P(leaf(30, 42, 17.2, 34.6, 4.2), "G"), L(veins(30, 42, 17.2, 34.6, 4.2), "Gd"),
-  P(leaf(30, 42, 42.8, 34.6, 4.2), "G"), L(veins(30, 42, 42.8, 34.6, 4.2), "Gd"),
-  P(leaf(30, 25, 18.6, 19.4, 3.4), "G"), L(veins(30, 25, 18.6, 19.4, 3.4), "Gd"),
-  P(leaf(30, 25, 41.4, 19.4, 3.4), "G"), L(veins(30, 25, 41.4, 19.4, 3.4), "Gd"),
-  P("M27.8 12.2C26.4 10.8 24.6 10.6 23.2 11.8C24.6 12 25.8 12.8 27 13.8Z", "W"), E(28.6, 13.4, 1.2, 1.9, "V"),
-  P("M32.2 9C33.6 7.6 35.4 7.4 36.8 8.6C35.4 8.8 34.2 9.6 33 10.6Z", "W"), E(31.4, 10.2, 1.2, 1.9, "V"),
-  P("M28 6C26.8 4.8 25.2 4.6 24 5.6C25.2 5.8 26.2 6.4 27.2 7.4Z", "W"), E(28.8, 7, 1.1, 1.7, "V"),
-  E(30, 4.2, 1.2, 1.8, "V"),
-  P("M29.1 34H30.9V50H29.1Z", "G", { at: "front", bare: true }), L("M29.1 34V50M30.9 34V50", "K", { at: "front", w: SW }),
-  star(19.4, 9.6, 2, "R"), star(40.6, 14.6, 1.8, "B"),
-];
-
-const AYAHUASCA = [
-  // A clay bowl of the brew, steam curling up; the vine winds down from it through the middle to the other bowl.
-  L(strand(1), "K", { at: "back", w: 3.4 }), L(strand(1), "Tk", { at: "back", w: 1.9 }),
-  L(strand(-1), "K", { at: "back", w: 3.4 }), L(strand(-1), "Tk", { at: "back", w: 1.9 }),
-  P(leaf(30.4, 33, 19.2, 30.4, 2.6), "G"), L(veins(30.4, 33, 19.2, 30.4, 2.6), "Gd"),
-  P(leaf(29.6, 30, 40.6, 26.6, 2.4), "G"), L(veins(29.6, 30, 40.6, 26.6, 2.4), "Gd"),
-  P("M26.4 26.4H33.6L32.8 28.6H27.2Z", "R"),
-  P("M19.4 15.6C19.4 22.4 24 27 30 27C36 27 40.6 22.4 40.6 15.6Z", "R"),
-  L("M21.6 19.4L23.7 22L25.8 19.4L27.9 22L30 19.4L32.1 22L34.2 19.4L36.3 22L38.4 19.4", "Y"),
-  E(30, 15.6, 10.6, 2.6, "Tk"),
-  L("M25 15C26.8 14.3 28.8 14.1 30.6 14.2", "Y"),
-  L("M25.6 11.4C24 9.6 26.8 8.2 25.4 6M30 11.2C28.6 9 31.6 7.6 30 4.8M34.4 11.4C33 9.4 35.8 8.2 34.6 6", "V"),
-  star(18.4, 8, 2, "R"), star(41.6, 8, 2, "R"),
-];
-
-const DMT = [
-  // A vape cart, clouds rolling off its tip, screwed into one coupling with the other cart, inside a sacred hexagon.
-  L(hexPath(30, 42, 13.5, 30), "R", BACK), L(hexPath(30, 42, 8.4), "B", BACK),
-  star(19.4, 25, 2, "B"), star(40.6, 25, 2, "B"),
-  P("M24.4 32.4H35.6L35.2 39.4H24.8Z", "B"), L("M25.4 34.8H34.6M25.5 37.2H34.5", "Y"),
-  P("M24 19.4H36V32.4H24Z", "W"),
-  P("M24.8 22.6C26.6 21.8 33.4 21.8 35.2 22.6V31.6H24.8Z", "Y", { bare: true }),
-  P("M25.8 23.6H27.4V30.6H25.8Z", "W", { bare: true }),
-  P("M29 19.4H31V31.6H29Z", "R"),
-  P("M24.6 17.2H35.4V19.4H24.6Z", "B"),
-  P("M26.2 12.2C26.2 10.8 27.2 10.2 28.4 10.2H31.6C32.8 10.2 33.8 10.8 33.8 12.2L34.2 17.2H25.8Z", "K"), L("M28 12.4L28.2 15.6", "W"),
-  grp("fx2 fx2-full", [grp("puff", [
-    P("M21.4 12.4C18.6 12.6 17.4 10 19.2 8.6C18.6 6.2 21.4 4.8 23.2 6C23.8 3.6 27.4 2.8 28.8 4.8C30 2.6 34 2.6 35 5C36.8 3.8 39.6 5 39.2 7.4C41.6 7.6 42.6 10.4 40.6 11.8C40.6 13.4 38.6 14 37.4 13H33.6V12.6H26.4C26 13.6 23 13.8 21.4 12.4Z", "W"),
-    L("M23.6 9.4C24.6 8.4 26 8.2 27 8.8M31.8 7.8C33 7 34.4 7.2 35.2 8.2M36.6 11C37.2 10.4 38 10.2 38.8 10.4", "Lb"),
-  ])]),
-  P("M25.4 39.4H34.6V44.6H25.4Z", "K", FRONT), L("M26.6 41.1H33.4M26.6 42.9H33.4", "Y", FRONT),
-];
-
-// ---- helpers for the other suits ----
+// ---- drawing helpers shared by the decks ----
 // A w×h rect centred on (cx,cy), turned deg; a band from (x0,y0) to (x1,y1), w0 wide at its start and w1 at its end.
 function rr(cx, cy, w, h, deg = 0) {
   const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180);
@@ -156,43 +64,10 @@ const place = (shapes, tf, o = {}) => shapes.map((sh) => ({ ...sh, ...o, tf: sh.
 const curve = (f, a = -1, b = 1, n = 32) => "M" + Array.from({ length: n + 1 }, (_, i) => f(a + (b - a) * i / n).map(r2).join(" ")).join("L");
 // A star of n points (R out, r in); with n even it looks the same turned round.
 const starN = (cx, cy, R, r, n, rot = -90) => "M" + Array.from({ length: n * 2 }, (_, i) => pt(cx, cy, i % 2 ? r : R, rot + i * 180 / n).join(" ")).join("L") + "Z";
-// A snowflake: six arms, each with a pair of branches.
-const flake = (cx, cy, r) => Array.from({ length: 6 }, (_, i) => { const a = i * 60, [x, y] = pt(cx, cy, r, a), [mx, my] = pt(cx, cy, r * .58, a);
-  const [ax, ay] = pt(mx, my, r * .32, a - 45), [bx, by] = pt(mx, my, r * .32, a + 45); return `M${cx} ${cy}L${x} ${y}M${mx} ${my}L${ax} ${ay}M${mx} ${my}L${bx} ${by}`; }).join("");
-// A cannabis fan leaf from the top of its stem (x,y), s long, pointing deg: seven leaflets, the longest in the middle.
-const potLeaf = (x, y, s, deg = -90, o = {}) => [[82, .4, .1], [-82, .4, .1], [52, .64, .13], [-52, .64, .13], [25, .84, .15], [-25, .84, .15], [0, 1, .17]]
-  .map(([da, l, w]) => { const [tx, ty] = pt(x, y, s * l, deg + da); return P(leaf(x, y, tx, ty, s * w), "G", o); });
-// A bud: three bumps and a few orange hairs.
-const bud = (x, y, s = 1) => [C(r2(x - 1.1 * s), r2(y + .4 * s), r2(1.3 * s), "Gl"), C(r2(x + 1.1 * s), r2(y + .4 * s), r2(1.3 * s), "Gl"), C(x, r2(y - .7 * s), r2(1.4 * s), "Gl"),
-  L(`M${r2(x - 1.5 * s)} ${y}l.8-.6M${r2(x + .3 * s)} ${r2(y - 1 * s)}l.7.5M${r2(x + 1 * s)} ${r2(y + .8 * s)}l.6-.7`, "O")];
 // A pair of shapes: one, and the same turned round the centre (for pieces in the middle).
 const twin = (mk, list, ...extra) => list.flatMap(([x, y, ...rest]) => [mk(x, y, ...rest, ...extra), mk(r2(60 - x), r2(84 - y), ...rest, ...extra)]);
 const dot = (x, y, r, k, o) => C(x, y, r, k, o);
 
-// ---- ♠ Beers ----
-// A drink can centred on x, its rim at yt and its base at yb, w wide: silver neck and base, the label colour between.
-const can = (x, yt, yb, w, col) => { const h = w / 2, X = (d) => r2(x + d);
-  return [
-    P(`M${X(-h + 1.5)} ${yt}H${X(h - 1.5)}L${X(h)} ${r2(yt + 2.6)}V${r2(yb - 1.6)}L${X(h - 1.2)} ${yb}H${X(-h + 1.2)}L${X(-h)} ${r2(yb - 1.6)}V${r2(yt + 2.6)}Z`, "S"),
-    P(`M${X(-h)} ${r2(yt + 2.6)}H${X(h)}V${r2(yb - 1.6)}H${X(-h)}Z`, col),
-    P(`M${X(-h + 1.1)} ${r2(yt - .8)}H${X(h - 1.1)}V${r2(yt + .4)}H${X(-h + 1.1)}Z`, "Sd"),
-  ]; };
-const NATTY = [
-  // An ice beer can standing on a snowflake in the middle, which joins it to the can turned round; ice cubes by it.
-  P(rr(19.6, 32.2, 4.6, 4.6, 14), "Lb"), L("M18.4 31L19.8 30.6", "W"), P(rr(40.6, 29.4, 4, 4, -18), "Lb"), L("M39.6 28.2L40.8 28.6", "W"),
-  ...can(30, 8.4, 34.8, 14, "N"),
-  P("M23 16.6H37V26.4H23Z", "Lb"), ...ol(flake(30, 21.5, 3.4), "W", .9),
-  L("M25 12.6V15.2M25 27.8V32.6", "W", { w: .9 }),
-  ...ol(flake(30, 42, 6.8), "W", 1.3, FRONT), C(30, 42, 1.5, "Lb", FRONT),
-  star(18.6, 8.6, 1.6, "R"), star(41.4, 9.6, 1.6, "B"),
-];
-const BUSCH_RIDGE = [[16.6, 42.4], [19.8, 37.6], [22.6, 40.2], [26, 35.4], [29.4, 39.4], [32.6, 34.6], [36.2, 39], [39.4, 36.4], [43.4, 41.6]];
-// Snow on each peak of a ridge: 40% down each side, a zigzag hem.
-const snowcaps = (pts) => { let d = ""; for (let i = 1; i < pts.length - 1; i += 2) {
-  const [px, py] = pts[i], [lx, ly] = pts[i - 1], [rx, ry] = pts[i + 1], a = [px + (lx - px) * .4, py + (ly - py) * .4], b = [px + (rx - px) * .4, py + (ry - py) * .4];
-  const q = (t, dy) => `${r2(a[0] + (b[0] - a[0]) * t)} ${r2(a[1] + (b[1] - a[1]) * t + dy)}`;
-  d += `M${px} ${py}L${r2(a[0])} ${r2(a[1])}L${q(1 / 3, -1)}L${q(2 / 3, .2)}L${r2(b[0])} ${r2(b[1])}Z`; } return d; };
-const pine = (x, y, h) => P(`M${x} ${r2(y - h)}L${r2(x + h * .3)} ${r2(y - h * .45)}H${r2(x + h * .16)}L${r2(x + h * .38)} ${y}H${r2(x - h * .38)}L${r2(x - h * .16)} ${r2(y - h * .45)}H${r2(x - h * .3)}Z`, "Gd");
 // A bass in its own coordinates, nose to the right.
 const FISH = [
   P("M-4.2 0L-6.6-2.4L-6.2 0L-6.6 2.4Z", "Gl"), P("M-1.6-2.3L.4-3.6L1.4-2.4Z", "Gd"),
@@ -200,213 +75,6 @@ const FISH = [
   P("M-3.8.5C-1.6 1.9 1.8 2 3.6 1C1.6 2.6-2.2 2.6-3.8.5Z", "W", { bare: true }),
   L("M1.3-1.5Q.6 0 1.3 1.5", "Gd"), C(2.6, -.5, .45, "K", { bare: true }),
 ];
-const BUSCH = [
-  // A light beer can, mountains and a jumping fish on it, by a lake in the middle with pines on the shore.
-  E(30, 42, 13.4, 5, "Lb", BACK), L("M20.6 41.2H26.6M33.4 42.8H39.4M24.4 44.4H28.4M31.6 39.6H35.6", "W", { at: "back", w: .9 }),
-  pine(18.6, 39.6, 7.4), pine(21.6, 38.4, 5.4),
-  ...can(30, 8, 36, 13.6, "B"),
-  P("M23.2 12.2H36.8V15.4H23.2Z", "W"), L("M26 13.8H34", "B", { w: 1.1 }),
-  P("M23.2 31V28L26.4 23L28.6 25.8L31.4 20.4L34.4 25L36.8 22.4V31Z", "W", { bare: true }),
-  L("M23.2 28L26.4 23L28.6 25.8L31.4 20.4L34.4 25L36.8 22.4M23.2 31H36.8", "K"),
-  ...place(FISH, "translate(30.2 18.4) rotate(-18) scale(.92)"),
-  L("M24.8 16.8V19.6", "W", { w: .9 }),
-  star(18.8, 9.4, 1.6, "R"), star(41.2, 9.4, 1.6, "B"),
-];
-const COORS_CAN = [
-  // In its own coordinates: the rim at the origin, the can running 24 down from it.
-  ...can(0, 0, 24, 12.4, "S"),
-  P("M-6.2 5H6.2V7.6H-6.2Z", "R"),
-  P("M-6.2 19.8V17.4L-3 12.4L-.8 15.2L2.2 10.2L6.2 16.4V19.8Z", "B"), P("M.8 12.5L2.2 10.2L3.7 12.4L2.7 12L1.7 12.8Z", "W", { bare: true }),
-  L("M-4.3 9V21.6", "W", { w: .9 }),
-];
-// A drop of beer, its tip up (place turns it so the tip trails back toward where it flew from).
-const DROP = [P("M0-1.8C.85-.6 1.1 0 1.1.5A1.1 1.1 0 0 1-1.1.5C-1.1 0-.85-.6 0-1.8Z", "Am")];
-const COORS = [
-  // Two silver cans touching rims in the middle, a toast, beer splashing off where they meet (drawn once).
-  ...place(COORS_CAN, "translate(28.2 42.22) rotate(165)"),
-  ...twin((x, y, s) => place(DROP, `translate(${x} ${y}) rotate(${r2(Math.atan2(42 - y, 30 - x) * 180 / Math.PI + 90)}) scale(${s})`, FRONT),
-    [[35.8, 36.6, 1], [38.6, 40.2, .8], [33, 34.4, .75], [37.8, 33.2, .6]]).flat(),
-  star(41.4, 29.4, 1.5, "R"), star(17.8, 35, 1.4, "B"), star(19.4, 8.6, 1.6, "R"),
-];
-const SAPPORO = [
-  // A tall silver can with a red star, standing on a gold star medallion that joins it to the other can.
-  ...can(30, 6.6, 33.6, 12.4, "S"),
-  P("M23.8 11H36.2V14H23.8Z", "K"),
-  P(starN(30, 21.6, 4.8, 2, 5), "R"), P(starN(30, 21.8, 2.9, 1.2, 5), "Y", { bare: true }),
-  P("M23.8 27.8H36.2V29.4H23.8Z", "Y"), L("M25.6 15.6V26.4", "W", { w: .9 }),
-  C(30, 42, 7.8, "Y", FRONT), C(30, 42, 6.1, "R", FRONT), P(starN(30, 42, 5, 2.2, 10), "Y", FRONT),
-  star(18.8, 9.4, 1.6, "R"), star(41.2, 9.4, 1.6, "B"), star(19.2, 28.6, 1.4, "B"), star(40.8, 28.6, 1.4, "R"),
-];
-// A cow in its own coordinates, standing on y = 0, facing right.
-const COW_ON_LABEL = [
-  L("M-2.9-1.7V0M-1.7-1.7V0M1.7-1.7V0M2.9-1.7V0", "K", { w: .9 }), L("M-4-4Q-5-3.4-4.8-2.2", "K"),
-  P("M-3.6-4.8H3.4Q4.1-4.8 4.1-4.1V-2.4Q4.1-1.5 3.2-1.5H-3.2Q-4.1-1.5-4.1-2.4V-4.1Q-4.1-4.8-3.6-4.8Z", "W"),
-  E(-1.8, -3.4, 1.1, .8, "K", { bare: true }), E(1.6, -4, .8, .5, "K", { bare: true }), E(.2, -2.2, .6, .4, "K", { bare: true }),
-  L("M4.2-5.8L3.6-6.6M5.4-5.8L5.8-6.6", "Tl", { w: .8 }),
-  E(5, -4.6, 1.5, 1.3, "W"), E(5.9, -4.1, .9, .7, "Rl"), C(4.7, -5, .3, "K", { bare: true }),
-];
-const COW = [
-  // A farmhouse ale with a cow on its label, foam spilling out (it puffs up when the 2 lands); a cow-print oval in the middle.
-  E(30, 42, 11.6, 5.4, "W", FRONT),
-  ...twin((x, y, rx, ry, deg, o) => E(x, y, rx, ry, "K", { ...o, tf: `rotate(${deg} ${x} ${y})` }), [[24.4, 41, 2.2, 1.4, -12], [33.6, 39.6, 1.6, 1.1, 18], [38.4, 42.4, 1.2, .9, 0], [29.2, 44, 1.3, .9, 14]], { at: "front", bare: true }),
-  P("M27.8 10.4H32.2V14.6C32.2 16.6 36 18 36 21.4V34.2Q36 35.6 34.6 35.6H25.4Q24 35.6 24 34.2V21.4C24 18 27.8 16.6 27.8 14.6Z", "Br"),
-  P("M27.8 12.6H32.2V14H27.8Z", "R"),
-  P("M24 22.4H36V31.8H24Z", "W"), P("M24 30H36V31.8H24Z", "G"),
-  ...place(COW_ON_LABEL, "translate(28.5 30.1) scale(1.06)"),
-  L("M25.4 32.8V34.4M25.4 19.6V21.4", "Tl", { w: .9 }),
-  P("M27.4 8H32.6V11.2H27.4Z", "Y"),
-  grp("fx2 fx2-full", [grp("puff", [
-    P("M32 8.8V12.4Q32 13.4 32.8 13.4Q33.6 13.4 33.6 12.4V8.8Z", "W"),
-    P("M25.4 8.8C23.4 8.6 23.2 6 25.2 5.6C25.4 3.6 27.8 3 28.8 4.4C29.6 2.8 32 3 32.4 4.8C34.2 4.4 35.8 6.2 34.8 7.6C35.4 8.8 34.2 9.8 32.8 9.4H27.4C26.6 9.6 25.8 9.4 25.4 8.8Z", "W"),
-  ])]),
-  star(19, 12, 1.6, "R"), star(41, 12, 1.6, "B"),
-];
-
-// ---- ♣ Weed ----
-const JD = [-.33, -.944], JN = [.944, -.33], JA = -19.27; // the joint's way up-left, its across, and the across's angle
-const jp = (t, n = 0) => [r2(30 + JD[0] * t + JN[0] * n), r2(42 + JD[1] * t + JN[1] * n)];
-const JOINT = [
-  // A joint, lit, smoke curling off; its roach (the rolled card filter) is the middle, so it is one joint lit at both ends.
-  ...potLeaf(36.8, 31, 14), L("M36.8 31L36.2 35.4", "Gd", { w: 1.1 }),
-  P(seg(...jp(3.5), ...jp(26), 3.6, 6.2), "W"),
-  L(`M${jp(8, 1.2).join(" ")}L${jp(23, 2.4).join(" ")}`, "Sd", { w: .7 }),
-  P(seg(...jp(26), ...jp(28.2), 6.2, 5), "Ash"), L(LN(...jp(26), 5.8, JA), "O", { w: 1.3 }),
-  ...ol("M20.4 14.2C18 12.6 19 10.4 21.2 10.2C23.4 10 23.8 8 22.2 7.2", "W", 1.3),
-  P(seg(...jp(-3.5), ...jp(3.5), 3.8), "Cr", FRONT), L(LN(...jp(1.4), 3, JA) + LN(...jp(-1.4), 3, JA), "Tk", FRONT),
-  star(41.2, 8.6, 1.6, "R"), star(18.6, 27.4, 1.5, "B"),
-];
-const pf = (t) => [30 - 6 * t + 4 * Math.sin(Math.PI * t), 42 - 24 * t];
-// The pipe's swirls: f offset across the stem by off(t).
-const swirl = (off, a, b) => curve((t) => { const [x, y] = pf(t), dx = -6 + 4 * Math.PI * Math.cos(Math.PI * t), dy = -24, l = Math.hypot(dx, dy), o = off(t); return [x - dy / l * o, y + dx / l * o]; }, a, b, 24);
-// The pipe's stem as one outline, wide at the heads and narrow at the mouthpieces in the middle.
-const pipeStem = () => { const l = [], r = [];
-  for (let i = 0; i <= 40; i++) { const t = -1 + i / 20, [x, y] = pf(t), dx = -6 + 4 * Math.PI * Math.cos(Math.PI * t), dy = -24, n = Math.hypot(dx, dy), w = 1.4 + 1.5 * t * t;
-    l.push(`${r2(x - dy / n * w)} ${r2(y + dx / n * w)}`); r.push(`${r2(x + dy / n * w)} ${r2(y - dx / n * w)}`); }
-  return `M${[...l, ...r.reverse()].join("L")}Z`; };
-const PIPE = [
-  // A glass spoon pipe packed with a bud, a lighter beside it; its stem winds through the middle into the other pipe.
-  P(pipeStem(), "B", BACK),
-  L(swirl((t) => 1.1 * Math.sin(5 * Math.PI * t), .06, .9), "Lb", { w: .9 }), L(swirl((t) => -1.1 * Math.sin(5 * Math.PI * t + 1), .06, .9), "V", { w: .9 }),
-  E(23.8, 15.8, 7, 5.4, "B", { tf: "rotate(-14 23.8 15.8)" }),
-  L("M18.4 17.4C19.8 13.6 24.2 12 28.2 13.6", "Lb", { w: .9 }), L("M19.8 20.2C22.2 18.4 26.4 18.6 29.2 16.8", "V", { w: .9 }),
-  E(24.8, 11.2, 3, 1.2, "K", { tf: "rotate(-14 24.8 11.2)" }), ...bud(24.8, 9.4),
-  C(18, 17.6, .8, "K"),
-  ...ol("M26.4 7C25 6 25.8 4.6 27.2 4.4C28.4 4.2 28.8 3.2 28.2 2.6", "W", 1.2),
-  P(rr(38.8, 24.6, 4.8, 10, 14), "R"), P(rr(40.3, 18.6, 4, 2.4, 14), "Sd"), L(LN(38.8, 24.6, 6, 104), "W", { w: .9 }),
-  star(41, 9.6, 1.6, "R"), star(18.8, 28.4, 1.5, "B"),
-];
-const EDIBLE = [
-  // A crowned gummy bear with a leaf on its belly, standing on a cookie in the middle.
-  C(30, 42, 7.6, "T", BACK),
-  ...twin(dot, [[27, 39.4, .95], [33.4, 39, .8], [30.6, 37.2, .7], [35.6, 41.6, .7]], "Tk", { at: "back", bare: true }),
-  C(26.2, 11.8, 1.9, "R"), C(33.8, 11.8, 1.9, "R"),
-  E(26.8, 33.6, 2.5, 2.9, "R"), E(33.2, 33.6, 2.5, 2.9, "R"),
-  E(23.8, 23.2, 1.9, 3.2, "R", { tf: "rotate(-35 23.8 23.2)" }), E(36.2, 23.2, 1.9, 3.2, "R", { tf: "rotate(35 36.2 23.2)" }),
-  E(30, 26.4, 6, 7.2, "R"), E(27.4, 23, 1, 2, "Rl", { bare: true, tf: "rotate(18 27.4 23)" }),
-  ...potLeaf(30, 31, 6, -90, { bare: true }),
-  C(30, 15.4, 4.9, "R"), E(30, 17.2, 2, 1.4, "Rl"),
-  E(30, 16.4, .7, .5, "K", { bare: true }), C(28.2, 14.4, .65, "K", { bare: true }), C(31.8, 14.4, .65, "K", { bare: true }), L("M29.1 18Q30 18.6 30.9 18", "K"),
-  P("M26.4 11.2L26 6.4L28.2 8.4L30 5.4L31.8 8.4L34 6.4L33.6 11.2Z", "Y"), C(30, 9.4, .8, "B", { bare: true }),
-  star(19, 10, 1.6, "R"), star(41, 10, 1.6, "B"),
-];
-const VAPE = [
-  // A desktop vaporizer: its cone base is the middle, the filled bag rising off the top of each end.
-  P("M26 27.6H34L41 38.6V45.4L34 56.4H26L19 45.4V38.6Z", "S", BACK), L("M19 38.6H41M19 45.4H41", "K", { at: "back", w: SW }),
-  P("M24.6 40.2H35.4V43.8H24.6Z", "K", BACK), P("M26 41.1H29.4V42.9H26Z", "R", { at: "back", bare: true }), P("M30.6 41.1H34V42.9H30.6Z", "R", { at: "back", bare: true }),
-  L("M22.2 37.4L26.6 29.4M37.8 46.6L33.4 54.6", "W", { at: "back", w: .9 }),
-  P("M30 21.2C25.4 20 23.4 16.6 23.4 12.6V9.6C23.4 6.6 26.4 4.4 30 4.4C33.6 4.4 36.6 6.6 36.6 9.6V12.6C36.6 16.6 34.6 20 30 21.2Z", "Bg"),
-  L("M26.4 16C27.2 13.4 26 11.4 27.2 8.6M30.6 18C31.8 15.6 30.4 12.8 31.8 10M33.4 14.6C34.2 12.6 33.4 10.4 34.2 8.4", "Lb", { w: .9 }),
-  P("M28.4 19.4H31.6V21.2H28.4Z", "R"),
-  P("M27.6 21.2H32.4V24.6H27.6Z", "W"), P("M27.6 22.8H32.4V24.6H27.6Z", "G", { bare: true }),
-  P("M26.8 24.6H33.2V27.6H26.8Z", "Sd"),
-  star(19, 9, 1.6, "R"), star(41, 9, 1.6, "B"), star(19.4, 27, 1.4, "B"), star(40.6, 27, 1.4, "R"),
-];
-const BONG = [
-  // A bong: its round water chamber is the middle, the tube rising off each side, a bud in the bowl; when the 2 lands,
-  // steam rises out of the mouthpiece and gathers into the cloud.
-  C(30, 42, 10, "Wt", BACK),
-  ...twin(dot, [[26, 39.6, 1], [33, 37.8, .9], [28.2, 36, .8], [35.4, 41, .8]], "W", BACK),
-  L("M23 36.6Q24.8 33.8 27.8 33.2M37 47.4Q35.2 50.2 32.2 50.8", "W", { at: "back", w: 1 }),
-  ...ol("M23.8 36.4L19.6 29.2", "W", 2.2),
-  P("M15.8 25.2L23.2 27.4L20.8 31.2L17.2 30Z", "W"), ...bud(19.4, 24.2, 1.15),
-  P("M26 9H34V32.84A10 10 0 0 0 26 32.84Z", "W"), P("M24.6 6.8H35.4L34 9.2H26Z", "W"),
-  L("M26 16.6L27.2 17.4M34 16.6L32.8 17.4", "K"), L("M27.6 11V30", "Lb", { w: .9 }),
-  grp("fx2 fx2-full", [
-    grp("wisp", ol("M29 8.4C27.4 6.8 30.6 5.6 29.2 3.8", "W", 1), { st: "--d:0ms" }),
-    grp("wisp", ol("M32 8.6C30.8 7 33.4 6 32.2 4.4", "W", .9), { st: "--d:300ms" }),
-    grp("wisp", ol("M27.2 8.6C26 7.2 28.4 6.2 27.4 4.8", "W", .9), { st: "--d:550ms" }),
-    grp("steam", [
-      P("M24.6 6.6C22.2 6.6 21.6 4.2 23.4 3.4C23.6 1.4 26.4.8 27.6 2.4C28.6.6 31.8.8 32.4 2.8C34.4 2.4 36.2 4.4 35 6C35.2 7.2 34 7.6 33.4 7.2H26.4C25.8 7.2 25.2 7 24.6 6.6Z", "W"),
-      L("M24.6 4.8C25.4 4 26.6 3.8 27.4 4.4M31.4 3.8C32.4 3.2 33.6 3.4 34.2 4.2", "Lb"),
-    ]),
-  ]),
-  star(40.6, 14, 1.6, "R"), star(39.6, 28.6, 1.5, "B"),
-];
-
-// ---- ♦ Narcotics ----
-const COKE = [
-  // Lines on a round mirror in the middle; a rolled bill and a razor blade above.
-  C(30, 42, 10.2, "Sd", BACK), C(30, 42, 8.8, "Lb", BACK),
-  L("M23.6 39.4Q24.6 36 28 34.6M36.4 44.6Q35.4 48 32 49.4", "W", { at: "back", w: 1 }),
-  ...ol(LN(30, 42, 8.6, -12) + LN(29.29, 38.67, 7.6, -12) + LN(30.71, 45.33, 7.6, -12), "W", 1.3, FRONT),
-  ...ol("M20.4 13.6L26.4 35", "G", 3.6),
-  L("M20.46 19.36L23.34 18.55M21.96 24.71L24.84 23.9M23.46 30.06L26.34 29.25", "Gd"),
-  E(20.4, 13.6, 1.7, .7, "K", { bare: true, tf: "rotate(-15.7 20.4 13.6)" }),
-  P(rr(38.2, 22.6, 9, 4.6, -28), "S"), L(LN(38.2, 22.6, 5, -28), "K", { w: 1.1 }),
-  star(18.6, 8.4, 1.6, "R"), star(41.4, 9.6, 1.6, "B"),
-];
-const HEROIN = [
-  // A flame in the middle heats both spoons; a syringe dips into each.
-  P("M30.8 33C34.2 36.8 33.4 41 32.4 43.6C31.4 46.6 31.4 48.8 29.2 51C25.8 47.2 26.6 43 27.6 40.4C28.6 37.4 28.6 35.2 30.8 33Z", "O", BACK),
-  P("M30.44 37.05C32.31 39.14 31.87 41.45 31.32 42.88C30.77 44.53 30.77 45.74 29.56 46.95C27.69 44.86 28.13 42.55 28.68 41.12C29.23 39.47 29.23 38.26 30.44 37.05Z", "Y", { at: "back", bare: true }),
-  L("M17.9 7.4L19.6 10.4", "K", { w: 1.1 }), L("M16.42 8.24L19.38 6.56M17.17 11.78L22.03 9.02", "K", { w: 1.2 }),
-  P(seg(19.6, 10.4, 26.2, 22, 3.6), "W"), P(seg(22.24, 15.04, 26.2, 22, 2.2), "Tl", { bare: true }),
-  P(seg(26.2, 22, 26.9, 23.2, 1.6), "Sd"), L("M26.9 23.2L29.47 27.72", "K"),
-  ...ol("M35 29C38.6 26.4 40.2 20.4 41.2 13.4", "S", 1.8), E(41.3, 12.2, 1.7, 2.3, "S", { tf: "rotate(8 41.3 12.2)" }),
-  P("M21.8 29.4C22.4 33.8 26 35.2 28.7 35.2C31.4 35.2 35 33.8 35.6 29.4Z", "S"),
-  E(28.7, 29.4, 6.9, 1.6, "Sd"), E(28.7, 29.6, 5.2, 1, "Tl", { bare: true }),
-  star(41.2, 34, 1.5, "R"), star(18.6, 26, 1.5, "B"),
-];
-const pill = (x, y, r, deg = 0, o = {}) => [C(x, y, r, "Pb", o), L(LN(x, y, r2(r * 1.3), deg), "Pd", { ...o, w: .8 })];
-const FENT = [
-  // A baggie of blue pressed pills, a big one in the middle.
-  C(30, 42, 7.4, "Pd", FRONT), C(30, 42, 6, "Pb", { at: "front", bare: true }), L("M25 42H35", "Pd", { at: "front", w: 1.1 }),
-  L("M25.8 38.6Q27.4 36.6 30 36.2M34.2 45.4Q32.6 47.4 30 47.8", "W", { at: "front", w: .9 }),
-  P("M21.4 9.4H38.6V29.2Q38.6 31.4 36.4 31.4H23.6Q21.4 31.4 21.4 29.2Z", "Bg"), P("M21.4 12H38.6V14H21.4Z", "R"),
-  L("M23.2 16V29", "W", { w: 1 }),
-  ...pill(29.2, 20.6, 2.6, 5), ...pill(35, 21, 2.4, 40), ...pill(25, 20.4, 2.3, -30), ...pill(26, 26.6, 2.6, 20), ...pill(32.6, 27.2, 2.6, -15),
-  ...pill(20.4, 35.6, 2.3, 30), ...pill(39.4, 34, 2.2, -20),
-  star(18.6, 8, 1.5, "R"), star(41.4, 8, 1.5, "B"),
-];
-const CHARGER = [P("M-3.3-2.2H2.4C4-2.2 4.4-.8 5.6-.8H6.4V.8H5.6C4.4.8 4 2.2 2.4 2.2H-3.3C-5.6 2.2-5.6-2.2-3.3-2.2Z", "S"), L("M-3.6-1H2", "W", { w: .8 })];
-const NITROUS = [
-  // A balloon tied off over two whipped-cream chargers in the middle (they point opposite ways, so the pair turns round).
-  P("M30 30.8C23.2 30.4 21 23.4 21 18.4C21 12.4 25 7.6 30 7.6C35 7.6 39 12.4 39 18.4C39 23.4 36.8 30.4 30 30.8Z", "R"),
-  L("M24.6 15.4C24.8 12.6 26.4 10.8 28.4 10.2", "W", { w: 1.2 }),
-  P("M28.6 32.6L30 30.6L31.4 32.6Z", "R"), L("M30 32.6C28.8 34 31.2 35.2 30 37", "K", { w: .8 }),
-  ...place(CHARGER, "translate(29 38.8) rotate(180) scale(1.3)", FRONT), ...place(CHARGER, "translate(31 45.2) scale(1.3)", FRONT),
-  star(18.6, 9.6, 1.6, "B"), star(41.4, 9.6, 1.6, "Y"), star(19.6, 29.4, 1.4, "Y"), star(40.4, 29.4, 1.4, "B"),
-];
-const RXB = [ // a pill bottle in its own coordinates: the mouth at the origin, the base 15 down
-  P("M-3.8 0H3.8V1.8H-3.8Z", "Am"), P("M-4.8 1.8H4.8V13.8Q4.8 15 3.6 15H-3.6Q-4.8 15-4.8 13.8Z", "Am"),
-  P("M-4.8 5H4.8V11.6H-4.8Z", "W"), L("M-3.2 7H2.4M-3.2 9H.8", "K"), L("M-3.6 12.6V14M-3.6 2.6V4.2", "W", { w: .9 }),
-];
-const capsule = (x, y, deg) => [...ol(LN(x, y, 3.2, deg), "O", 2.6), L(LN(x, y, 2.6, deg + 90), "Tk")];
-const ADDY = [
-  // An open pill bottle spilling capsules toward a big scored tablet in the middle; when the 2 lands they pour out of it.
-  C(30, 42, 7.2, "O", FRONT), L("M23.6 42H36.4", "Tk", { at: "front", w: 1.1 }),
-  L("M25.6 38.4Q27.2 36.4 30 36M34.4 45.6Q32.8 47.6 30 48", "W", { at: "front", w: .9 }),
-  ...place(RXB, "translate(29.4 26.4) rotate(160) scale(1.25)"),
-  P(rr(39.4, 12.6, 6.6, 3.6, 18), "W"), L(LN(...pt(39.4, 12.6, -1.6, 18), 2.6, 108) + LN(39.4, 12.6, 2.6, 108) + LN(...pt(39.4, 12.6, 1.6, 18), 2.6, 108), "Sd"),
-  grp("fx2 fx2-full", [[capsule(31.6, 31, 35), 31.6, 31], [capsule(26.2, 32.4, -40), 26.2, 32.4], [capsule(36.2, 32.8, 70), 36.2, 32.8],
-    [[C(25.4, 36.2, 1.7, "O")], 25.4, 36.2], [[C(37.6, 29, 1.7, "O")], 37.6, 29]]
-    .map(([sh, x, y], i) => grp("spill", sh, { st: `--dx:${r2(29.4 - x)}px;--dy:${r2(26.4 - y)}px;--d:${i * 90}ms` }))),
-  star(18.6, 30, 1.5, "R"), star(41.4, 22, 1.5, "B"),
-];
-
-// theme → { suits: [{ tint, mid } for ♠ ♣ ♦ ♥], cards: { "<suit>:<rank>": shapes | { k, art: shapes } } }; k shrinks
-// a picture about the centre to keep it clear of the card's edges. A card with no shapes yet draws
-// the classic face (and the Locker shows it as "Art soon").
 // ---- CMS Athletics: maroon and gold, players drawn as sports pictograms, on rings instead of rays ----
 // A path through points; a circle as a path (for rings drawn as lines); a stadium (a running track's shape), a straights
 // long, r the bends' radius; and a band of a ring from angle a to b.
@@ -416,10 +84,10 @@ const stadium = (cx, cy, a, r) => `M${r2(cx - a)} ${r2(cy - r)}H${r2(cx + a)}A${
 const annSeg = (cx, cy, r0, r1, a, b) => { const [ax, ay] = pt(cx, cy, r1, a), [bx, by] = pt(cx, cy, r1, b), [cx2, cy2] = pt(cx, cy, r0, b), [dx, dy] = pt(cx, cy, r0, a);
   return `M${ax} ${ay}A${r1} ${r1} 0 0 1 ${bx} ${by}L${cx2} ${cy2}A${r0} ${r0} 0 0 0 ${dx} ${dy}Z`; };
 // A player: a thick torso and limbs, round-ended, with an ink edge, and a round head; far limbs (behind the body) a
-// darker maroon. The body is one colour, like a stadium sign.
-const fig = ([hx, hy], torso, limbs, far = [], { k = "Mr", hr = 2.3, w = 2.2 } = {}) => {
+// darker tone (kd). The body is one colour, like a stadium sign.
+const fig = ([hx, hy], torso, limbs, far = [], { k = "Mr", kd = "Md", hr = 2.3, w = 2.2 } = {}) => {
   const t = path(...torso), l = limbs.map((ps) => path(...ps)).join(""), f = far.map((ps) => path(...ps)).join("");
-  return [...(f ? [L(f, "K", { w: w + 1.5 }), L(f, "Md", { w })] : []),
+  return [...(f ? [L(f, "K", { w: w + 1.5 }), L(f, kd, { w })] : []),
     L(t, "K", { w: 4.8 }), L(l, "K", { w: w + 1.5 }), L(t, k, { w: 3.3 }), L(l, k, { w }), C(hx, hy, hr, k)];
 };
 // A baseball: white, its two red seams bowed toward each other, stitched (each tick has its twin turned round the ball).
@@ -654,15 +322,501 @@ const INNERTUBE = [
   star(41.4, 9.4, 1.8, "Y"), star(18.6, 9.4, 1.4, "Mr"),
 ];
 
+// ---- shared helpers for Animals and Places ----
+// A tube along f(t) for t from 0 to 1, wf(t) wide (trunks, tails, necks, tentacles); a cubic Bézier as such an f.
+const tube = (f, wf, n = 24) => { const ps = Array.from({ length: n + 1 }, (_, i) => f(i / n));
+  const side = (s) => ps.map(([x, y], i) => { const [ax, ay] = ps[Math.max(i - 1, 0)], [bx, by] = ps[Math.min(i + 1, n)], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1, w = wf(i / n) / 2 * s;
+    return `${r2(x - dy / l * w)} ${r2(y + dx / l * w)}`; });
+  return `M${side(1).join("L")}L${side(-1).reverse().join("L")}Z`; };
+const bez = (p0, p1, p2, p3) => (t) => { const u = 1 - t; return [0, 1].map((j) => u * u * u * p0[j] + 3 * u * u * t * p1[j] + 3 * u * t * t * p2[j] + t * t * t * p3[j]); };
+const ellD = (cx, cy, rx, ry) => `M${r2(cx - rx)} ${cy}a${rx} ${ry} 0 1 0 ${r2(2 * rx)} 0a${rx} ${ry} 0 1 0 ${r2(-2 * rx)} 0`;
+// A silhouette: several paths merged into one shape with a single ink edge round the outside.
+const sil = (ds, k, o = {}) => [...ds.map((d) => L(d, "K", { ...o, w: SW * 2 })), ...ds.map((d) => P(d, k, { ...o, bare: true }))];
+// A shape with a shaded part inside it (sd, in sk), outlined once over both.
+const shade = (d, k, sd, sk, o = {}) => [P(d, k, o), P(sd, sk, { ...o, bare: true }), L(d, "K", { ...o, w: SW })];
+const mirror = (shapes) => place(shapes, "translate(60 0) scale(-1 1)");
+const cloud = (cx, cy, s, k = "W", o = {}) => sil([[-2.6, .5, 1.7], [-.9, -.9, 2.3], [1.5, -.3, 1.9], [2.9, .7, 1.3]].map(([x, y, r]) => circ(r2(cx + x * s), r2(cy + y * s), r2(r * s))).concat(`M${r2(cx - 2.6 * s)} ${r2(cy + 2.2 * s)}H${r2(cx + 2.9 * s)}V${r2(cy + .7 * s)}H${r2(cx - 2.6 * s)}Z`), k, o);
+// Along the diagonal, offset s across it; a band whose middle wanders f(t) off the diagonal (f odd, so the band looks
+// the same turned round), w wide; and a line through such offsets.
+const off = (t, s) => { const [x, y] = along(t), a = DIAG * Math.PI / 180; return [r2(x - s * Math.sin(a)), r2(y + s * Math.cos(a))]; };
+const ts = (t0, t1, n) => Array.from({ length: n + 1 }, (_, i) => t0 + (t1 - t0) * i / n);
+const band = (f, w, t0 = -17, t1 = 17, n = 40) => { const q = ts(t0, t1, n); return path(...q.map((t) => off(t, f(t) - w / 2)), ...q.reverse().map((t) => off(t, f(t) + w / 2))) + "Z"; };
+const offLine = (f, s, t0, t1, n = 16) => path(...ts(t0, t1, n).map((t) => off(t, f(t) + s)));
+const wavy = (t) => 1.3 * Math.sin(t * Math.PI / 5), meander = (t) => 3 * Math.sin(t * Math.PI / 13);
+// The sea or a river through the middle, its ripples paired round the centre.
+const SEA = (k = "Pb") => [P(band(wavy, 7.6), k, FRONT), ...[[-9, -1.4], [1.6, 1.6], [9.4, -.6]].flatMap(([t, s]) => [L(offLine(wavy, s, t - 2.6, t + 2.6, 6), "W", { at: "front", w: .9 }), L(offLine(wavy, -s, -t - 2.6, -t + 2.6, 6), "W", { at: "front", w: .9 })])];
+const RIVER = (k = "Pb", w = 6.4) => [P(band(meander, w), k, FRONT), ...[[-10, -1], [-2, .9], [7, -.8]].flatMap(([t, s]) => [L(offLine(meander, s, t - 2.4, t + 2.4, 6), "W", { at: "front", w: .9 }), L(offLine(meander, -s, -t - 2.4, -t + 2.4, 6), "W", { at: "front", w: .9 })])];
+const flower = (n, r, rx, ry, k, c, o = FRONT) => [...Array.from({ length: n }, (_, i) => { const a = DIAG + i * 360 / n, [x, y] = pt(30, 42, r, a); return E(x, y, rx, ry, k, { ...o, tf: `rotate(${r2(a)} ${x} ${y})` }); }), C(30, 42, r2(r * .55), c, o)];
+const branch = () => [P(seg(...along(-17), ...along(17), 2.2), "Br", BACK), P(leaf(...along(12.6), 45.4, 34.6, 1.5), "G", BACK), P(leaf(...along(-12.6), 14.6, 49.4, 1.5), "G", BACK),
+  P(leaf(...along(5), 37.4, 47.6, 1.3), "G", BACK), P(leaf(...along(-5), 22.6, 36.4, 1.3), "G", BACK)];
+
+// ==== Animals ====
+// ♠ Birds
+const TOUCAN = [
+  // A toucan on a branch, its huge orange bill out front.
+  ...branch(),
+  P("M22.8 33.2L19.4 39.6L22.6 40.6L25.6 35Z", "K"),
+  P("M21.4 26C21.4 19.6 24 15.4 28 15.4C31.4 15.4 33 18.4 32.6 22.4C32.2 28 30 34.4 26.2 36.6C22.8 36.4 21.4 31.4 21.4 26Z", "K"),
+  P("M28.4 18.8C30.8 18.6 32.4 20 32.2 22.6C31.8 25.6 30.2 27.6 28.2 27.8C27 25.4 26.8 20.8 28.4 18.8Z", "Y"),
+  P("M30.8 15.8C35.4 13.4 41.6 14 44.8 17.6C45.2 18.4 44.6 18.9 43.8 18.5C40 17.2 36 18.4 32.2 20.6Z", "O"),
+  P("M42.4 15.4C43.6 16 44.4 16.8 44.8 17.6C45.2 18.4 44.6 18.9 43.8 18.5L41.8 17.8Z", "K", { bare: true }),
+  L("M32.4 15.4C35.8 14.2 39.4 14.4 42 15.2", "Y", { w: .9 }), L("M32.2 19.6C35.8 17.8 39.4 17.2 42.6 17.8", "K", { w: .7 }),
+  C(28.6, 17.6, 1.6, "Lb"), C(28.8, 17.6, .7, "K", { bare: true }),
+  L("M25.2 36.4L25 41.4M27.2 36L27.4 41", "Sd", { w: 1.1 }),
+  star(18.8, 9.6, 1.6, "R"), star(40.6, 27.6, 1.4, "B"),
+];
+const PEACOCK = [
+  // A peacock, its tail fanned in a full wheel of eyes behind the middle.
+  ...Array.from({ length: 16 }, (_, i) => { const a = i * 22.5 + 11.25; return P(leaf(...pt(30, 42, 3, a), ...pt(30, 42, 17.6, a), 2.3), "G", BACK); }),
+  ...Array.from({ length: 16 }, (_, i) => { const a = i * 22.5 + 11.25, [x, y] = pt(30, 42, 14, a); return E(x, y, 2.4, 1.8, "Y", { at: "back", tf: `rotate(${a} ${x} ${y})` }); }),
+  ...Array.from({ length: 16 }, (_, i) => C(...pt(30, 42, 14.2, i * 22.5 + 11.25), 1.1, "B", { at: "back", bare: true })),
+  P("M28 30.6L28.4 19.6Q30 17.8 31.6 19.6L32 30.6Z", "B"), E(30, 34, 4.4, 5.6, "B"), E(30, 35.4, 2.8, 3.6, "Tl"),
+  L("M30 15V10.8M28.4 15.2L26.8 11.4M31.6 15.2L33.2 11.4", "B", { w: .7 }), C(30, 10.4, .9, "Y"), C(26.6, 11, .8, "Y"), C(33.4, 11, .8, "Y"),
+  C(30, 17.4, 2.6, "B"), E(31.1, 17, .9, .6, "W", { bare: true }), C(31, 17, .4, "K", { bare: true }), P("M32.4 17.4L35 18.4L32.4 19Z", "Sd"),
+  star(18.6, 9.6, 1.6, "R"), star(41.4, 9.6, 1.6, "R"),
+];
+const EAGLE_WING = [
+  P("M27 23C23 21 18.2 17 14.6 12.4C14.4 15.6 15 18 16.2 19.6L15 21.4L17.6 22.6L16.8 25L19.8 25.8L19.6 28.4L22.8 28.4L23.4 30.6L27.4 30Z", "Br"),
+  L("M17.4 17.4L20.6 21.4M19.6 22.6L22.2 25.4M22.4 26.6L24.4 28.4", "Tk", { w: .8 }),
+];
+const EAGLE = [
+  // An eagle, wings spread, white head turned, its tail fanning into the other eagle's.
+  ...EAGLE_WING, ...mirror(EAGLE_WING),
+  P("M26.4 22C26.4 19.6 33.6 19.6 33.6 22L34.4 32Q30 34.6 25.6 32Z", "Br"),
+  P("M26 32.2L34 32.2L35.6 38.4Q30 40.2 24.4 38.4Z", "W"), L("M28 33.8L27.4 38.8M30 34V39.4M32 33.8L32.6 38.8", "Sd", { w: .7 }),
+  P("M27 20C26.4 15.8 27.6 12.2 30.6 12C33.6 11.8 35.4 14 35 16.6L33.2 20.6Z", "W"),
+  P("M33.8 14.2L37.6 15.2C38.6 15.6 38.6 17.2 37.6 17.8L36.8 17L34.6 17.6Z", "Y"),
+  C(32.4, 14.6, .75, "K", { bare: true }), L("M31.2 13.6L33.6 13.8", "K", { w: .7 }),
+  C(30, 42, 3, "Y", FRONT), P(starN(30, 42, 2.2, 1, 8, -90 + DIAG), "R", FRONT),
+  star(18.6, 33.4, 1.4, "R"), star(41.4, 33.4, 1.4, "B"),
+];
+const OWL = [
+  // An owl perched on a full moon, staring.
+  C(30, 42, 10, "Cr", BACK), ...twin(dot, [[25.6, 39.4, 1.7], [33.4, 37.8, 1], [27.6, 46, .9]], "Tl", { at: "back", bare: true }),
+  P("M23.4 15.4L21.8 8.4L27.6 12.4Z", "T"), P("M36.6 15.4L38.2 8.4L32.4 12.4Z", "T"),
+  E(30, 27.2, 7.2, 7.8, "T"), E(30, 18.4, 8.2, 6.6, "T"), E(30, 28.6, 4.6, 5.4, "Cr"),
+  L("M27.6 25.2L28.5 26.2L29.4 25.2M30.6 25.2L31.5 26.2L32.4 25.2M28.6 28.4L29.5 29.4L30.4 28.4M29.6 31.4L30.5 32.4L31.4 31.4", "Tk", { w: .7 }),
+  P("M22.6 21.6C21 26 22 31 25.4 33.6C24.6 29.6 24.6 25.6 26 22Z", "Tk"), ...mirror([P("M22.6 21.6C21 26 22 31 25.4 33.6C24.6 29.6 24.6 25.6 26 22Z", "Tk")]),
+  ...sil([circ(26.8, 17.6, 3.6), circ(33.2, 17.6, 3.6)], "Cr"),
+  C(26.8, 17.6, 2.4, "Y"), C(33.2, 17.6, 2.4, "Y"), C(26.8, 17.8, 1.2, "K", { bare: true }), C(33.2, 17.8, 1.2, "K", { bare: true }),
+  C(27.3, 17.2, .4, "W", { bare: true }), C(33.7, 17.2, .4, "W", { bare: true }), P("M29 19.8H31L30 22.4Z", "Am"),
+  L("M27.4 33.4V35.2M28.8 33.6V35.4M31.2 33.6V35.4M32.6 33.4V35.2", "Am", { w: .9 }),
+  star(18.4, 10, 1.6, "Y"), star(41.6, 10, 1.6, "Y"), star(19.4, 26, 1.1, "B"), star(40.6, 26, 1.1, "B"),
+];
+const HUMMINGBIRD = [
+  // A hummingbird darts in to sip from a flower (it flies in when the 2 lands).
+  P(leaf(...along(9), 46, 34.6, 1.5), "G", BACK), P(leaf(...along(-9), 14, 49.4, 1.5), "G", BACK),
+  ...flower(6, 4.4, 3.6, 2.2, "Pk", "Y"),
+  grp("fx2 fx2-full", [grp("fly", [
+    P(leaf(36.2, 23, 31.2, 13.6, 2.2), "Lb"), P(leaf(36.8, 22.6, 43.4, 15, 1.9), "Lb"),
+    P("M39 18.8L43 13.6L41.4 19L44.4 17L40.6 20.6Z", "Gd"),
+    P(leaf(33.4, 28.2, 40.6, 17.4, 2.6), "G"), C(33.4, 27.8, 2.6, "G"),
+    P("M31.4 28.6C32 30.6 34 31.2 35.4 29.8C34.6 29.2 33 28.8 31.4 28.6Z", "R"),
+    C(33, 27, .6, "K", { bare: true }), L("M31.6 29.4L29.6 36.4", "K", { w: .8 }),
+  ], { st: "--dx:12px;--dy:-14px" })], { tf: "translate(28.6 36.4) scale(1.2) translate(-29.6 -36.4)" }),
+  L("M41.6 28L44.4 28.6M40.8 31.4L43.4 32.4", "K", { w: .7 }),
+  star(18.6, 12.6, 1.7, "R"), star(21, 26, 1.3, "B"),
+];
+
+// ♣ Mammals
+// A bushy tail curving 165° round the centre from angle a, white for its last fifth.
+const TAIL_W = (t) => 1.6 + 4.4 * Math.sin(Math.PI * (.15 + .85 * t)) ** .8;
+const FOX_TAIL = (a) => { const f = (t) => pt(30, 42, 7.4, a + 165 * t);
+  return [P(tube(f, TAIL_W), "O", FRONT), P(tube((t) => f(.8 + .2 * t), (t) => TAIL_W(.8 + .2 * t), 8), "W", FRONT)]; };
+const FOX = [
+  // A fox's face; the two foxes' white-tipped tails chase each other round the middle.
+  ...[DIAG - 82, DIAG + 98].flatMap(FOX_TAIL),
+  P("M21.4 8.4L23.4 19.4L28.2 15Z", "O"), P("M38.6 8.4L36.6 19.4L31.8 15Z", "O"), P("M22.6 11.6L23.8 17.4L26.4 15.4Z", "Br", { bare: true }), P("M37.4 11.6L36.2 17.4L33.6 15.4Z", "Br", { bare: true }),
+  P("M20.2 17.2C22.2 14.4 26 13.4 30 13.4C34 13.4 37.8 14.4 39.8 17.2C39.8 21 37 23.4 34.4 25.2L30 30.4L25.6 25.2C23 23.4 20.2 21 20.2 17.2Z", "O"),
+  P("M20.2 17.2C20.4 21 23 23.4 25.6 25.2L30 30.4L28.8 25C27 22.6 24.4 21 20.2 17.2Z", "W", { bare: true }),
+  P("M39.8 17.2C39.6 21 37 23.4 34.4 25.2L30 30.4L31.2 25C33 22.6 35.6 21 39.8 17.2Z", "W", { bare: true }),
+  L("M20.2 17.2C20.2 21 23 23.4 25.6 25.2L30 30.4L34.4 25.2C37 23.4 39.8 21 39.8 17.2", "K", { w: SW }),
+  P(leaf(24.4, 19.8, 28, 19, .9), "K"), P(leaf(35.6, 19.8, 32, 19, .9), "K"),
+  E(30, 29.4, 1.5, 1.1, "K"), L("M30 25.6V28.4", "Tk", { w: .7 }),
+  star(18.6, 30.6, 1.6, "R"), star(41.4, 30.6, 1.6, "B"),
+];
+const PANDA = [
+  // A panda hugging a bamboo stalk that runs along the diagonal.
+  P(seg(...along(-17), ...along(17), 2.8), "Gl", BACK), L([-10.5, -3.5, 3.5, 10.5].map((t) => LN(...along(t), 3, DIAG + 90)).join(""), "Gd", { at: "back", w: .9 }),
+  P(leaf(...along(15), 45.6, 34.4, 1.5), "G", BACK), P(leaf(...along(-15), 14.4, 49.6, 1.5), "G", BACK),
+  C(22.2, 12.4, 2.8, "K"), C(37.8, 12.4, 2.8, "K"),
+  P("M20.8 38.6C20.4 31.6 24 27.4 30 27.4C36 27.4 39.6 31.6 39.2 38.6Z", "W"),
+  ...ol("M22.8 30.4Q22.4 36.4 24.6 40.6M37.2 30.4Q37.6 35.4 35.4 39.4", "K", 2.6), C(24.6, 41, 2, "K"), C(35.4, 39.6, 2, "K"),
+  E(30, 19.6, 9.2, 7.8, "W"),
+  E(26, 19.8, 2.2, 2.9, "K", { tf: "rotate(35 26 19.8)" }), E(34, 19.8, 2.2, 2.9, "K", { tf: "rotate(-35 34 19.8)" }),
+  C(26.3, 19.4, .7, "W", { bare: true }), C(33.7, 19.4, .7, "W", { bare: true }),
+  E(30, 23.6, 1.5, 1, "K"), L("M28.6 25.4Q30 26.4 31.4 25.4M30 24.4V25.8", "K", { w: .7 }),
+  E(24.2, 23.6, 1.2, .7, "Pk", { bare: true }), E(35.8, 23.6, 1.2, .7, "Pk", { bare: true }),
+  star(41.6, 27, 1.6, "R"), star(18.4, 27, 1.6, "B"),
+];
+const LION = [
+  // A lion with a full mane and a crown.
+  ...sil([...Array.from({ length: 14 }, (_, i) => circ(...pt(30, 21, 10.8, i * 360 / 14 - 90), 3.6)), circ(30, 21, 11)], "Am"),
+  C(30, 21, 9.2, "Tk"),
+  C(23.6, 13.8, 2.2, "T"), C(36.4, 13.8, 2.2, "T"), C(23.6, 13.8, 1, "Tk", { bare: true }), C(36.4, 13.8, 1, "Tk", { bare: true }),
+  P("M22.4 19.4C22.4 14.6 25.8 12.2 30 12.2C34.2 12.2 37.6 14.6 37.6 19.4C37.6 24.6 34.4 29.4 30 29.4C25.6 29.4 22.4 24.6 22.4 19.4Z", "T"),
+  E(27.6, 25, 2.8, 2.2, "Cr"), E(32.4, 25, 2.8, 2.2, "Cr"), E(30, 27.8, 2, 1.2, "Cr"),
+  P("M27.8 22.2H32.2L30 24.8Z", "Br"), L("M28.4 27Q30 28.2 31.6 27", "Br", { w: .7 }),
+  C(26.6, 19.2, 1.3, "Y"), C(33.4, 19.2, 1.3, "Y"), C(26.6, 19.3, .6, "K", { bare: true }), C(33.4, 19.3, .6, "K", { bare: true }),
+  L("M24.8 17.2L27.8 17.6M35.2 17.2L32.2 17.6", "Tk", { w: .8 }),
+  P("M24.4 9.4L25.6 4.2L28 7.2L30 3.4L32 7.2L34.4 4.2L35.6 9.4Z", "Y"), C(30, 7.8, .8, "R"),
+  C(30, 42, 3, "Y", FRONT), P(starN(30, 42, 2.2, 1, 8, -90 + DIAG), "Tk", FRONT),
+  star(18.4, 34, 1.5, "R"), star(41.6, 34, 1.5, "B"),
+];
+const EAR = "M25.4 13.4C19 9.4 13.8 12.4 14.2 19.4C14.6 25.4 18.6 29.4 24.4 27Z";
+const ELEPHANT = [
+  // An elephant, ears out, its trunk curling down to meet the other elephant's.
+  P(EAR, "Sd"), ...mirror([P(EAR, "Sd")]), P("M23.6 15.4C19.4 13 16.4 15 16.8 19.4C17.2 23 19.6 25.2 23.6 24Z", "Pk", { bare: true }),
+  ...mirror([P("M23.6 15.4C19.4 13 16.4 15 16.8 19.4C17.2 23 19.6 25.2 23.6 24Z", "Pk", { bare: true })]),
+  P("M23.4 16C23.4 11.6 26.6 9 30 9C33.4 9 36.6 11.6 36.6 16C36.6 20.4 34.6 23 33 25.6H27C25.4 23 23.4 20.4 23.4 16Z", "Sd"),
+  P("M27.4 24.4C26.4 27.4 26.8 30 28.4 31.4C28 29 28.2 26.8 28.8 25Z", "W"), P("M32.6 24.4C33.6 27.4 33.2 30 31.6 31.4C32 29 31.8 26.8 31.2 25Z", "W"),
+  P(tube(bez([30, 23], [30.4, 30], [26.4, 35.6], [31.6, 41.6]), (t) => 5 - 2.8 * t), "Sd"),
+  L([.3, .45, .6, .75].map((t) => { const [x, y] = bez([30, 23], [30.4, 30], [26.4, 35.6], [31.6, 41.6])(t); return LN(r2(x), r2(y), 2.2 - t, 0); }).join(""), "Ash", { w: .7 }),
+  C(26.8, 17.2, .9, "K"), C(33.2, 17.2, .9, "K"), L("M25.6 15.4L27.8 15.6M34.4 15.4L32.2 15.6", "Ash", { w: .7 }),
+  star(18.4, 33.6, 1.5, "R"), star(41.6, 33.6, 1.5, "B"),
+];
+// A wolf sitting, howling, in its own coordinates: its feet on y 0, facing right.
+const WOLF_SIL = sil(["M-6.6-.4C-8.6-1.2-10.6-.6-11.8.4C-10.4 1.2-8.2 1-6.4.6Z",
+  "M-7.2 0C-8-4.4-6.6-9.6-3.4-12.6C-2-14-1-16.4-.4-19L.4-23.4L1.8-26.2L2.8-22.8L7.8-27.4L8.8-26.4L4.6-22.2L8-23.4L7.8-22.4L4.4-19.6C4.8-16.6 4.8-12.4 4.4-9L4.8 0H2.6L2.4-5.6C1-5.4-.4-4.6-1-3C-1.4-1.6-1-.6 0 0Z"], "Dg");
+const WOLF = [
+  // A wolf howling on a ridge, the full moon rising between the ridges (it swells, and the howl ripples out, when the
+  // 2 lands).
+  grp("fx2 fx2-full", [grp("pop", [C(30, 42, 8.6, "W"), ...twin(dot, [[26.4, 40, 1.4], [33, 38.6, .9], [28.6, 45.6, .8]], "Cr", { bare: true })])], BACK),
+  P("M14.6 37.4C15.2 35.2 16.6 34.2 18.6 34L38.6 33.8C41 34.2 43.4 35.6 45.4 37.4Z", "Dg"),
+  ...place(WOLF_SIL, "translate(28.4 34)"), C(31.8, 12, .45, "W", { bare: true }),
+  grp("fx2 fx2-full", [0, 1, 2].map((i) => grp("wisp", ol(["M39 8.6Q40 7.4 39.4 5.8", "M40.6 9.6Q42.4 7.4 41.2 4.4", "M42.2 10.6Q44.8 7.4 43 3.2"][i], "W", .8), { st: `--d:${i * 220}ms` }))),
+  ...[[17.6, 12, 1.6], [42.6, 22, 1.3], [20.4, 22.4, 1.1], [41, 29.4, 1.1]].map(([x, y, r]) => star(x, y, r, "Y")),
+];
+
+// ♦ Sea Life
+const TENTACLES = [[[24.6, 23.6], [18, 28], [15.6, 36], [21.6, 37.6]], [[27.8, 24.6], [25, 31], [24.6, 38], [28.6, 38.8]], [[32.2, 24.6], [35, 31], [35.4, 37.4], [31.8, 38.4]], [[35.4, 23.6], [42, 28], [44.4, 36], [38.4, 37.6]]];
+const OCTOPUS = [
+  // An octopus; its curling arms reach for the other one's round a pearl.
+  ...TENTACLES.map(([a, b, c, d]) => P(tube(bez(a, b, c, d), (t) => 3.2 - 2.4 * t), "Rl")),
+  ...TENTACLES.flatMap(([a, b, c, d]) => [.3, .5, .7].map((t) => C(...bez(a, b, c, d)(t).map(r2), .55, "Cr", { bare: true }))),
+  P("M22.4 19.6C22.4 11.8 25.8 7.2 30 7.2C34.2 7.2 37.6 11.8 37.6 19.6C37.6 23.2 35 25.4 30 25.4C25 25.4 22.4 23.2 22.4 19.6Z", "Rl"),
+  C(26.4, 12.6, 1, "R", { bare: true }), C(33.4, 11.4, .8, "R", { bare: true }), C(30.4, 9.6, .7, "R", { bare: true }),
+  C(26.6, 20.2, 2, "W"), C(33.4, 20.2, 2, "W"), E(26.6, 20.4, 1.1, .6, "K", { bare: true }), E(33.4, 20.4, 1.1, .6, "K", { bare: true }),
+  C(30, 42, 2.4, "W", FRONT), C(29.3, 41.3, .6, "Lb", { at: "front", bare: true }),
+  ...twin(dot, [[40.8, 10.6, 1], [42.6, 14.4, .7], [19.4, 14, .8]], "W"),
+];
+const JELLY_ARMS = [27.2, 30, 32.8].map((x0, i) => L(curve((t) => [x0 + 1.4 * Math.sin(t * Math.PI * 2 + i), 20.4 + 15 * (t + 1) / 2], -1, 1, 24), "V", { w: 1.6 }));
+const JELLYFISH = [
+  // A jellyfish, frilled arms and long tentacles trailing down to tangle with the other's.
+  ...[20.8, 23.6, 36.4, 39.2].map((x0, i) => L(curve((t) => [r2(x0 + 1.2 * Math.sin(t * Math.PI * 2.5 + i)), r2(19.6 + 20 * (t + 1) / 2)], -1, 1, 24), "Lb", { w: .8 })),
+  ...JELLY_ARMS.map((sh) => L(sh.d, "K", { w: 3.1 })), ...JELLY_ARMS,
+  P("M20.4 19.4C20.4 11.6 24.6 7.4 30 7.4C35.4 7.4 39.6 11.6 39.6 19.4C38 20.8 36.6 19.4 35 20.6C33.4 19.4 31.6 20.8 30 19.8C28.4 20.8 26.6 19.4 25 20.6C23.4 19.4 22 20.8 20.4 19.4Z", "Pk"),
+  L("M25.4 15.6Q27.6 12.2 30 15.6Q32.4 12.2 34.6 15.6", "V", { w: .9 }), L("M23.4 11.4Q25.6 9.2 28.2 9", "W", { w: .9 }),
+  ...twin(dot, [[26.4, 39.8, .9], [34.2, 40.4, .7], [30.6, 37.4, .6]], "W", FRONT),
+  star(18.6, 28, 1.5, "R"), star(41.4, 28, 1.5, "B"),
+];
+const SCHOOL = FISH.map((sh) => ({ ...sh, k: sh.k === "Gl" ? "Y" : sh.k === "Gd" ? "Am" : sh.k }));
+const SHARK = [
+  // A shark cruising; a school of fish circles in the middle.
+  P("M27.2 17L30.4 9.6L34.6 17.2Z", "Sd"),
+  P("M14.6 23.4C17.6 19 23.4 16.6 30.4 16.6C35.6 16.6 39.6 18.4 42.2 20.6L45.4 15.6L44.8 22.4L45.8 29L41.8 24.6C38.8 27.2 34.6 28.8 29.6 28.6C23 28.4 17.6 26.8 14.6 23.4Z", "Sd"),
+  P("M15.6 24C18.8 26.4 23.4 27.6 29.6 27.8C33.6 27.8 37.2 26.8 39.8 25.2C35 25.4 28 25 22.4 24.4C19.6 24.2 17.4 24.2 15.6 24Z", "W", { bare: true }),
+  P("M25.6 25.8L24 31.6L29.6 27.2Z", "Sd"),
+  C(19.6, 21.4, .8, "K"), L("M23.4 20Q22.6 22 23.4 23.8M25 19.8Q24.2 21.8 25 23.6M26.6 19.6Q25.8 21.6 26.6 23.4", "Dg", { w: .7 }),
+  L("M15.6 24.2Q18 25.4 21 24.6", "K", { w: .8 }),
+  ...[0, 90, 180, 270].flatMap((a) => { const [x, y] = pt(30, 42, 6.4, a + DIAG); return place(SCHOOL, `translate(${x} ${y}) rotate(${r2(a + DIAG + 90)}) scale(.62)`, FRONT); }),
+  ...twin(dot, [[18.6, 31.4, .9], [20.6, 34, .6], [40.6, 11.6, .8]], "W"),
+];
+const TURTLE = [
+  // A sea turtle from above, its shell in the middle: head and flippers out the top, and the same turned round.
+  P(leaf(25.4, 33.4, 15.4, 22.8, 2.6), "Gl"), P(leaf(34.6, 33.4, 44.6, 22.8, 2.6), "Gl"),
+  L("M19.6 26.4L21.6 28.2M40.4 26.4L38.4 28.2", "G", { w: .8 }),
+  E(30, 25.2, 3.4, 4.4, "Gl"), C(28.4, 24.2, .7, "K", { bare: true }), C(31.6, 24.2, .7, "K", { bare: true }), L("M29 27.6Q30 28.4 31 27.6", "G", { w: .7 }),
+  E(30, 42, 10.4, 13, "T", FRONT),
+  ...[[30, 42], [30, 35.4], [30, 48.6]].map(([x, y]) => P(hexPath(x, y, 3.3), "Tl", FRONT)),
+  L([[30, 42], [30, 35.4], [30, 48.6]].flatMap(([x, y]) => [0, 180].map((a) => path(pt(x, y, 3.3, a), pt(x, y, 7.6, a)))).join(""), "Tk", { at: "front", w: .8 }),
+  ...twin(dot, [[38.6, 8.6, 1], [40.6, 12.4, .7], [21, 10.6, .8], [37, 14.8, .6]], "W"),
+  star(18.4, 30, 1.4, "R"),
+];
+const WHALE = [
+  // A whale breaching over the waves; its spout blows when the 2 lands.
+  P(band(wavy, 6.4), "Pb", FRONT), L(offLine(wavy, -3.2, -17, 17, 40), "W", { at: "front", w: 1.1 }), L(offLine(wavy, 3.2, -17, 17, 40), "W", { at: "front", w: 1.1 }),
+  P("M42.8 20.4L40.6 15.4C42.4 15.6 43.4 16.6 44 18L45.4 14.2C46 16.6 45.4 19.4 43.8 21.2Z", "Pd"),
+  P("M15.2 27.2C15.2 21.6 20.4 18.4 27.4 18.8C33.4 19.2 37.4 22.8 41.4 21.4L43.6 20.2L44 22.6C40.2 28.4 35.2 31.6 26.6 31.8C19.4 32 15.2 30.6 15.2 27.2Z", "Pd"),
+  P("M15.6 28.6C18.6 30.8 23.4 31.6 28.4 31.2C24.4 30.6 19.6 29.8 15.6 28.6Z", "W", { bare: true }), L("M18 29.6L18.6 30.8M21 30.2L21.4 31.2M24 30.6L24.2 31.4", "Lb", { w: .7 }),
+  P(leaf(25, 28.6, 21.4, 35.4, 1.6), "Pd"), C(19.4, 26.4, .7, "K"), L("M15.6 27.6Q20 28.8 24.6 27.6", "K", { w: .7 }),
+  grp("fx2 fx2-full", [grp("steam", [P("M20.4 18.6C18.8 15.6 18.2 12.4 19.8 10.2C20.4 11.8 21.4 13 22.2 13.4C22.8 11.6 24.2 10.4 25.6 10.6C24.2 12.8 23.8 15.4 23.6 18.6Z", "W")]),
+    ...[[17.2, 10.6], [26.8, 8.4], [21.4, 7.2]].map(([x, y], i) => grp("wisp", [C(x, y, .8, "W")], { st: `--d:${200 + i * 150}ms` }))]),
+  star(41.6, 8.8, 1.6, "R"), star(35.6, 12.6, 1.2, "B"),
+];
+
+// ♥ Reptiles
+const GECKO_LEG = [...ol("M26.6 15.4L22.8 14.2L21.8 10.8M26.4 23.6L22.6 25.6L21.6 29.4", "Y", 1.4), ...[[21.8, 10.4], [20.8, 11.2], [22.8, 10.2], [21, 29.8], [22.2, 30.2], [20.4, 28.8]].map(([x, y]) => C(x, y, .7, "Y"))];
+const GECKO_TAIL = bez([30.2, 26.6], [36.4, 32], [24.2, 37.4], [30, 42]);
+const GECKO = [
+  // A leopard gecko from above; its tail curves into the other one's through the middle.
+  P(tube(GECKO_TAIL, (t) => 4.6 - 3 * t), "Y"), ...[.25, .5, .75].map((t) => C(...GECKO_TAIL(t).map(r2), 1 - t * .6, "Br", { bare: true })),
+  ...GECKO_LEG, ...mirror(GECKO_LEG),
+  E(30, 20, 4.4, 7.6, "Y"),
+  P("M26.8 10.4C26.8 6.8 28.2 5.4 30 5.4C31.8 5.4 33.2 6.8 33.2 10.4C33.2 12.6 32 13.8 30 13.8C28 13.8 26.8 12.6 26.8 10.4Z", "Y"),
+  C(27.2, 9.4, 1.1, "K"), C(32.8, 9.4, 1.1, "K"),
+  ...[[28.4, 16.6, .8], [31.8, 18.4, .7], [28.6, 21.6, .9], [31.4, 23.4, .7], [30, 8.4, .6], [29.4, 19.4, .5]].map(([x, y, r]) => C(x, y, r, "Br", { bare: true })),
+  star(18.6, 33.6, 1.5, "R"), star(41.4, 30, 1.5, "B"),
+];
+const TORTOISE = [
+  // A giant tortoise stretching its neck for the prickly pear in the middle.
+  E(30, 42, 7.2, 4.6, "G", { at: "front", tf: `rotate(${DIAG} 30 42)` }), ...twin(dot, [[26.4, 41.6, .4], [30.6, 40.4, .4], [34.2, 41, .4], [28.2, 43.6, .4]], "Y", { at: "front", bare: true }),
+  ...[20.6, 25.2, 31.6, 36.2].map((x) => P(rr(x, 32.6, 3.4, 5), "Ash")), L("M19.4 35H21.8M24 35H26.4M30.4 35H32.8M35 35H37.4", "Dg", { w: .8 }),
+  P(tube(bez([35.6, 27], [38.6, 26], [40.6, 27.2], [41.6, 30]), (t) => 4 - t), "Ash"),
+  E(42, 31.2, 3.2, 2.4, "Ash"), C(42.8, 30.4, .55, "K", { bare: true }), L("M42.8 32.4L44.8 31.8", "Dg", { w: .7 }),
+  P("M16.6 29.6L18.4 28.6L18 30.4Z", "Ash"),
+  P("M17.4 30.4C17.4 20.4 22.4 14.6 29.2 14.6C36 14.6 40.8 20.4 40.8 30.4Z", "T"),
+  L("M24.8 30.4L23.4 23.6L29.2 19.4L35 23.6L33.6 30.4M23.4 23.6L18.6 25M35 23.6L39.6 25M29.2 19.4V15", "Tk", { w: .8 }),
+  P("M16.4 30.4H42V32.4H16.4Z", "Tl"),
+  star(18.6, 9.4, 1.6, "R"), star(41.4, 11.6, 1.4, "B"),
+];
+const CROC = [
+  // A crocodile at the water's edge, jaws open; the river runs through the middle.
+  ...SEA("Pd"),
+  P("M20.6 33L19.4 36.4H22.4L23.2 33.4Z", "G"), P("M27.6 33.4L27.2 36.6H29.8L30 33.4Z", "G"),
+  P("M31 28.8L43.6 25.2L43.4 31.2L31 29.8Z", "Pk"),
+  P("M14.6 31.4C18 27.4 24 26.2 31 26.8L31.4 33.2C25 34.4 18.6 34.4 14.6 31.4Z", "G"),
+  P("M30 26.6L44.4 23.8C45.6 23.6 46 25 45 25.6L33 29.2Z", "G"), P("M31 29.8L43.6 31.4C44.6 31.6 44.4 33 43.4 33L30.4 32.6Z", "G"),
+  L("M35 27.8L35.4 28.8M37.6 27.2L38 28.2M40.2 26.6L40.6 27.6M35.4 30.6L35.6 29.8M38 31L38.2 30.2M40.6 31.4L40.8 30.6", "W", { w: .8 }),
+  P("M26 26.6C26.8 23.4 29.6 22.6 31.4 24.4L31.8 27.4Z", "G"), C(29.2, 24.8, 1, "Y"), L("M29.2 24.2V25.4", "K", { w: .7 }),
+  L("M17.6 29L18.6 27.6L19.6 29M21 28.2L22 26.8L23 28.2M24.6 27.6L25.6 26.2L26.6 27.6", "Gd", { w: .8 }),
+  star(18.6, 11.4, 1.6, "R"), star(41.4, 13.4, 1.4, "B"),
+];
+const COBRA = [
+  // A cobra reared up, hood spread, its body coiled in the middle with the other's.
+  ...ol(ellD(30, 42, 9, 5), "Am", 2.6, { at: "front", tf: `rotate(${DIAG} 30 42)` }), ...ol(ellD(30, 42, 5.2, 2.6), "Am", 2.4, { at: "front", tf: `rotate(${DIAG} 30 42)` }),
+  P(tube(bez([30, 27], [31.4, 31], [32.4, 34], [30.4, 37.4]), (t) => 3.6), "Am"),
+  P("M30 7.6C35 8.4 38.6 13.4 38.2 19.4C37.8 24.2 34.8 27.6 31.8 28.6H28.2C25.2 27.6 22.2 24.2 21.8 19.4C21.4 13.4 25 8.4 30 7.6Z", "Am"),
+  P("M30 11C32.6 11.6 34.4 14.6 34.2 19C34 22.8 32.4 25.6 30.8 26.8H29.2C27.6 25.6 26 22.8 25.8 19C25.6 14.6 27.4 11.6 30 11Z", "Tl", { bare: true }),
+  L("M26.6 16.6H33.4M26.2 19.6H33.8M26.6 22.6H33.4", "Br", { w: .8 }),
+  P("M27.2 9C27.2 6.2 28.4 4.8 30 4.8C31.6 4.8 32.8 6.2 32.8 9C32.8 10.8 31.6 11.8 30 11.8C28.4 11.8 27.2 10.8 27.2 9Z", "Am"),
+  C(28.5, 8.2, .6, "K", { bare: true }), C(31.5, 8.2, .6, "K", { bare: true }), L("M30 11.6V13.8L29.2 14.8M30 13.8L30.8 14.8", "R", { w: .8 }),
+  star(18.6, 10, 1.6, "R"), star(41.4, 10, 1.6, "B"),
+];
+const spiral = (cx, cy, r0, turns, ph = 0) => curve((t) => { const a = ph + t * turns * 2 * Math.PI; return [cx + r0 * (1 - t * .85) * Math.cos(a), cy + r0 * (1 - t * .85) * Math.sin(a)]; }, 0, 1, 48);
+const CHAMELEON = [
+  // A chameleon gripping a branch, tail curled; its tongue shoots out to the fly when the 2 lands.
+  ...branch(),
+  ...ol(spiral(18.2, 34.4, 3.4, 1.3), "G", 2),
+  ...ol("M35.4 34.4L36 40.6M24.8 35.4L24.2 42.6", "G", 1.8), ...[[35.2, 41.2], [36.8, 40.8], [23.4, 43], [25, 42.8]].map(([x, y]) => C(x, y, .8, "G")),
+  P("M20.8 33.6C20.6 27.4 24.6 22.6 30.4 22.2C34.8 21.9 38 24.2 39 27.6L38.6 32.4C36.4 35.4 32.4 36.8 27.6 36.8C24.4 36.8 22 35.6 20.8 33.6Z", "G"),
+  L("M23.6 26.2L24.6 24.6L25.8 25.4L26.8 23.6L28 24.6L29.2 22.8L30.4 23.8L31.6 22.6L32.8 23.6L34 22.8L35 24", "Gd", { w: .8 }),
+  L("M23.8 31.6Q30 28.6 37.6 30", "Y", { w: 1.1 }),
+  P("M37.2 24.8C38.4 21 41.6 19.6 44 21.4L45.2 27.4C45.4 30 43.8 31.8 41.6 32C39.6 32.2 38 31 37.4 29.4Z", "G"),
+  C(41.2, 26.2, 2.2, "Gl"), C(41.8, 26, .8, "K", { bare: true }), L("M41.6 30.4L45 29.6", "Gd", { w: .7 }),
+  grp("fx2 fx2-full", [grp("shoot", [...ol("M44.8 29.8C44.8 24 43 18.6 41.8 14", "Pk", 1.2), C(41.8, 13.8, 1.5, "Pk")])]),
+  E(41.6, 11.2, 1.1, .8, "K"), E(40.4, 10.2, 1, .6, "Lb", { tf: "rotate(-30 40.4 10.2)" }), E(42.8, 10.2, 1, .6, "Lb", { tf: "rotate(30 42.8 10.2)" }),
+  star(18.4, 12, 1.6, "R"), star(30, 10.4, 1.3, "B"),
+];
+
+// ==== Places ====
+// ♠ Mountains
+const MATTERHORN = [
+  // The Matterhorn's crooked horn over green foothills; the Swiss flag in the middle.
+  ...shade("M17.6 31.4L25.4 18.4L28.6 10L31.8 6.6L33.4 10.4L36 17.6L43.6 30.8Z", "Sd", "M31.8 6.6L33.4 10.4L36 17.6L43.6 30.8H35.4L32.4 18.4Z", "Ash"),
+  P("M28.6 10L31.8 6.6L33.4 10.4L34.4 13.2L32.6 12.2L31 14.4L29.6 12.4L27.6 13.6Z", "W"), L("M26 17.4L27.2 19.6M29.6 16.4L29.4 19.2", "W", { w: .8 }),
+  P("M14.4 34.6L18.4 30.4L22 32L26.4 29.2L30 31.4L34.4 28.4L38.6 31L42.2 29.4L45.6 34.6Z", "G"),
+  ...cloud(19.6, 13.4, .9),
+  P(rr(30, 42, 9.4, 9.4, DIAG), "R", FRONT), P(rr(30, 42, 6, 1.9, DIAG), "W", { at: "front", bare: true }), P(rr(30, 42, 1.9, 6, DIAG), "W", { at: "front", bare: true }),
+  star(41.4, 9.4, 1.5, "Y"),
+];
+const FUJI = [
+  // Mount Fuji's snowy cone, cherry blossom in the corner; the rising sun in the middle.
+  ...shade("M14.4 34.4C19.6 30.6 23.6 22.6 26.6 13.6Q30 12.6 33.4 13.6C36.4 22.6 40.4 30.6 45.6 34.4Z", "Pd", "M33.4 13.6C36.4 22.6 40.4 30.6 45.6 34.4H36.6C35.4 28 33.8 21 31.6 13.2Z", "N"),
+  P("M26.6 13.6Q30 12.6 33.4 13.6L35.4 19.2L33.8 18.2L32.4 20.6L30.8 18.4L29.2 20.8L27.6 18.4L26 19.6L24.6 18.8Z", "W"),
+  L("M14.6 7.4Q19 9 21.4 13.4M18.4 8.6L19.6 5.8", "Br", { w: 1 }), ...[[16.4, 8.6], [19.6, 5.4], [21.4, 12.6], [19.4, 11.2]].map(([x, y]) => C(x, y, 1.2, "Pk")),
+  C(30, 42, 7.4, "R", FRONT), L(circ(30, 42, 5.6), "W", { at: "front", w: .8 }),
+  star(41.4, 9.4, 1.5, "Y"), star(38.6, 26.6, 1.1, "W"),
+];
+const EVEREST = [
+  // Everest's snowy summit with a climber's flag; prayer flags strung along the diagonal.
+  ...shade("M14.4 34L19 25.4L22.6 27.6L28.4 14.6L31 9L33.6 13.6L36.4 12L40.6 20L42.4 19L45.6 34Z", "Sd", "M31 9L33.6 13.6L36.4 12L40.6 20L42.4 19L45.6 34H34.6L32.4 20Z", "Ash"),
+  P("M26.6 18.6L28.4 14.6L31 9L33.6 13.6L36.4 12L38.6 16.2L37 15.4L35.4 17.6L33.6 15.8L32 18.4L30.4 16.4L28.6 19Z", "W"),
+  L("M31 9V4.4", "K", { w: .8 }), P("M31 4.4L34.6 5.6L31 6.8Z", "R"), L("M34 10.4L39.6 9.4M35.4 12.4L41.4 12.2", "W", { w: .8 }),
+  L(path(along(-16), along(16)), "Tk", { at: "front", w: .7 }),
+  ...[-14, -10.5, -7, -3.5, 0, 3.5, 7, 10.5, 14].map((t, i) => P(rr(...along(t), 2.6, 2.6, DIAG), ["B", "W", "R", "G", "Y", "G", "R", "W", "B"][i], FRONT)),
+  star(19.4, 12, 1.5, "Y"),
+];
+const KILI = [
+  // Kilimanjaro's flat snowy top over acacia trees; a ring of cloud round its foot in the middle.
+  C(40.4, 10.2, 3, "Y"),
+  ...shade("M14.4 33.6L22.4 19L25.4 15.6H34.6L37.6 19L45.6 33.6Z", "T", "M34.6 15.6L37.6 19L45.6 33.6H38L33.6 19Z", "Tk"),
+  P("M25.4 15.6H34.6L37.2 18.6L35.2 18L33.4 19.6L31.4 18.2L29.6 19.8L27.6 18.2L25.6 19.4L22.8 18.6Z", "W"),
+  ...[[18.6, 31.8, 1], [41.4, 32.4, .8]].flatMap(([x, y, s]) => [L(`M${x} ${y}V${r2(y - 5 * s)}M${x} ${r2(y - 3 * s)}L${r2(x - 1.6 * s)} ${r2(y - 5.2 * s)}M${x} ${r2(y - 3.4 * s)}L${r2(x + 1.6 * s)} ${r2(y - 5.4 * s)}`, "Br", { w: .9 }), E(x, r2(y - 5.6 * s), r2(3.8 * s), r2(1.3 * s), "Gd")]),
+  ...sil(Array.from({ length: 12 }, (_, i) => { const a = i * 30, x = 30 + 12.4 * Math.cos(a * Math.PI / 180), y = 42 + 4.4 * Math.sin(a * Math.PI / 180); return circ(r2(x), r2(y), 2.6); }), "W", { at: "front", tf: `rotate(${DIAG} 30 42)` }),
+  star(19.4, 10, 1.4, "R"),
+];
+const VESUVIUS = [
+  // Vesuvius erupting: smoke billows and lava bombs fly when the 2 lands; lava flows along the diagonal.
+  P(band(wavy, 5), "R", FRONT), L(offLine(wavy, 0, -15, 15, 40), "O", { at: "front", w: 1.6 }), L(offLine(wavy, 0, -12, 12, 30), "Y", { at: "front", w: .7 }),
+  ...shade("M14.4 34.4L24.2 18.4C25.4 17.2 26.6 16.6 27.6 17.4L29 18.6L31.2 17.2C32.6 16.4 34.2 16.8 35.2 18L45.6 34.4Z", "Br", "M35.2 18L45.6 34.4H37.4L32.8 19.4Z", "Md"),
+  L("M28.6 18.8L27.4 24.4L28.4 28M31.8 18.4L33.4 23.6", "O", { w: 1.2 }),
+  grp("fx2 fx2-full", [grp("puff", [...cloud(30, 11.6, 1.5, "S"), ...cloud(26.6, 7.4, 1, "S"), ...cloud(34, 6.4, .9, "S")]),
+    ...[[22.6, 10.6, 1.1], [38.6, 12.4, 1], [20.4, 17.4, .8], [40.6, 18.6, .8]].map(([x, y, r], i) => grp("spill", [C(x, y, r, "O")], { st: `--dx:${r2(30 - x)}px;--dy:${r2(17.4 - y)}px;--d:${i * 110}ms` }))]),
+  star(18.4, 26.6, 1.4, "Y"),
+];
+
+// ♣ Rivers
+const MISSISSIPPI = [
+  // A paddle steamer puffing down the Mississippi.
+  ...RIVER(),
+  ...cloud(23.4, 8.8, 1, "S"), ...cloud(33.4, 7.4, 1.1, "S"),
+  P("M22.4 12.6H24.4V23.6H22.4Z", "K"), P("M32.4 11.6H34.4V23.6H32.4Z", "K"), P("M21.6 12.6L22.4 13.8H24.4L25.2 12.6Z", "Y"), P("M31.6 11.6L32.4 12.8H34.4L35.2 11.6Z", "Y"),
+  C(17.2, 28.6, 4.4, "R"), L(LN(17.2, 28.6, 7.4, 0) + LN(17.2, 28.6, 7.4, 60) + LN(17.2, 28.6, 7.4, 120), "W", { w: .8 }),
+  P("M19 31.6H42.4L40.2 34.6H21Z", "W"), L("M20.6 33.2H41", "R", { w: .9 }),
+  P("M20 27.2H40V31.6H20Z", "W"), L("M22 28V31M24.6 28V31M27.2 28V31M29.8 28V31M32.4 28V31M35 28V31M37.6 28V31", "K", { w: .7 }),
+  P("M21.6 23.6H36.4V27.2H21.6Z", "W"), L("M21.6 24.8H36.4", "R", { w: .9 }),
+  P("M27 20.4H31V23.6H27Z", "W"), P("M26.4 20.4H31.6L31 19.4H27Z", "R"),
+  star(41.6, 15.6, 1.5, "Y"),
+];
+const NILE = [
+  // The pyramids and a palm by the Nile, under the sun.
+  ...RIVER(),
+  C(40.6, 9.4, 3, "Y"),
+  ...shade("M32.4 31.4L38.4 21.8L44.4 31.4Z", "Tl", "M38.4 21.8L44.4 31.4H39.6Z", "T"),
+  ...shade("M18 31.4L28.4 13.6L38.8 31.4Z", "Tl", "M28.4 13.6L38.8 31.4H31Z", "T"),
+  L("M22.2 24.2H31.6M20 28H32.8M24.6 20.4H30", "T", { w: .7 }),
+  P("M14.6 31.4H45.4V33.6H14.6Z", "Cr"),
+  P(tube(bez([17.2, 31.6], [17.6, 26], [16.4, 22], [18.4, 18.2]), (t) => 1.8 - .6 * t), "Br"),
+  ...[[13.6, 19.4], [15.4, 15], [21.6, 15.2], [23, 19.6]].map(([x, y]) => P(leaf(18.4, 18.2, x, y, 1.3), "G")),
+  star(23.4, 8.6, 1.4, "R"),
+];
+// A leaping dolphin's spine, tail to beak.
+const DOLPHIN = bez([19.4, 33.6], [22.4, 21.4], [35.4, 17.6], [42.6, 29.6]);
+const AMAZON = [
+  // A pink river dolphin leaps from the Amazon under the jungle canopy.
+  ...RIVER("Tl"),
+  ...[[14.4, 4.6, 24.4, 12.6, 3], [46, 6, 36.4, 14, 3], [22.4, 3, 30.6, 10.4, 2.4], [16, 14.6, 21.4, 21.6, 1.8], [44.6, 17, 39.6, 22.4, 1.6]].flatMap(([x0, y0, x1, y1, w]) => [P(leaf(x0, y0, x1, y1, w), "G"), L(veins(x0, y0, x1, y1, w), "Gd")]),
+  ...[[19.4, 33.6, 15.6, 31.4], [19.4, 33.6, 17.6, 36.8]].map(([x0, y0, x1, y1]) => P(leaf(x0, y0, x1, y1, 1.3), "Pk")),
+  P(tube(DOLPHIN, (t) => 1.1 + 4.6 * Math.sin(Math.PI * t) ** .6), "Pk"),
+  P(leaf(...DOLPHIN(.42).map(r2), 27.4, 17.2, 1.2), "Pk"), P(leaf(...DOLPHIN(.66).map(r2), 37.2, 29.4, 1), "Pk"),
+  C(...DOLPHIN(.84).map(r2), .5, "K", { bare: true }),
+  ...[[18.2, 37.4, .8], [16.6, 35, .6], [21.4, 38.4, .6]].map(([x, y, r]) => C(x, y, r, "W")),
+  star(41.6, 34.4, 1.3, "Y"),
+];
+const STRATA = [["M14.4 14.6H45.6V19.4L41.4 19.8L39.6 21.4H20.4L18.6 19.8L14.4 19.4Z", "Rl"], ["M14.4 19.4L18.6 19.8L20.4 21.4H39.6L41.4 19.8L45.6 19.4V25L41.6 25.6L40 27.4H20L18.4 25.6L14.4 25Z", "O"],
+  ["M14.4 25L18.4 25.6L20 27.4H40L41.6 25.6L45.6 25V30.6L40.6 31.4L38.4 33.2H21.6L19.4 31.4L14.4 30.6Z", "Am"], ["M14.4 30.6L19.4 31.4L21.6 33.2H38.4L40.6 31.4L45.6 30.6V36.4H14.4Z", "Tk"]];
+const COLORADO = [
+  // The Grand Canyon's layered walls stepping down on both sides to the Colorado River.
+  C(40.6, 8.4, 2.6, "Y"), ...cloud(21.4, 9.4, .9),
+  ...STRATA.map(([d, k]) => P(d, k)),
+  L("M17.4 17H22.4M36 16.6H42M17.2 23H23M38 22.6H43.4M18.6 28.4H24.6M35.4 28.6H41.6", "Tk", { w: .7 }),
+  ...RIVER("Pb", 4.6),
+  star(30, 9.6, 1.3, "R"),
+];
+const NIAGARA = [
+  // Niagara Falls pouring toward the middle; the mist billows and a rainbow shines when the 2 lands.
+  P("M14.4 9.4H45.6V15H14.4Z", "Pb"), L("M17 11.6H22M27.4 12.6H33M38 11.4H43", "W", { w: .8 }),
+  P("M14.4 14.6H45.6V20.4C40 18.8 35 18.4 30 18.4C25 18.4 20 18.8 14.4 20.4Z", "G"),
+  P("M14.4 20.4C20 18.8 25 18.4 30 18.4C35 18.4 40 18.8 45.6 20.4V34.4C40 35.6 35 36 30 36C25 36 20 35.6 14.4 34.4Z", "Pb"),
+  L("M17.6 21.4V33M21.4 20.6V34M25.4 20V34.6M29.4 19.8V35M33.4 20V34.8M37.4 20.4V34.4M41.4 20.8V33.6", "W", { w: .9 }),
+  grp("fx2 fx2-full", [grp("pop", [-120, -100, -80, -60].map((_, i) => L(`M${r2(30 - 12 + i * 1.4)} 33A${r2(12 - i * 1.4)} ${r2(12 - i * 1.4)} 0 0 1 ${r2(30 + 12 - i * 1.4)} 33`, ["R", "Y", "G", "B"][i], { w: 1.2 })))]),
+  grp("fx2 fx2-full", [grp("puff", sil(Array.from({ length: 9 }, (_, i) => circ(...off(-16 + i * 4, r2(1.4 * Math.sin((-16 + i * 4) * Math.PI / 8))), 3.2)), "W"))], FRONT),
+  star(41.6, 6.6, 1.2, "Y"),
+];
+
+// ♦ Islands
+const MOAI = [P("M-3 0V-9.6C-3-12.4-2-13.6 0-13.6C2-13.6 3-12.4 3-9.6V0Z", "Ash"), P("M-2.6-9.6H2.6V-8.2H-2.6Z", "Dg", { bare: true }),
+  P("M-.7-8.2L-1.3-4.2H1.3L.7-8.2Z", "Sd"), L("M-1.4-2.6H1.4M-3-9V-4.4M3-9V-4.4", "Dg", { w: .7 })];
+const EASTER = [
+  // Moai standing on Easter Island's grass, the sea round it.
+  ...SEA(),
+  P("M14.6 34.6C17.6 30.4 23.6 28.8 30 28.8C36.4 28.8 42.4 30.4 45.4 34.6Z", "G"),
+  ...place(MOAI, "translate(22.2 31.4) scale(.92)"), ...place(MOAI, "translate(37.8 31.4) scale(.92)"), ...place(MOAI, "translate(30 30.2) scale(1.2)"),
+  E(30, 13.2, 3, 1.4, "Rl"), ...cloud(20.4, 10.4, .9), star(41.4, 10.4, 1.5, "Y"),
+];
+const SANTORINI = [
+  // Santorini's white houses and blue domes on the cliff over the sea.
+  ...SEA("Pd"),
+  P("M14.4 35L16 24.6L20.4 21.6L26 22.4L30.4 19.4L36 20.6L41.4 18L45.6 21V35Z", "T"), L("M17.4 28.6L21 27.4M36.4 27.6L41 26.4M24 31.4L27.4 30.6", "Tk", { w: .8 }),
+  ...[[18.6, 21.4, 3.8, 3.6], [22.8, 22.2, 3.4, 4], [36.4, 18.8, 3.6, 3.4], [40.4, 17.8, 3.4, 3.6], [26.4, 21, 3, 3.2]].flatMap(([x, y, w, h]) => [P(rr(x, y, w, h), "W"), P(rr(x, r2(y + .4), .9, 1.4), "B", { bare: true })]),
+  P(rr(30.8, 18.2, 4.6, 4.4), "W"), P("M28.4 16A2.4 2.4 0 0 1 33.2 16Z", "B"), L("M30.8 13.6V11.4M30 12.2H31.6", "K", { w: .7 }),
+  C(40.6, 9.4, 2.6, "Y"), star(19.4, 11.4, 1.4, "R"),
+];
+const HAWAII = [
+  // A surfer riding the curl of a big Hawaiian wave; a hibiscus in the middle.
+  P("M14.4 34.6C14.4 22 22 13.4 32 13.4C38.4 13.4 42.4 17.4 42.4 21.8C42.4 25 40.2 26.8 37.6 26.8C35.8 26.8 34.6 25.6 34.8 24C35 22.6 36.4 22 37.4 22.8C37 19.6 34.6 17.6 31.4 17.8C25 18.2 21 25 21 34.6Z", "Pd"),
+  L("M17.6 30.4C17.6 22.6 23 16.4 31 15.8", "Pb", { w: 1.2 }), L("M24.6 14.8C28 13.4 33.6 13 37.6 15.4", "W", { w: 1.2 }),
+  P(rr(30.4, 30.2, 10, 1.8, -14), "Y"),
+  ...fig([31.6, 19.4], [[31.2, 22.8], [30.4, 26.6]], [[[30.4, 26.6], [33.4, 27.4], [33.4, 29.4]], [[31.2, 22.8], [35, 21.8], [37.6, 23]]], [[[30.4, 26.6], [27.4, 27.4], [27.2, 30.6]], [[31.2, 22.8], [27.4, 21.4], [24.8, 22.6]]], { hr: 2, w: 1.8 }),
+  ...flower(6, 4.4, 3.6, 2.3, "R", "Y"),
+  star(41.4, 9.4, 1.6, "Y"), star(19.6, 11.6, 1.3, "R"),
+];
+const BAOBAB = [P("M-2.6 0C-3.2-5-2.6-10-1.6-13H1.6C2.6-10 3.2-5 2.6 0Z", "T"), L("M-1.4-12.8L-3.4-15.6M0-12.8V-16.4M1.4-12.8L3.4-15.4", "Tk", { w: 1 }),
+  E(-3.6, -16.2, 2, 1, "Gd"), E(0, -17, 2.2, 1.1, "Gd"), E(3.6, -16, 2, 1, "Gd")];
+const MADAGASCAR = [
+  // Baobabs on Madagascar at sunset; the setting sun in the middle.
+  C(30, 42, 8.2, "O", FRONT), ...[-3.8, 3.8].map((s) => P(rr(...off(0, s), 15, 1.3, DIAG), "Rl", { at: "front", bare: true })), L(circ(30, 42, 8.2), "K", { at: "front", w: SW }),
+  P("M14.4 33.4C20 31.8 40 31.8 45.6 33.4V35.4H14.4Z", "Tk"),
+  ...place(BAOBAB, "translate(21.6 33.4)"), ...place(BAOBAB, "translate(38.6 33.4) scale(.95)"), ...place(BAOBAB, "translate(30 32.8) scale(1.3)"),
+  star(19, 10.6, 1.5, "Y"), star(41, 10.6, 1.5, "Y"),
+];
+const BERMUDA = [
+  // A ship and a plane inside the Bermuda Triangle; the whirlpool in the middle spins when the 2 lands.
+  L("M14.8 35.6H45.2L30 9.4Z", "Mr", { w: 1, dash: "2 1.6" }),
+  P("M19.4 30.6H27L25.6 33H20.8Z", "Br", { tf: "rotate(-14 23 31)" }), P("M23 30.4V24.4L26.6 29.8Z", "W", { tf: "rotate(-14 23 31)" }),
+  P("M34.4 17.6L41.6 15.8L42 16.6L35 19Z", "W"), P("M38 16.8L36.4 13.6H37.6L40.2 16.4ZM37.4 18L37.4 20.6H38.4L39.6 17.4Z", "W"),
+  grp("fx2 fx2-full", [grp("whirl", [C(30, 42, 9, "Pd"), L(spiral(30, 42, 8.2, 1.4), "W", { w: 1.1 }), L(spiral(30, 42, 8.2, 1.4, Math.PI), "W", { w: 1.1 }), C(30, 42, 1.2, "N")])], FRONT),
+  star(18.4, 12.6, 1.5, "Y"),
+];
+
+// ♥ Cities
+const NEWYORK = [
+  // The Statue of Liberty against the skyline; a taxi's checker stripe along the diagonal.
+  ...[[16.6, 26, 3.6, 18], [20.2, 22, 3, 26], [40.2, 24, 3.6, 22], [43.4, 28, 3, 14]].map(([x, y, w, h]) => P(rr(x, r2(y + h / 2 - 1), w, h), "Pb")),
+  P("M38.4 14.6H42V35H38.4Z", "Pb"), P("M39.4 14.6L40.2 9H40.6L41.2 14.6Z", "Pb"), L("M40.4 9V6", "K", { w: .7 }),
+  P("M24.6 35H35.4L34.4 30.4H25.6Z", "Cr"),
+  P("M25.8 30.4L27 20.4C27.4 18.8 32.6 18.8 33 20.4L34.2 30.4Z", "Tq"),
+  ...ol("M28 15.4L26.8 13.6M30 14.6V12.4M32 15.4L33.2 13.6M27.4 16.6L25.6 16M32.6 16.6L34.4 16", "Tq", .8),
+  C(30, 17.2, 2.2, "Tq"), ...ol("M32.4 20.2L35.4 11.4", "Tq", 1.8), P(rr(35.6, 10.6, 1.4, 1.8, 18), "Y"),
+  P("M35.8 9.6C34.8 8.2 35.2 6.6 36 5.4C37 6.8 37.4 8.4 35.8 9.6Z", "O"),
+  P(rr(26.4, 23.4, 2.4, 3.8, -10), "Tq"),
+  P(rr(30, 42, 21, 5.6, DIAG), "Y", FRONT),
+  ...Array.from({ length: 8 }, (_, i) => [0, 1].filter((j) => (i + j) % 2 === 0).map((j) => P(rr(...off(-7.35 + i * 2.1, j ? 1.2 : -1.2), 2.1, 2.4, DIAG), "K", { at: "front", bare: true }))).flat(),
+];
+const LONDON = [
+  // Big Ben and Parliament; a Union Jack roundel in the middle.
+  P("M14.8 35V25.6H26.6V35Z", "Tl"), L("M17 27.4V33.4M19.6 27.4V33.4M22.2 27.4V33.4M24.6 27.4V33.4", "Am", { w: .8 }), P("M14.8 25.6L15.8 23.4L16.8 25.6M21.2 25.6L22.2 23.4L23.2 25.6Z", "Tl"),
+  P("M26.6 35V16.4H33.4V35Z", "Tl"), L("M28.4 18V33.4M31.6 18V33.4", "Am", { w: .8 }),
+  P("M25.8 16.4V10.6H34.2V16.4Z", "Tl"), C(30, 13.5, 2.4, "W"), L("M30 13.5V11.8M30 13.5L31.2 14.2", "K", { w: .7 }),
+  P("M26.6 10.6L27.4 8H32.6L33.4 10.6Z", "Tl"), P("M27.4 8L30 1.8L32.6 8Z", "Dg"),
+  ...cloud(40.4, 13.4, 1.1), ...cloud(19.4, 11.4, .8),
+  C(30, 42, 6.8, "N", FRONT), L(LN(30, 42, 10.4, 45) + LN(30, 42, 10.4, 135), "W", { at: "front", w: 2.2 }), L(LN(30, 42, 11.4, 45) + LN(30, 42, 11.4, 135), "R", { at: "front", w: .8 }),
+  L("M24.8 42H35.2M30 36.8V47.2", "W", { at: "front", w: 3.2 }), L("M25.4 42H34.6M30 37.4V46.6", "R", { at: "front", w: 1.6 }), L(circ(30, 42, 6.8), "K", { at: "front", w: SW }),
+];
+// An arch h tall standing on (x,yb); the Colosseum's tier lines bow down toward its sides (it is an oval seen from
+// the side).
+const ARCH = (x, yb, h, r = .95) => `M${r2(x - r)} ${r2(yb)}V${r2(yb - h + r)}A${r} ${r} 0 0 1 ${r2(x + r)} ${r2(yb - h + r)}V${r2(yb)}Z`;
+const bow = (x, y0, dy) => y0 + ((x - 30) / 15.4) ** 2 * dy;
+const ROME = [
+  // The Colosseum, its broken top tier; a golden laurel wreath in the middle.
+  P("M14.6 34.4V20.6C20 18 25 16.8 30 16.8C35 16.8 38 17.4 40.6 18.2L41.4 21.4L43.6 21.2L45.4 24V34.4Z", "Cr"),
+  L("M14.6 24.2C20 22 25 21 30 21C35 21 40 22 45.4 24.4M14.6 29.2C20 27.6 25 26.8 30 26.8C35 26.8 40 27.6 45.4 29.4", "Tl", { w: .9 }),
+  P(Array.from({ length: 9 }, (_, i) => { const x = 17 + i * 3.25; return ARCH(x, bow(x, 26.8, 2.4) - .6, 3.6) + ARCH(x, 33.8, 4.2); }).join(""), "Tk", { bare: true }),
+  P(Array.from({ length: 7 }, (_, i) => { const x = 17 + i * 3.25; return rr(x, r2(bow(x, 21, 3.2) - 1.7), 1.3, 1.3); }).join(""), "Tk", { bare: true }),
+  ...Array.from({ length: 14 }, (_, i) => { const a = i * 360 / 14, [x, y] = pt(30, 42, 6.4, a); return P(leaf(x, y, ...pt(30, 42, 6.4, a + 30), 1.1), "Y", FRONT); }),
+  star(19.4, 10.6, 1.5, "R"), star(40.6, 10.6, 1.5, "R"),
+];
+const shell = (x, y, h, flip = 1) => P(`M${x} ${y}C${r2(x + flip * h * .1)} ${r2(y - h * .7)} ${r2(x + flip * h * .45)} ${r2(y - h)} ${r2(x + flip * h * .95)} ${r2(y - h)}C${r2(x + flip * h * .65)} ${r2(y - h * .6)} ${r2(x + flip * h * .72)} ${r2(y - h * .25)} ${r2(x + flip * h * .85)} ${y}Z`, "W");
+const SYDNEY = [
+  // The Sydney Opera House's sails by the harbour bridge; the harbour runs through the middle.
+  ...SEA(),
+  L("M14.6 22.4C17.6 15.6 22.6 13 26.6 13", "Sd", { w: 1.6 }), L("M14.6 25.4H25", "Sd", { w: 1.2 }), L("M17 20.8V25.4M19.6 17.6V25.4M22.2 15.4V25.4", "Sd", { w: .7 }),
+  P("M18.6 35.2H44.4V32H18.6Z", "Cr"),
+  shell(21, 32, 10.4), shell(26.4, 32, 12.4), shell(32.4, 32, 9.4), shell(36.6, 32, 7.4),
+  L("M23.6 29.4Q25 25.4 28.4 23.6M29.6 29.6Q31 24.6 35 22M34.6 29.8Q35.8 26.6 38.6 25", "Sd", { w: .7 }),
+  C(40.6, 11, 2.6, "Y"), star(30.6, 8.4, 1.3, "R"),
+];
+const PARIS = [
+  // The Eiffel Tower over a tricolour cockade; it sparkles when the 2 lands.
+  C(30, 42, 6.4, "B", FRONT), C(30, 42, 4.3, "W", FRONT), C(30, 42, 2.2, "R", FRONT),
+  P("M21.6 35.4C25.2 30 27.4 22 28.4 12.4H31.6C32.6 22 34.8 30 38.4 35.4H34.6C33 32.2 31.4 30.6 30 30.6C28.6 30.6 27 32.2 25.4 35.4Z", "Tk"),
+  L("M24.6 32L27.2 27.8M35.4 32L32.8 27.8M27.6 26.4L28.8 22.4M32.4 26.4L31.2 22.4M28.8 20.4L29.4 15.6M31.2 20.4L30.6 15.6", "Am", { w: .7 }),
+  P(rr(30, 27.4, 11.6, 1.6), "Tk"), P(rr(30, 19.6, 6.6, 1.4), "Tk"), P("M28.6 12.4L29.4 5.4H30.6L31.4 12.4Z", "Tk"), L("M30 5.4V2.4", "K", { w: .7 }),
+  grp("fx2 fx2-full", [[18.6, 14.6, 1.8], [40.6, 12.4, 1.6], [21.4, 24.4, 1.3], [39.4, 24, 1.4], [36.4, 6.4, 1.2], [23.6, 6.6, 1.2]].map(([x, y, r], i) => grp("twinkle", [P(starN(x, y, r * 1.6, r * .45, 4), "Y")], { st: `--d:${i * 120}ms` }))),
+];
+
 const FULL = {
-  substances: {
-    suits: [{ tint: "#e6cd98", mid: "#d4b679" }, { tint: "#c9dcb4", mid: "#abc692" }, { tint: "#ccd7e6", mid: "#abbdd5" }, { tint: "#ddcbea", mid: "#c4acd9" }],
-    cards: {
-      "0:J": { k: .94, art: NATTY }, "0:Q": { k: .94, art: BUSCH }, "0:K": { k: .94, art: COORS }, "0:A": { k: .92, art: SAPPORO }, "0:2": { k: .9, art: COW },
-      "1:J": { k: .94, art: JOINT }, "1:Q": { k: .92, art: PIPE }, "1:K": { k: .94, art: EDIBLE }, "1:A": { k: .92, art: VAPE }, "1:2": { k: .9, art: BONG },
-      "2:J": { k: .94, art: COKE }, "2:Q": { k: .94, art: HEROIN }, "2:K": { k: .94, art: FENT }, "2:A": { k: .92, art: NITROUS }, "2:2": { k: .9, art: ADDY },
-      "3:J": SHROOMS, "3:Q": { k: .94, art: ACID }, "3:K": { k: .92, art: SALVIA }, "3:A": { k: .92, art: AYAHUASCA }, "3:2": { k: .9, art: DMT } },
-  },
   cms: {
     bg: "rings",
     suits: [{ tint: "#d3e5ef", mid: "#b6d4e5" }, { tint: "#d8e4c6", mid: "#bfd3a6" }, { tint: "#edd6c6", mid: "#e0bca6" }, { tint: "#ecd5d8", mid: "#dcb8bd" }],
@@ -672,11 +826,29 @@ const FULL = {
       "2:J": { k: .94, art: HURDLER }, "2:Q": { k: .94, art: RELAY }, "2:K": { k: .94, art: SHOTPUT }, "2:A": { k: .92, art: LONGJUMP }, "2:2": { k: .9, art: JAVELIN },
       "3:J": { k: .94, art: DODGEBALL }, "3:Q": { k: .94, art: CORNHOLE }, "3:K": { k: .94, art: TRIVIA }, "3:A": { k: .92, art: BOWLING }, "3:2": { k: .9, art: INNERTUBE } },
   },
+  animals: {
+    bg: "spots",
+    suits: [{ tint: "#d6e3ee", mid: "#bccfe2" }, { tint: "#eedfc4", mid: "#dcc39a" }, { tint: "#cfe8e4", mid: "#a9d4cd" }, { tint: "#dde6c8", mid: "#c3d2a2" }],
+    cards: {
+      "0:J": { k: .94, art: TOUCAN }, "0:Q": { k: .94, art: PEACOCK }, "0:K": { k: .94, art: EAGLE }, "0:A": { k: .92, art: OWL }, "0:2": { k: .9, art: HUMMINGBIRD },
+      "1:J": { k: .94, art: FOX }, "1:Q": { k: .94, art: PANDA }, "1:K": { k: .94, art: LION }, "1:A": { k: .92, art: ELEPHANT }, "1:2": { k: .9, art: WOLF },
+      "2:J": { k: .94, art: OCTOPUS }, "2:Q": { k: .94, art: JELLYFISH }, "2:K": { k: .94, art: SHARK }, "2:A": { k: .92, art: TURTLE }, "2:2": { k: .9, art: WHALE },
+      "3:J": { k: .94, art: GECKO }, "3:Q": { k: .94, art: TORTOISE }, "3:K": { k: .94, art: CROC }, "3:A": { k: .92, art: COBRA }, "3:2": { k: .9, art: CHAMELEON } },
+  },
+  places: {
+    bg: "contours",
+    suits: [{ tint: "#dfe1e8", mid: "#c7cbd8" }, { tint: "#d2e6e0", mid: "#b2d3c9" }, { tint: "#f0e4c8", mid: "#e2cd9e" }, { tint: "#ecd8d0", mid: "#dbbcb0" }],
+    cards: {
+      "0:J": { k: .94, art: MATTERHORN }, "0:Q": { k: .94, art: FUJI }, "0:K": { k: .94, art: EVEREST }, "0:A": { k: .92, art: KILI }, "0:2": { k: .9, art: VESUVIUS },
+      "1:J": { k: .94, art: MISSISSIPPI }, "1:Q": { k: .94, art: NILE }, "1:K": { k: .94, art: AMAZON }, "1:A": { k: .92, art: COLORADO }, "1:2": { k: .9, art: NIAGARA },
+      "2:J": { k: .94, art: EASTER }, "2:Q": { k: .94, art: SANTORINI }, "2:K": { k: .94, art: HAWAII }, "2:A": { k: .92, art: MADAGASCAR }, "2:2": { k: .9, art: BERMUDA },
+      "3:J": { k: .94, art: NEWYORK }, "3:Q": { k: .94, art: LONDON }, "3:K": { k: .94, art: ROME }, "3:A": { k: .92, art: SYDNEY }, "3:2": { k: .9, art: PARIS } },
+  },
 };
 export const isFullArt = (theme) => Object.hasOwn(FULL, theme);
 
 function shape(sh) {
-  if (sh.t === "g") return `<g class="${sh.cls}"${sh.st ? ` style="${sh.st}"` : ""}>${sh.items.map(shape).join("")}</g>`;
+  if (sh.t === "g") return `<g class="${sh.cls}"${sh.st ? ` style="${sh.st}"` : ""}${sh.tf ? ` transform="${sh.tf}"` : ""}>${sh.items.map(shape).join("")}</g>`;
   const col = COL[sh.k], tf = sh.tf ? ` transform="${sh.tf}"` : "";
   if (sh.t === "l") return `<path d="${sh.d}" fill="none" stroke="${col}" stroke-width="${sh.w ?? LW}" stroke-linecap="round" stroke-linejoin="round"${sh.dash ? ` stroke-dasharray="${sh.dash}"` : ""}${tf}/>`;
   const geo = sh.t === "p" ? `<path d="${sh.d}"` : sh.t === "c" ? `<circle cx="${sh.cx}" cy="${sh.cy}" r="${sh.r}"` : `<ellipse cx="${sh.cx}" cy="${sh.cy}" rx="${sh.rx}" ry="${sh.ry}"`;
@@ -685,12 +857,28 @@ function shape(sh) {
 
 // 16 rays from the centre, so the sunburst looks the same turned round.
 const RAYS = Array.from({ length: 16 }, (_, i) => { const [x0, y0] = pt(30, 42, 60, i * 22.5), [x1, y1] = pt(30, 42, 60, i * 22.5 + 11.25); return `<path d="M30 42L${x0} ${y0}L${x1} ${y1}Z"/>`; }).join("");
+// Contour lines: one wobbly loop (the same turned round) at radii growing by 1.32^½, each line as thick as its loop
+// is big, so scaling them by 1.32² lands each on the fourth one out: on a 2 they ripple outward without a seam.
+const topo = (R) => "M" + Array.from({ length: 64 }, (_, i) => { const a = i * Math.PI / 32, r = R * (1 + .1 * Math.sin(2 * a + .6) + .05 * Math.sin(4 * a + 2.1) + .03 * Math.sin(6 * a + 1));
+  return `${r2(30 + r * Math.cos(a))} ${r2(42 + r * Math.sin(a))}`; }).join("L") + "Z";
+const TOPO = Array.from({ length: 36 }, (_, i) => { const R = 2.4 * 1.32 ** ((26 - i) / 2); return `<path d="${topo(R)}" stroke-width="${r2(R * .04)}"/>`; }).join("");
+// Leopard rosettes: broken rings on a jittered lattice round the centre, each with its twin turned round it.
+const rnd = (n) => { const x = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
+const ROSETTES = (() => { let d = "", dots = "";
+  for (let j = 0; j <= 6; j++) for (let i = -6; i <= 6; i++) { if (j === 0 && i <= 0) continue;
+    const n = j * 13 + i, x = i * 9.6 + j * 4.8 + (rnd(n) - .5) * 3.6, y = j * 8.3 + (rnd(n + 99) - .5) * 3.6;
+    if (Math.hypot(x, y) > 56) continue;
+    for (const s of [1, -1]) { const cx = 30 + s * x, cy = 42 + s * y, r = 1.5 + rnd(n + 7) * .7, a0 = rnd(n + 3) * 360 + (s < 0 ? 180 : 0);
+      for (let k = 0; k < 3; k++) { const [ax, ay] = pt(cx, cy, r, a0 + k * 120), [bx, by] = pt(cx, cy, r, a0 + k * 120 + 82); d += `M${ax} ${ay}A${r2(r)} ${r2(r)} 0 0 1 ${bx} ${by}`; }
+      const [qx, qy] = pt(cx, cy, 4.6, a0 + 60); dots += `M${qx} ${qy}h0`; } }
+  return `<path d="${d}" stroke-width="1.15"/><path d="${dots}" stroke-width="1.5"/>`; })();
 const HOLO = ["#ff9ec7", "#ffe58a", "#9ff5c8", "#9fd2ff", "#d6a8ff"];
 const DEFS = `<defs><clipPath id="ca-card"><rect x=".6" y=".6" width="58.8" height="82.8" rx="5"/></clipPath>` +
   `<radialGradient id="ca-fadeg" cx="30" cy="42" r="52" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></radialGradient>` +
   `<mask id="ca-fade" maskUnits="userSpaceOnUse" x="0" y="0" width="60" height="84"><rect width="60" height="84" fill="url(#ca-fadeg)"/></mask>` +
   `<linearGradient id="ca-holo" x1="0" y1="0" x2="1" y2="1">${[...HOLO, ...HOLO, HOLO[0]].map((c, i) => `<stop offset="${r2(i / 10)}" stop-color="${c}"/>`).join("")}</linearGradient>` +
-  `<linearGradient id="ca-sheen" x1="0" y1="0" x2="1" y2="1"><stop offset=".38" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`;
+  `<linearGradient id="ca-sheen" x1="0" y1="0" x2="1" y2="1"><stop offset=".38" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/></linearGradient>` +
+  `<g id="ca-topo" fill="none">${TOPO}</g><g id="ca-spots" fill="none" stroke-linecap="round">${ROSETTES}</g></defs>`;
 function ensureDefs() {
   if (typeof document === "undefined" || document.getElementById("ca-defs")) return;
   const el = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -704,6 +892,13 @@ function ensureDefs() {
 // Rings: discs growing by 1.32 each step, the suit's two tones in turn, from far past the card's corners down to a
 // speck. Scaling them by 1.32² lands each ring on the next ring but one, so on a 2 they ripple outward without a seam.
 const rings = (S) => Array.from({ length: 20 }, (_, i) => { const k = 13 - i; return `<circle cx="30" cy="42" r="${r2(2.4 * 1.32 ** k)}" fill="${k % 2 ? S.mid : S.tint}"/>`; }).join("");
+// The theme's background, under the fade: rays turn on a 2; rings and contours ripple outward; spots turn.
+const BG = {
+  rays: (S, two) => `<g class="ca-rays${two ? " spin" : ""}" fill="${S.mid}">${RAYS}</g>`,
+  rings: (S, two) => `<g class="ca-rings${two ? " ripple" : ""}">${rings(S)}</g>`,
+  contours: (S, two) => `<g class="ca-rings${two ? " ripple" : ""}"><use href="#ca-topo" stroke="${S.mid}"/></g>`,
+  spots: (S, two) => `<g class="ca-rays${two ? " spin" : ""}"><use href="#ca-spots" stroke="${S.mid}"/></g>`,
+};
 const RANKS = ["J", "Q", "K", "A", "2"];
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const FLIP = `transform="rotate(180 30 42)"`;
@@ -721,7 +916,7 @@ export function fullFace(theme, rank, suit) {
   const title = name ? `<text class="ttl" transform="translate(10.4 79) rotate(-90)" font-size="6.8" letter-spacing=".5" fill="${ink}"${long}>${esc(name)}</text>` : "";
   return `<g class="art art-${theme} full">` +
     `<rect x=".6" y=".6" width="58.8" height="82.8" rx="5" fill="${S.tint}"/>` +
-    `<g clip-path="url(#ca-card)"><g mask="url(#ca-fade)">${t.bg === "rings" ? `<g class="ca-rings${two ? " ripple" : ""}">${rings(S)}</g>` : `<g class="ca-rays${two ? " spin" : ""}" fill="${S.mid}">${RAYS}</g>`}</g>` +
+    `<g clip-path="url(#ca-card)"><g mask="url(#ca-fade)">${BG[t.bg ?? "rays"](S, two)}</g>` +
     `<rect x=".6" y=".6" width="15" height="82.8" fill="${ink}" opacity=".08"/><rect x="44.4" y=".6" width="15" height="82.8" fill="${ink}" opacity=".08"/></g>` +
     `<path d="M16 44.33L44 39.67" stroke="${ink}" stroke-width="1.3" stroke-linecap="round"/>` +
     (e.k ? `<g transform="translate(30 42) scale(${e.k}) translate(-30 -42)">` : "<g>") + `${part("back")}${half}<g ${FLIP}>${half}</g>${part("front")}</g>` +
@@ -747,6 +942,9 @@ export const FULL_CSS = `
 :is(.play.land, .play2) .card .fx2-full .wisp { animation: ca-wisp 1.1s ease-out calc(450ms + var(--d, 0ms) - var(--el, 0ms)) both; }
 :is(.play.land, .play2) .card .fx2-full .steam { transform-origin: 50% 100%; animation: ca-steam 1.2s ease-out calc(950ms - var(--el, 0ms)) both; }
 :is(.play.land, .play2) .card .fx2-full .fly { transform-origin: 50% 50%; animation: ca-fly 1.3s ease-out calc(450ms - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .shoot { transform-origin: 100% 100%; animation: ca-puff .7s cubic-bezier(.3,1.5,.5,1) calc(600ms - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .whirl { transform-origin: 50% 50%; animation: ca-whirl 1.6s cubic-bezier(.2,.7,.4,1) calc(450ms - var(--el, 0ms)) both; }
+:is(.play.land, .play2) .card .fx2-full .twinkle { transform-origin: 50% 50%; animation: ca-twinkle .8s ease-out calc(450ms + var(--d, 0ms) - var(--el, 0ms)) both; }
 @keyframes ca-spin { to { transform: rotate(360deg); } }
 @keyframes ca-rb { from { transform: translate(-28px, -40px); } to { transform: none; } }
 @keyframes ca-sh { 0% { transform: translate(-60px, -84px); } 60%, 100% { transform: translate(60px, 84px); } }
@@ -755,6 +953,8 @@ export const FULL_CSS = `
 @keyframes ca-wisp { 0% { transform: translateY(4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-7px); opacity: 0; } }
 @keyframes ca-steam { 0% { transform: translateY(6px) scale(.2); opacity: 0; } 40% { opacity: 1; } 100% { transform: none; } }
 @keyframes ca-ripple { to { transform: scale(1.7424); } }
+@keyframes ca-whirl { from { transform: rotate(-540deg) scale(.4); } to { transform: none; } }
+@keyframes ca-twinkle { 0% { transform: scale(0) rotate(-90deg); opacity: 0; } 60% { transform: scale(1.5); opacity: 1; } 100% { transform: none; } }
 @keyframes ca-fly { 0% { transform: translate(var(--dx), var(--dy)); opacity: 0; } 10% { opacity: 1; } 35% { transform: none; } 45% { transform: rotate(4deg); } 55% { transform: rotate(-3deg); } 65% { transform: rotate(2deg); } 78% { transform: rotate(-1deg); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .card .ca-rays, .card .ca-rings, .card .ca-holo * { animation: none !important; } }
 `;

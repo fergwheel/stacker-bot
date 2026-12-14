@@ -9,6 +9,7 @@ import { rankOf } from "./ranks.js";
 import { avatarSvg, tableAvatars } from "./avatars.js";
 import { cardBackSvg, cardName, cardSvg, describePlay } from "./cards-svg.js";
 import { helpTip } from "./help.js";
+import { deckOf, themeOf } from "./cosmetics.js";
 export { describePlay };
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -112,12 +113,8 @@ function jitter(seed) {
   return () => { t = (t + 0x6d2b79f5) >>> 0; let x = Math.imul(t ^ (t >>> 15), 1 | t); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 }
 // land: ms since the top play arrived (null: no animation). It slides in from the seat that played it.
-// decks: each seat's card sets (lobby seat.deck): a play is drawn in its player's sets, so everyone sees them.
-// you: your own seat, drawn with your sets as you have them now (they reach the server a moment later).
-// With the "every card in my deck" setting (setDeckView), every play is drawn in your own sets.
-let allMine = false;
-export const setDeckView = (on) => { allMine = !!on; };
-function pileHtml(pile, land, me = 0, n = 4, decks = [], you = null) {
+// deck: the table's deck (lobby.deck, the host's): every card on the pile is drawn in it.
+function pileHtml(pile, land, me = 0, n = 4, deck = {}) {
   return pile.map((p, k) => {
     const top = k === pile.length - 1;
     const r = jitter(p.cards[0] * 31 + k);
@@ -128,7 +125,7 @@ function pileHtml(pile, land, me = 0, n = 4, decks = [], you = null) {
       const [x, y] = flat((p.seat - me + n) % n, n);
       from = `;--fx:${(x - 50).toFixed(1)}cqw;--fy:${(y - 48).toFixed(1)}cqw;--el:${Math.round(land)}ms`;
     }
-    return `<div class="play${top ? " top" : " old"}${from ? " land" : ""}${from && p.fx ? ` fx-${p.fx}` : ""}" style="--dx:${dx.toFixed(1)}px;--dy:${dy.toFixed(1)}px;--rot:${rot.toFixed(1)}deg;z-index:${k}${from}">${cardsHtml(p.cards, { themes: p.seat === you || allMine ? undefined : decks[p.seat] ?? {} })}</div>`;
+    return `<div class="play${top ? " top" : " old"}${from ? " land" : ""}${from && p.fx ? ` fx-${p.fx}` : ""}" style="--dx:${dx.toFixed(1)}px;--dy:${dy.toFixed(1)}px;--rot:${rot.toFixed(1)}deg;z-index:${k}${from}">${cardsHtml(p.cards, { themes: deck })}</div>`;
   }).join("");
 }
 
@@ -520,7 +517,9 @@ export function lobbyHtml({ lobby, seat, agents, models = [], link, pending, fil
   const full = filled === n;
   const [friendsBtn, friendsSheet] = seat !== null && !full ? lobbyFriends(friends, lobby, invited, err, openRow, fsheet) : ["", ""];
   const center = `<div class="center"><div class="code">${esc(lobby.code)}</div><small>${filled} of ${n} seats filled</small></div>`;
-  return `${chips([`${n} players · ${lobby.numDecks} deck${lobby.numDecks > 1 ? "s" : ""} · first to ${lobby.target}`, clockChip(lobby)])}<div class="lobbygrid">
+  // The host's deck is the table's: a chip names it, so everyone knows what they'll be playing with.
+  const deck = themeOf(deckOf(lobby.deck));
+  return `${chips([`${n} players · ${lobby.numDecks} deck${lobby.numDecks > 1 ? "s" : ""} · first to ${lobby.target}`, clockChip(lobby), ...(deck ? [`${esc(deck.name)} cards`] : [])])}<div class="lobbygrid">
 <section class="panel"><div class="sthead"><h2>Your table</h2>${isHost && !lobby.scenario ? `<span class="stwrap"><button type="button" class="gear" data-act="settings" aria-label="Table settings" aria-expanded="${settings}">${GEAR}</button><div class="stpop${settings ? " open" : ""}" data-pop="settings"${settings ? "" : " inert"}>${settingsHtml(lobby, offered.length > 0)}</div></span>` : ""}</div><p>Send this to the group chat:</p>
 <div class="linkrow"><input id="sharelink" readonly value="${esc(link)}" class="link" aria-label="Share link" onfocus="this.select()"><button type="button" data-act="copy" class="btn ghost">Copy</button><button type="button" data-act="share" class="btn ghost">Text</button></div>
 <p class="aside">${!isHost ? "Waiting for the host to deal." : offered.length > 0 ? "Pick a bot for any open chair, or wait for someone to join." : `Bots for ${n}-player tables are coming soon. For now, fill every chair with people.`}</p>
@@ -593,7 +592,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     return [0, 1, 2].map((k) => `<span class="fly" style="--tx:${(x - 50).toFixed(1)}cqw;--ty:${(y - 50).toFixed(1)}cqw;--d:${(k * n + i) * 40}ms">${cardBackSvg()}</span>`).join("");
   }).join("");
   const deck = dealt === null ? "" : `<div class="deck" style="${el}" aria-hidden="true">${cardBackSvg()}${cardBackSvg()}${cardBackSvg()}${flies}</div>`;
-  const center = `${messHtml(seedOf(lobby.code), 11)}${deck}<div class="pile">${milkHtml(milk, me, n)}${pileHtml(plays, land, me, n, lobby.seats.map((s) => s.deck), you)}</div>`;
+  const center = `${messHtml(seedOf(lobby.code), 11)}${deck}<div class="pile">${milkHtml(milk, me, n)}${pileHtml(plays, land, me, n, lobby.deck ?? {})}</div>`;
 
   const hist = st.history.slice(-history);
   const start = st.history.length - hist.length;
@@ -601,10 +600,10 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   // Newest first. The newest row slides in while its play lands.
   const log = hist.map((h, k) => `<li value="${start + k + 1}" class="${[k === hist.length - 1 && "cur", k === hist.length - 1 && land !== null && "fresh", starts.has(start + k) && "newround"].filter(Boolean).join(" ")}"${k === hist.length - 1 && land !== null ? ` style="--el:${Math.round(land)}ms"` : ""}><span>${esc(name(h.seat))}</span>${h.action === "pass" ? "<em>pass</em>" : `<span class="mini">${cardsHtml(h.action, { small: true })}</span>`}</li>`).reverse().join("");
 
-  // Watching, cards are for looking at: no data-card, so nothing selects them. A hand is drawn in its owner's card sets.
-  const themes = me === you || allMine ? undefined : lobby.seats[me]?.deck ?? {};
+  // Watching, cards are for looking at: no data-card, so nothing selects them. Every hand is drawn in the table's deck.
+  const themes = lobby.deck ?? {};
   const button = (id) => watch ? `<span class="cbtn${gs.has(id) ? " gs" : ""}" style="--i:${myHand.indexOf(id)}" role="img" aria-label="${cardName(id)}">${cardSvg(id, { themes })}</span>`
-    : `<button type="button" class="cbtn${gs.has(id) ? " gs" : ""}" style="--i:${myHand.indexOf(id)}" data-card="${id}" aria-pressed="${selected.has(id)}" aria-label="${cardName(id)}">${cardSvg(id, { selected: selected.has(id) })}</button>`;
+    : `<button type="button" class="cbtn${gs.has(id) ? " gs" : ""}" style="--i:${myHand.indexOf(id)}" data-card="${id}" aria-pressed="${selected.has(id)}" aria-label="${cardName(id)}">${cardSvg(id, { selected: selected.has(id), themes })}</button>`;
   // Big hands split into two overlapping rows on narrow screens (CSS keeps one row when there is room).
   const half = myHand.length >= 14 ? Math.ceil(myHand.length / 2) : myHand.length;
   const rows = [myHand.slice(0, half), myHand.slice(half)].filter((r) => r.length);

@@ -1,5 +1,5 @@
-/* Locker (#locker, locker.js): avatar builder, skins, face cards, scenes, emotes, crates and card packs; the crate,
-   card pack, look and pass overlays; the crate/XP note; rank frames on faces. */
+/* Locker (#locker, locker.js): avatar builder, skins, decks, scenes, emotes and crates; the crate, look and pass
+   overlays; the crate/XP note; rank frames on faces. */
 :root { --r-free: #6d6a70; --r-common: #9aa4b1; --r-rare: #4b7bff; --r-epic: #9b5cff; --r-legendary: #e4ae39; }
 .r-free { --rc: var(--r-free); } .r-common { --rc: var(--r-common); } .r-rare { --rc: var(--r-rare); } .r-epic { --rc: var(--r-epic); } .r-legendary { --rc: var(--r-legendary); }
 
@@ -21,7 +21,6 @@
 .lkslots { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .lkslots button { min-height: 36px; padding: .3rem .75rem; border-radius: 999px; border: 2px solid var(--field-line); background: var(--field); color: var(--mute); cursor: pointer; font: 600 .85rem inherit; }
 .lkslots button[aria-pressed="true"] { color: #fff; background: var(--door); border-color: var(--door-hi); }
-.lkslots button.redsuit[aria-pressed="false"] { color: #e07a70; }
 
 .lkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; margin-bottom: 14px; }
 .lkgrid.small { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
@@ -39,7 +38,7 @@
 .lkname { font-size: .74rem; line-height: 1.15; text-align: center; }
 .lklock { position: absolute; top: 4px; right: 5px; font-size: .75rem; opacity: .85; }
 
-/* Cards: themes with their progress, then one suit's J Q K A 2 as slots, then the chosen slot's options. */
+/* Decks: every deck with how many of its suits you hold, then the one picked, suit by suit. */
 .lkempty { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 12px 14px; margin-bottom: 14px; border-radius: 8px;
   background: rgba(220, 164, 87, .08); box-shadow: inset 0 0 0 2px rgba(220, 164, 87, .35); }
 .lkempty p { margin: 0; flex: 1 1 14rem; }
@@ -48,6 +47,10 @@
 .lktheme { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 10px 6px 8px; border-radius: 8px; text-align: center;
   background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); }
 .lktheme.worn { box-shadow: inset 0 0 0 2px var(--amber); }
+.lktheme.viewing:not(.worn) { box-shadow: inset 0 0 0 2px var(--field-line), 0 0 0 2px rgba(220, 164, 87, .35); }
+.lkthview { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 50%; }
+.lkthview:hover .lkring { transform: scale(1.05); }
+.lkring { transition: transform .12s; }
 .lkring { position: relative; display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 3px; }
 .lkring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .lkring circle { fill: none; stroke-width: 3.4; }
@@ -63,7 +66,6 @@
 .lktheme .lkpct { margin-bottom: 6px; }
 .lkinuse { display: grid; place-items: center; font: 800 .8rem var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
 
-.lksuits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .lkranks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 2px 0 16px; }
 .lkrank { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 8px 4px 6px; cursor: pointer; color: var(--mute); font: inherit;
   background: var(--field); border: 2px solid var(--field-line); border-bottom: 4px solid var(--rc); border-radius: 8px; transition: transform .12s, border-color .12s; }
@@ -72,31 +74,25 @@
 .lkrank .card { width: min(100%, 76px); filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .4)); }
 .lkrank .lkname { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the suit as worn: a preview, not a button */
-.lkpickhead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 8px; }
-.lkpickhead b { font: 800 1.2rem/1 var(--display); text-transform: uppercase; letter-spacing: .05em; }
 .lkrar { font-size: .66rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rc); }
-.lkpickhead .lkrar { padding: .15rem .55rem; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--rc); }
-.lkgrid.lkpick { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
-.lkpick .lkic { height: 78px; }
-.lkpick .lkic .card { --cw: 54px; }
-.lktile .lkname small { display: block; color: var(--mute); font-size: .68rem; }
-.lksoon { position: absolute; top: 4px; left: 5px; padding: .05rem .4rem; border-radius: 999px; font-size: .6rem; background: rgba(0, 0, 0, .45); color: var(--mute); }
 
 .lkcrate { display: flex; gap: 16px; align-items: center; padding: 12px; margin-bottom: 12px; border-radius: 8px; background: var(--field); box-shadow: inset 0 0 0 2px var(--field-line); }
 .lkcrate.t-rare { --rc: var(--r-rare); } .lkcrate.t-epic { --rc: var(--r-epic); } .lkcrate.t-legendary { --rc: var(--r-legendary); }
-.lkcrate:not(.t-common, .t-pack) { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rc) 60%, transparent); }
-.lkcrate.t-pack { --rc: var(--r-epic); box-shadow: inset 0 0 0 2px rgba(155, 92, 255, .45); }
-.lkcrate.t-pack .lkbox { width: 56px; margin: 0 14px; }
+.lkcrate:not(.t-common) { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rc) 60%, transparent); }
 .lkcrate.flash { animation: lkflash 1.1s ease-out 2; }
 @keyframes lkflash { 0%, 100% { background-color: var(--field); } 30% { background-color: rgba(220, 164, 87, .24); } }
 .lkfull { color: var(--amber); margin: .2rem 0 0; }
-.pkart .pkshine { animation: pkshine 3.4s ease-in-out infinite; }
-@keyframes pkshine { 0%, 40% { transform: translateX(-70px); } 100% { transform: translateX(180px); } }
-/* Cards tab, one suit: each theme's five cards for it, with Wear once you hold all five. */
+/* Decks tab, the deck picked: one row per suit, its rarity and whether it's yours (or what unlocks it), then its five
+   face cards. A suit you don't hold yet is shown faded. */
 .lksuitrow { margin: 10px 0 14px; }
 .lksuithead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 6px; }
-.lksuithead .aside { margin: 0; }
-.lksuithead .btn, .lksuithead .lkinuse { margin-left: auto; }
+.lksuithead > b { font: 800 1.1rem/1 var(--display); text-transform: uppercase; letter-spacing: .05em; }
+.lksuithead > b.redsuit { color: #e07a70; }
+.lksuithead .lkrar { padding: .15rem .55rem; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--rc); }
+.lksuithead .lklock { position: static; }
+.lksuithead .btn, .lksuithead .lkinuse { width: auto; margin-left: auto; padding-inline: .8rem; }
+.lksuitrow.locked .lkranks { opacity: .55; filter: saturate(.6); }
+.lksuitrow .lkranks { margin-bottom: 4px; }
 .lkbox { flex: none; width: 84px; }
 .lkbox svg { width: 100%; display: block; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .4)); }
 .lkcount { color: var(--mute); }
@@ -112,8 +108,6 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 .sc-rooftop { background-image: url(/skins/rooftop.svg); }
 .lkemote { width: 56px; height: 56px; }
 .lkphrase { display: grid; place-items: center; min-height: 56px; max-width: 76px; padding: 4px 8px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: .75rem; font-weight: 700; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
-.lkcheck { display: flex; gap: 8px; align-items: center; font-size: .85rem; color: var(--mute); cursor: pointer; }
-.lkcheck input { width: 20px; height: 20px; accent-color: var(--amber); }
 .lkbox:is(button) { padding: 0; border: 0; background: none; cursor: pointer; }
 .lkbox:disabled { cursor: default; filter: grayscale(.7) brightness(.7); }
 
@@ -132,7 +126,6 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
   .lkhead { gap: 12px; } .lkstage { width: 96px; height: 96px; } .lkbig { width: 82px; height: 82px; }
   .lktabs { margin: 0 -14px 12px; } .lktabs button { font-size: .9rem; }
   .lkgrid { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
-  .lksuits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lkranks { gap: 5px; } .lkrank { padding: 6px 2px 5px; } .lkrank .lkname { font-size: .66rem; }
 }
 
@@ -262,89 +255,9 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
   animation: cvpop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
 .cratenote[hidden] { display: none; }
 .cratenote .lkbox { width: 48px; }
-.cratenote .lkbox.pk { width: 32px; margin: 0 8px; }
-
-/* Card pack: swipe across the top (--p: how far the rip has got, 0-1), the strip flies off, the cards rise out,
-   the pack falls away, and the cards flip one by one. Phases are classes on .pkstage: torn, rise, spread. */
-.packview { overflow: hidden; }
-.pkbox { position: relative; width: min(540px, 100%); }
-.pkx { position: absolute; top: 6px; right: 8px; z-index: 6; width: 42px; height: 42px; border: 0; border-radius: 50%; background: transparent; color: var(--mute); font-size: 1.7rem; line-height: 1; cursor: pointer; }
-.pkx:hover { color: var(--ink); background: rgba(255, 255, 255, .06); }
-.pksub { min-height: 1.3em; }
-.pkstage { --pkw: min(52vw, 200px); --pw: min(24vw, 112px); position: relative; height: calc(var(--pkw) * 1.5); margin: 26px auto 64px; }
-.pkpack { position: absolute; left: 50%; top: 0; z-index: 2; width: var(--pkw); height: 100%; margin-left: calc(var(--pkw) / -2); }
-.pkpack::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: -14px; height: 22px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .55), transparent); transition: opacity .3s; }
-.pkbody, .pktop { position: absolute; inset: 0; }
-.pkbody { z-index: 1; transition: transform .5s cubic-bezier(.5, 0, .75, 0), opacity .4s .12s; }
-.pktop { z-index: 2; transform-origin: 100% 15.5%; transform: rotate(calc(var(--p, 0) * 14deg)) translateY(calc(var(--p, 0) * -6px)); transition: transform .2s; }
-.dragging .pktop { transition: none; }
-.torn .pktop { transform: translate(60%, -100%) rotate(40deg); opacity: 0; transition: transform .42s cubic-bezier(.3, .7, .4, 1), opacity .3s .12s; }
-.spread .pkbody { transform: translateY(75%) rotate(-5deg); opacity: 0; }
-.spread .pkpack, .torn .pktop { pointer-events: none; } /* gone from view, so out of the way of the buttons */
-.spread .pkpack::before { opacity: 0; }
-.pkart { display: block; width: 100%; height: 100%; }
-.pkline { position: absolute; left: 0; top: 15.5%; z-index: 3; width: calc(var(--p, 0) * 100%); height: 3px; margin-top: -1.5px; border-radius: 2px; pointer-events: none;
-  background: #ffe7a8; box-shadow: 0 0 8px 2px rgba(255, 210, 120, .8); opacity: calc(var(--p, 0) * 20); }
-.torn .pkline { opacity: 0; transition: opacity .2s; }
-.pkswipe { position: absolute; top: calc(15.5% - 30px); left: 6%; z-index: 3; width: 22px; height: 22px; border-radius: 50%; pointer-events: none;
-  background: rgba(255, 238, 200, .9); box-shadow: 0 0 14px rgba(255, 215, 120, .9); animation: pkswipe 1.7s ease-in-out infinite; }
-@keyframes pkswipe { 0% { transform: translateX(0) scale(.5); opacity: 0; } 15% { transform: translateX(0) scale(1); opacity: 1; } 75% { opacity: 1; } 100% { transform: translateX(calc(var(--pkw) * .8)) scale(.8); opacity: 0; } }
-.dragging .pkswipe, .torn .pkswipe { display: none; }
-.pkgrab { position: absolute; left: -14px; right: -14px; top: -30px; z-index: 4; height: calc(15.5% + 60px); border: 0; border-radius: 12px; background: transparent; cursor: grab; touch-action: none; }
-.dragging .pkgrab { cursor: grabbing; }
-.pkgrab:disabled { cursor: default; }
-
-.pkcards { position: absolute; inset: 0; z-index: 1; }
-.spread .pkcards { z-index: 3; }
-.pkcard { position: absolute; left: 50%; top: 50%; width: var(--pw); margin: calc(var(--pw) * -.7) 0 0 calc(var(--pw) / -2); transform: translateY(18%); transition: transform .55s cubic-bezier(.2, .8, .2, 1); }
-.pkcard[data-act] { cursor: pointer; }
-.rise .pkcard { transform: translateY(calc(-62% - var(--i) * 5%)); }
-.spread .pkcard { transform: translateX(calc(var(--x) * (100% + 14px))); transition-duration: .5s; }
-.pkwob { perspective: 700px; }
-.pkinner { position: relative; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.3, 1.3, .5, 1); }
-.flip .pkinner { transform: rotateY(180deg); }
-.pkface { backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: rotateY(0deg); }
-.pkfront { position: absolute; inset: 0; transform: rotateY(180deg); }
-.pkface .card { width: 100%; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45)); }
-.tease .pkwob { animation: pkshake .45s ease-in-out infinite; }
-.tease .pkback .card { filter: drop-shadow(0 0 10px var(--rc)) drop-shadow(0 0 3px var(--rc)); }
-.flip .pkfront .card { filter: drop-shadow(0 0 7px var(--rc)) drop-shadow(0 6px 10px rgba(0, 0, 0, .45)); }
-.flip.r-epic .pkfront .card { filter: drop-shadow(0 0 12px var(--rc)) drop-shadow(0 0 3px var(--rc)); }
-.flip.r-legendary .pkfront .card { filter: drop-shadow(0 0 16px var(--rc)) drop-shadow(0 0 4px #fff3c4); animation: pkglow 1.4s ease-in-out .6s infinite alternate; }
-@keyframes pkglow { to { filter: drop-shadow(0 0 26px var(--rc)) drop-shadow(0 0 7px #fff3c4); } }
-@keyframes pkshake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg) translateY(-3px); } 75% { transform: rotate(4deg) translateY(-3px); } }
-.pklabel { position: absolute; left: -8px; right: -8px; top: calc(100% + 10px); text-align: center; line-height: 1.15; opacity: 0; transform: translateY(-6px); transition: opacity .3s .35s, transform .3s .35s; }
-.flip .pklabel { opacity: 1; transform: none; }
-.pklabel .kick { margin: 0 0 2px; color: var(--rc); font-size: .64rem; letter-spacing: .14em; }
-.pklabel b { display: block; font-size: .84rem; overflow-wrap: anywhere; }
-.pklabel small { display: block; color: var(--mute); font-size: .72rem; }
-/* An epic or legendary flip: rays behind the card (bursts sit before the cards, so behind all of them) and sparks. */
-.pkburst, .pksparks { position: absolute; left: 50%; top: 50%; pointer-events: none; translate: calc(-50% + var(--x) * (var(--pw) + 14px)) -50%; }
-.pkburst { width: calc(var(--pw) * 2.6); aspect-ratio: 1; border-radius: 50%; opacity: 0;
-  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rc) 75%, transparent) 0deg 7deg, transparent 7deg 22deg);
-  -webkit-mask: radial-gradient(closest-side, #000 25%, transparent); mask: radial-gradient(closest-side, #000 25%, transparent); }
-.pkburst.r-legendary { width: calc(var(--pw) * 3.6); }
-.pkburst.on { opacity: .45; animation: pkburst 1.5s ease-out both; }
-.pkburst.r-legendary.on { animation: pkburstL 2.4s ease-out both; }
-@keyframes pkburst { 0% { transform: scale(.2) rotate(0); opacity: 0; } 25% { opacity: 1; } 100% { transform: scale(1.1) rotate(50deg); opacity: 0; } }
-@keyframes pkburstL { 0% { transform: scale(.15) rotate(0); opacity: 0; } 18% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1) rotate(80deg); opacity: .5; } }
-.pksparks { width: 0; height: 0; }
-.pksparks i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; opacity: 0; background: #fff3c4; box-shadow: 0 0 8px var(--rc), 0 0 2px #fff; }
-.pksparks.on i { animation: pkspark 1.1s cubic-bezier(.2, .7, .3, 1) both; }
-.pksparks.r-epic.on i { --far: .85; }
-@keyframes pkspark { 0% { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; } 100% { transform: rotate(var(--a)) translateY(calc(var(--pw) * -1.5 * var(--d) * var(--far, 1.2))) scale(.3); opacity: 0; } }
-.packview.boom::after { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(255, 226, 150, .5), transparent 62%); animation: pkflash 1s ease-out both; }
-.packview.boom .pkstage { animation: pkquake .45s ease-out; }
-@keyframes pkflash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes pkquake { 0%, 100% { transform: none; } 20% { transform: translate(-5px, 2px); } 40% { transform: translate(5px, -2px); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(2px, 0); } }
-.pkend { min-height: 52px; }
-.pkmsg { margin: 0 0 8px; color: var(--ink); }
-@media (max-width: 560px) { .pkstage { margin: 18px auto 70px; } .pklabel b { font-size: .76rem; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .cvtile.won, .cvwon, .cratenote, .cvcrate, .lkcrate.flash, .pkart .pkshine { animation: none !important; }
-  .packview *, .packview::after { animation: none !important; transition: none !important; }
-  .pkswipe { display: none; }
+  .cvtile.won, .cvwon, .cratenote, .cvcrate, .lkcrate.flash { animation: none !important; }
 }
 
 /* Home: the season pass card at the top of the Play pane: next reward, XP bar, how many tiers to claim. */
