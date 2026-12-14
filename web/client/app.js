@@ -152,6 +152,8 @@ let typingOn = false;
 const setTyping = (on) => { if (on !== typingOn) (typingOn = on), net.send({ type: "typing", on }); };
 // Favorites (pref emoteFav) sit in a row above All; Edit makes a tap pin / unpin instead of send.
 let emoteFavs = [], emoteEditing = false;
+// Pictures and phrases are Locker items; a pinned one you no longer hold (another player code adopted) stays hidden.
+const canSend = (e) => !(isPhrase(e) || isCustom(e)) || ownsEmote(e);
 const emoteChip = (e) => {
   const pin = emoteEditing && emoteFavs.includes(e) ? " pinned" : "";
   if (isCustom(e)) return `<button type="button" class="pic${pin}" data-emoji="${e}" aria-label="${e.replace("-", " ")}"><img src="${CUSTOM[e]}" alt=""></button>`;
@@ -161,8 +163,8 @@ function drawEmotes() {
   $("emoteedit").textContent = emoteEditing ? "Done" : "Edit";
   $("emoteallhd").textContent = emoteEditing ? "Tap to pin or unpin" : "All";
   emotePop.classList.toggle("editing", emoteEditing);
-  $("emotefav").innerHTML = emoteFavs.map(emoteChip).join("") || `<span class="aside">Tap Edit, then tap any emote to pin it here.</span>`;
-  $("emoterecent").innerHTML = [...PHRASES, ...Object.keys(CUSTOM).filter(ownsEmote), ...new Set([...DEFAULT_EMOJI, ...recentEmotes()])].map(emoteChip).join("");
+  $("emotefav").innerHTML = emoteFavs.filter(canSend).map(emoteChip).join("") || `<span class="aside">Tap Edit, then tap any emote to pin it here.</span>`;
+  $("emoterecent").innerHTML = [...PHRASES.filter(ownsEmote), ...Object.keys(CUSTOM).filter(ownsEmote), ...new Set([...DEFAULT_EMOJI, ...recentEmotes()])].map(emoteChip).join("");
 }
 // Wide screens: in the margin right of the table, top level with the 😀, kept on screen. Phones: just above it, right edges level.
 function placeEmotePop() {
@@ -489,6 +491,7 @@ const net = createNet({
       onLocker(m);
     } else if (m.type === "profile") {
       if (S.friends && S.friends.name !== m.name) net.send({ type: "friends", pid }); // a new name: friends can find you now
+      if (S.profile && S.profile.name !== m.name) lockerOpen((x) => net.send({ ...x, pid }), pid); // a first name can bring kept items (cosmetics.js KEPT)
       S.profile = m;
       if (["rename", "setCode", "setBio"].includes(S.lastAct)) { S.saved = S.justSaved = S.lastAct; S.lastAct = null; }
       if (S.gate?.kind === "name" && m.named) { const { retry } = S.gate; S.gate = null; S.lastAct = null; if (retry) return send(retry); }

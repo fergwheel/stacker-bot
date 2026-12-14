@@ -203,7 +203,7 @@ test("keep it calm: emotes dropped by the one-a-second limit add nothing", async
 
 // catches: counting by substring/case/trim, other phrases, emoji, the picture token, or typed text.
 test("keep it calm: other emotes add nothing", async () => {
-  const others = ["Go high", "beech", "drop-sack", "😀", "👍🏽", "keep it calm", "KEEP IT CALM", "Keep it calm!", "Keep it calm please", "calm", " Keep it calm", "Keep it calm ", "hello"];
+  const others = ["Go high", "Lay it down", "not calm enough", "😀", "👍🏽", "keep it calm", "KEEP IT CALM", "Keep it calm!", "Keep it calm please", "calm", " Keep it calm", "Keep it calm ", "hello"];
   const r = await run(others, 0.00005); // one counted calm would be 0.01% and play low
   assert.deepEqual(r.reply, AGENT_PICK);
   assert.equal(r.calls, 1);

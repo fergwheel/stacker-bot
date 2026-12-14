@@ -6,7 +6,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import WebSocket from "ws";
 
-import { CRAFT_COST, CRATES, DEFAULT_LOOK, FRAGMENTS, XP, ITEMS, LOOT, PASSES, THEMES, XP_PER_TIER, cleanCards, cleanLook, passFor, piecesOf, rollCrate, seasonOf, tierOf } from "../client/cosmetics.js";
+import { CRAFT_COST, CRATES, DEFAULT_LOOK, FRAGMENTS, KEPT, XP, ITEMS, LOOT, PASSES, THEMES, XP_PER_TIER, cleanCards, cleanLook, passFor, piecesOf, rollCrate, seasonOf, tierOf } from "../client/cosmetics.js";
 import { PASS, legalActions } from "../engine/game.js";
 import { startServer } from "../server/index.js";
 import { openLocker } from "../server/locker.js";
@@ -149,7 +149,7 @@ test("server: match winner gets a Common crate, the look shows on the seat, open
   if (tier) {
     const opened = await h.ask({ type: "openCrate", pid: PID, tier }, "locker");
     assert.ok(ITEMS.has(opened.opened.item));
-    assert.deepEqual(opened.owned, [opened.opened.item]);
+    assert.deepEqual(opened.owned.filter((id) => !KEPT.has(id)), [opened.opened.item]); // a Season 1 account also keeps KEPT
   }
   assert.equal((await h.ask({ type: "openCrate", pid: PID, tier: "common" }, "locker")).message, "no crate to open");
   assert.equal((await h.ask({ type: "claimTier", pid: PID, tier: 1 }, "locker")).message, "not reached yet");
@@ -273,4 +273,24 @@ test("crate note leaves the finished table; opening #locker refetches the locker
   const app = readFileSync(new URL("../client/app.js", import.meta.url), "utf8");
   assert.match(app, /crateNote\(crate\.tier, undefined, \(\) => \(S\.joined \? leaveTable\("locker"\)/);
   assert.match(app, /if \(route\(\)\.locker\) fetchLocker\(\);/);
+});
+
+// catches: Season 1 accounts losing what was free before the Locker, newcomers getting it free, or the free phrases
+// being locked. The clock starts in December (server season 2, shown as Season 1) and moves past the Jan 1 rollover.
+test("kept items: an account named in Season 1 keeps the old scenes and phrases; one named after unlocks them", async () => {
+  let t = Date.parse("2026-12-20T12:00:00-08:00");
+  const s = await boot({ resultsFile: tmp(), now: () => t });
+  const c = await client(s);
+  const OLD = "old-account-pid1", NEW = "new-account-pid1";
+  assert.equal((await c.ask({ type: "rename", pid: OLD, name: "Oldtimer" }, "profile")).type, "profile");
+  t = Date.parse("2027-01-02T12:00:00-08:00");
+  assert.equal((await c.ask({ type: "rename", pid: NEW, name: "Newcomer" }, "profile")).type, "profile");
+  const oldOwns = (await c.ask({ type: "locker", pid: OLD }, "locker")).owned, newOwns = (await c.ask({ type: "locker", pid: NEW }, "locker")).owned;
+  for (const id of KEPT) assert.ok(oldOwns.includes(id) && !newOwns.includes(id), id);
+  assert.equal((await c.ask({ type: "setLook", pid: OLD, bg: "rooftop" }, "locker")).bg, "rooftop");
+  assert.equal((await c.ask({ type: "setLook", pid: NEW, bg: "rooftop" }, "locker")).bg, "patio");
+  // Free phrases need no unlock; the kept ones are crate loot for newcomers.
+  for (const p of ["Keep it calm", "Lay it down", "not calm enough"]) assert.equal(ITEMS.get(`emote:${p}`).rarity, "free", p);
+  for (const id of KEPT) assert.ok(LOOT.some((it) => it.id === id), id);
+  c.close();
 });

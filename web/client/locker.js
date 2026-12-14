@@ -35,7 +35,7 @@ export function itemIcon(id) {
   if (it.kind === "deck") { const s = it.suit ?? 3; return cardSvg(card(it.rank ?? 10, s), { themes: { [s]: it.key } }); }
   if (it.kind === "base") return avatarSvg(it.key === "custom" ? { ...CUSTOM_START, base: "custom" } : it.key);
   if (it.kind === "bg") return `<span class="lkscene sc-${it.key}" aria-hidden="true"></span>`;
-  if (it.kind === "emote") return `<img class="lkemote" src="${CUSTOM[it.key]}" alt="">`;
+  if (it.kind === "emote") return CUSTOM[it.key] ? `<img class="lkemote" src="${CUSTOM[it.key]}" alt="">` : `<span class="lkphrase">${esc(it.key)}</span>`;
   const look = { ...MANNEQUIN, [it.slot]: it.key, ...(it.slot === "hairColor" ? { hair: "short" } : {}), ...(it.slot === "skin" ? { eyes: "none", mouth: "none" } : {}) };
   return avatarSvg(look).replace('viewBox="0 0 64 64"', `viewBox="${CROP[it.slot]}"`);
 }
@@ -93,7 +93,7 @@ function scenesPane() {
   return `<p class="aside">Your scene. At a table everyone sees the host's, so host a table to show yours off.</p><div class="lkgrid">${BACKGROUNDS.map(([k]) => tile(`bg:${k}`, { on: L.bg === k, act: "lkBg" })).join("")}</div>`;
 }
 function emotesPane() {
-  return `<p class="aside">Picture emotes you can send at a table, next to emoji and phrases (always free). Locked ones come from crates.</p><div class="lkgrid">${EMOTES.map(([k]) => tile(`emote:${k}`, { act: "lkNone" })).join("")}</div>`;
+  return `<p class="aside">Phrases and pictures you can send at a table, next to any emoji or typed message. Locked ones come from crates.</p><div class="lkgrid">${EMOTES.map(([k]) => tile(`emote:${k}`, { act: "lkNone" })).join("")}</div>`;
 }
 function cratesPane() {
   const c = L.data.crates;

@@ -15,11 +15,11 @@ import { PASS, applyAction, legalActions, newHand, observe, points } from "../en
 import { BOMB, isTopSingle, mustPass } from "../engine/patterns.js";
 import { scenarioState, validateScenario } from "../engine/scenario.js";
 import { BOT_NAMES as TUTOR_NAMES, DEALS as TUTOR_DEALS, SCRIPTS as TUTOR_SCRIPTS } from "../client/tutorial.js";
-import { isEmote, isPhrase, isCustom, isText, NUTS } from "../client/emote.js";
+import { isEmote, isPhrase, isCustom, isText, NUTS, RENAMED } from "../client/emote.js";
 import { openGames } from "./games.js";
 import { ahead, openLeaderboard } from "./leaderboard.js";
 import { openLocker } from "./locker.js";
-import { XP, dayOf, seasonOf } from "../client/cosmetics.js";
+import { KEEP_SEASON, XP, dayOf, seasonOf } from "../client/cosmetics.js";
 import { makePusher } from "./push.js";
 import { unsafeName, maskText } from "./names.js";
 import { netAgentsFromManifest } from "./netBot.js";
@@ -199,10 +199,12 @@ const withTimeout = (promise) => {
 
 export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS, lockerFile, crateRandom = Math.random } = {}) {
   const games = openGames(gamesFile);
-  // Crates, unlocks and looks (server/locker.js). By default next to the results file; none in memory-only runs.
-  const locker = openLocker(lockerFile !== undefined ? lockerFile : resultsFile ? path.join(path.dirname(resultsFile), "lockers.jsonl") : null);
   const board = openLeaderboard(resultsFile, [...Object.keys(agents), BOT_NAME, ...Object.values(rankedBots)],
     Object.fromEntries(Object.entries(rankedBots).map(([agent, name]) => ["bot:" + agent, name])), SEASON, now);
+  // Crates, unlocks and looks (server/locker.js). By default next to the results file; none in memory-only runs.
+  // An account named by the end of KEEP_SEASON keeps what was free before the Locker (cosmetics.js KEPT).
+  const locker = openLocker(lockerFile !== undefined ? lockerFile : resultsFile ? path.join(path.dirname(resultsFile), "lockers.jsonl") : null,
+    (id) => board.namedBy(id, KEEP_SEASON));
   // A failed write here must not take the server (and every live table) down.
   const seasonTimer = setInterval(() => { try { board.roll(); } catch (e) { console.error("season roll failed:", e); } }, 3600000);
   const REPORTS_PER_MIN = 60;
@@ -970,11 +972,14 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     // emote: one emoji, a fixed phrase (PHRASES), a picture token (CUSTOM) or a short typed message, shown over your
     // seat to everyone at the table. Typed text is masked for slurs and profanity. One a second per seat; extras drop quietly.
     emote(ws, m, { l, seat }) {
+      if (Object.hasOwn(RENAMED, m.emoji)) m.emoji = RENAMED[m.emoji]; // an older client's name for a phrase
       const fixed = isEmote(m.emoji) || isPhrase(m.emoji) || isCustom(m.emoji);
       if (!fixed && !isText(m.emoji)) return fail(ws, "that isn't an emoji or a short message");
       const s = l.seats[seat], t = Date.now();
-      // Picture emotes are unlocked in the Locker (cosmetics.js EMOTES); some are free.
-      if (isCustom(m.emoji) && !locker.has(s.pid, `emote:${m.emoji}`)) return fail(ws, "unlock that emote in your Locker first");
+      // Pictures and phrases are unlocked in the Locker (cosmetics.js EMOTES); some are free.
+      // Checked trimmed: typed text goes out trimmed, so " beech" would otherwise slip a locked phrase through.
+      const token = typeof m.emoji === "string" ? m.emoji.trim() : m.emoji;
+      if ((isCustom(token) || isPhrase(token)) && !locker.has(s.pid, `emote:${token}`)) return fail(ws, "unlock that emote in your Locker first");
       if (t - (s.emoteAt ?? 0) < 1000) return;
       s.emoteAt = t;
       if (m.emoji === CALM_PHRASE) l.calm = Math.min(CALM_MAX, (l.calm ?? 0) + CALM_STEP);

@@ -60,6 +60,7 @@
 .sc-alpine { background-image: url(/skins/alpine.svg); }
 .sc-rooftop { background-image: url(/skins/rooftop.svg); }
 .lkemote { width: 56px; height: 56px; }
+.lkphrase { display: grid; place-items: center; min-height: 56px; max-width: 76px; padding: 4px 8px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: .75rem; font-weight: 700; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
 .lkcheck { display: flex; gap: 8px; align-items: center; font-size: .85rem; color: var(--mute); cursor: pointer; }
 .lkcheck input { width: 20px; height: 20px; accent-color: var(--amber); }
 .lkbox:is(button) { padding: 0; border: 0; background: none; cursor: pointer; }

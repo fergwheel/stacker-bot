@@ -59,8 +59,18 @@ export const RANK_NAMES = ["3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K
 // Backgrounds: whole scenes (client/skins.css). The host's background is the table's, for everyone there.
 // [key, name, rarity]; "patio" is the default (no data-skin attribute).
 export const BACKGROUNDS = [["patio", "Patio", "free"], ["notebook", "Notebook", "common"], ["beach", "Beach Sunset", "rare"], ["alpine", "Alpine", "rare"], ["rooftop", "Rooftop", "epic"]];
-// Picture emotes: [token, name, rarity]. The token is what goes on the wire (client/emote.js CUSTOM draws it).
-export const EMOTES = [["drop-sack", "Drop sack", "free"], ["mic-drop", "Mic drop", "common"], ["salt", "Salty", "rare"], ["big-brain", "Big brain", "epic"]];
+// Emotes: [token, name, rarity]. The token is what goes on the wire: a picture (client/emote.js CUSTOM draws it) or
+// a phrase (client/emote.js PHRASES). Typed emoji and messages are not items: always free.
+export const EMOTES = [["Keep it calm", "Keep it calm", "free"], ["Lay it down", "Lay it down", "free"], ["not calm enough", "not calm enough", "free"],
+  ["beech", "beech", "common"], ["chajo", "chajo", "common"], ["cyp", "cyp", "common"], ["water", "water", "common"], ["nudie watch", "nudie watch", "rare"],
+  ["drop-sack", "Drop sack", "rare"]];
+// TODO: more picture emotes (Mic drop, Salty and Big brain were cut; new ones to come).
+
+// Kept from before the Locker: what was free to everyone before it (the four scenes, the phrases, Drop sack) stays
+// with every account named by the end of server season KEEP_SEASON (shown as Season 1). Anyone after unlocks them.
+export const KEEP_SEASON = 2;
+export const KEPT = new Set(["bg:notebook", "bg:beach", "bg:alpine", "bg:rooftop",
+  "emote:beech", "emote:chajo", "emote:cyp", "emote:water", "emote:nudie watch", "emote:drop-sack"]);
 
 // Season-pass items: only from that season's pass, never from a crate. id → season ("YYYY-MM").
 export const EXCLUSIVE = { "hat:frostcrown": "2026-12" };
