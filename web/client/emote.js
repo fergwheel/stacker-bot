@@ -18,7 +18,8 @@ export const NUTS = "🥜";
 export const DEFAULT_EMOJI = [NUTS];
 
 // Picture emotes: a token on the wire, an image (under client/) on screen. A client from before a token shows its text.
-export const CUSTOM = { "drop-sack": "emotes/drop-sack.svg" };
+// Which ones a player may send is the Locker's (cosmetics.js EMOTES; the server checks).
+export const CUSTOM = { "drop-sack": "emotes/drop-sack.svg", "mic-drop": "emotes/mic-drop.svg", salt: "emotes/salt.svg", "big-brain": "emotes/big-brain.svg" };
 export const isCustom = (s) => typeof s === "string" && Object.hasOwn(CUSTOM, s);
 
 // Favorites (pref `emoteFav`, client only): a JSON array of emoji, phrases and picture tokens. Anything else is dropped.

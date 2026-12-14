@@ -6,7 +6,9 @@ import path from "node:path";
 import { test } from "node:test";
 import { register } from "node:module";
 
-import { SEASON_DAYS, openLeaderboard } from "../server/leaderboard.js";
+import { openLeaderboard } from "../server/leaderboard.js";
+
+const SEASON_DAYS = 32; // seasons are calendar months: a 32-day step always crosses one month end
 
 register("./qa-ui-hooks.mjs", import.meta.url);
 const { profileHtml, homeHtml } = await import("../client/render.js");

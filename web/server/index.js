@@ -19,6 +19,7 @@ import { isEmote, isPhrase, isCustom, isText, NUTS } from "../client/emote.js";
 import { openGames } from "./games.js";
 import { ahead, openLeaderboard } from "./leaderboard.js";
 import { openLocker } from "./locker.js";
+import { XP, dayOf, seasonOf } from "../client/cosmetics.js";
 import { makePusher } from "./push.js";
 import { unsafeName, maskText } from "./names.js";
 import { netAgentsFromManifest } from "./netBot.js";
@@ -77,7 +78,7 @@ const RESULTS_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_D
 const GAMES_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_DIRECTORY, "games.jsonl") : null;
 const REPORTS_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_DIRECTORY, "reports.jsonl") : null;
 // The season a fresh deploy starts: an older results file is reset to it once. Later seasons start by themselves
-// (leaderboard.js SEASON_DAYS), so this only moves for a reset by hand.
+// (each calendar month, leaderboard.js), so this only moves for a reset by hand.
 const SEASON = 2;
 
 const wire = (action) => (action === PASS ? PASS : action.cards);
@@ -264,10 +265,12 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     tutorial: !!l.tutorial,
     target: l.target,
     host: l.host,
+    // The host's background is the table's (cosmetics.js BACKGROUNDS).
+    bg: (l.seats[l.host]?.kind === "human" && l.seats[l.host].pid && locker.bgOf(l.seats[l.host].pid)) || "patio",
     rated: rated(l),
     moveSecs: moveSecs(l),
     botWait: l.botWait,
-    seats: l.seats.map((s) => ({ kind: s.kind, name: s.name, lb: (s.kind === "human" && s.pid && board.nameOf(s.pid)) || null, agent: s.agent ?? null, look: (s.kind === "human" && s.pid && locker.lookOf(s.pid)) || null, deck: (s.kind === "human" && s.pid && locker.cardsOf(s.pid)) || null, connected: s.kind === "bot" ? true : s.kind === "human" && !!s.ws })),
+    seats: l.seats.map((s) => ({ kind: s.kind, name: s.name, lb: (s.kind === "human" && s.pid && board.nameOf(s.pid)) || null, agent: s.agent ?? null, look: (s.kind === "human" && s.pid && locker.lookOf(s.pid)) || null, deck: (s.kind === "human" && s.pid && locker.cardsOf(s.pid)) || null, frame: (s.kind === "human" && s.pid && board.frameOf(s.pid)) || null, connected: s.kind === "bot" ? true : s.kind === "human" && !!s.ws })),
     scores: [...l.scores],
     handNumber: l.handNumber,
     watchers: l.watchers.size,
@@ -603,18 +606,35 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     const lost = matchWinner === null ? [] : l.seats.flatMap((s, i) => (dq(s) ? [i] : []));
     if (lost.length) l.lastOver.lost = lost;
     if (matchWinner !== null) for (const s of l.seats) (s.dq = false), (s.awayFrom = 0); // the next match counts afresh
-    // Crates: first place gets a winner's crate, second a runner-up crate (ties share), for people with a pid, in a
-    // finished normal match. A disqualified seat gets none. lastOver.crates tells the table who got what.
+    // Crates: first place gets a Common crate (ties share), for people with a pid, in a finished normal match. A
+    // disqualified seat gets none. lastOver.crates tells the table who got what.
     if (matchWinner !== null && !l.scenario && !l.tutorial) {
       const crates = l.seats.flatMap((s, i) => {
         if (s.kind !== "human" || !s.pid || lost.includes(i)) return [];
         const above = l.scores.filter((_, j) => ahead(l.scores, lost, j, i)).length;
-        const tier = above === 0 ? "win" : above === 1 ? "second" : null;
-        if (!tier) return [];
+        if (above > 0) return [];
+        const tier = "common";
         locker.grant(s.pid, tier, now());
         return [{ seat: i, tier }];
       });
       if (crates.length) l.lastOver.crates = crates;
+    }
+    // Season-pass XP (cosmetics.js XP), for people with a pid at a normal table, bots included: every hand played,
+    // then at match end a placing bonus and, for first place, the day's first-win bonus. lastOver.xp tells the table.
+    if (!l.scenario && !l.tutorial) {
+      const t = now(), season = seasonOf(t), day = dayOf(t);
+      const xp = l.seats.flatMap((s, i) => {
+        if (s.kind !== "human" || !s.pid) return [];
+        let got = XP.hand, firstWin = null;
+        if (matchWinner !== null && !lost.includes(i)) {
+          const place = l.scores.filter((_, j) => ahead(l.scores, lost, j, i)).length;
+          got += XP.place[place] ?? 0;
+          if (place === 0 && !locker.firstWinDone(s.pid, day)) (got += XP.firstWin), (firstWin = day);
+        }
+        locker.addXp(s.pid, season, got, { firstWin, t });
+        return [{ seat: i, xp: got, ...(firstWin ? { firstWin: true } : {}) }];
+      });
+      if (xp.length) l.lastOver.xp = xp;
     }
     if (matchWinner !== null && !l.scenario && l.seats.some((s) => s.kind === "human" && s.pid)) {
       l.lastOver.ratings = board.record({
@@ -953,6 +973,8 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
       const fixed = isEmote(m.emoji) || isPhrase(m.emoji) || isCustom(m.emoji);
       if (!fixed && !isText(m.emoji)) return fail(ws, "that isn't an emoji or a short message");
       const s = l.seats[seat], t = Date.now();
+      // Picture emotes are unlocked in the Locker (cosmetics.js EMOTES); some are free.
+      if (isCustom(m.emoji) && !locker.has(s.pid, `emote:${m.emoji}`)) return fail(ws, "unlock that emote in your Locker first");
       if (t - (s.emoteAt ?? 0) < 1000) return;
       s.emoteAt = t;
       if (m.emoji === CALM_PHRASE) l.calm = Math.min(CALM_MAX, (l.calm ?? 0) + CALM_STEP);
@@ -1215,21 +1237,32 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         if (m.type === "leaderboard") return sendTo(ws, { type: "leaderboard", ...seasonMsg(), rows: board.top(typeof m.pid === "string" ? m.pid : null, 100, m.all === true ? 0 : BOARD_MIN_MATCHES) });
         if (m.type === "player") return sendTo(ws, { type: "player", ask: m.name, ...((typeof m.name === "string" && board.player(m.name)) || { missing: true }) });
         if (m.type === "profile") return typeof m.pid === "string" ? sendTo(ws, profileMsg(m.pid)) : fail(ws, "bad pid");
-        // Locker (PROTOCOL.md, "Locker"): your crates, unlocks and look; open a crate; wear a look.
-        if (m.type === "locker" || m.type === "openCrate" || m.type === "setLook") {
+        // Locker (PROTOCOL.md, "Locker"): your crates, unlocks, fragments, pass and look; open a crate; craft a deck
+        // piece; claim a pass tier; wear a look.
+        if (m.type === "locker" || m.type === "openCrate" || m.type === "craft" || m.type === "claimTier" || m.type === "setLook") {
           if (typeof m.pid !== "string" || m.pid.length < 8 || m.pid.length > 64) return fail(ws, "bad pid");
+          const season = seasonOf(now());
+          const reply = (extra = {}) => sendTo(ws, { type: "locker", ...locker.get(m.pid, season), ...extra });
           if (m.type === "openCrate") {
             const r = locker.open(m.pid, m.tier, crateRandom, now());
             if (r.error) return fail(ws, r.error);
-            return sendTo(ws, { type: "locker", ...locker.get(m.pid), opened: { tier: m.tier, item: r.item } });
+            return reply({ opened: { tier: m.tier, item: r.item, frags: r.frags } });
+          }
+          if (m.type === "craft") {
+            const r = locker.craft(m.pid, m.item, now());
+            return r.error ? fail(ws, r.error) : reply({ crafted: r.item });
+          }
+          if (m.type === "claimTier") {
+            const r = locker.claim(m.pid, season, m.tier, now());
+            return r.error ? fail(ws, r.error) : reply({ claimed: { tier: m.tier, ...r } });
           }
           if (m.type === "setLook") {
-            if (!m.look || typeof m.look !== "object" || JSON.stringify(m.look).length > 2000 || (m.cards != null && (typeof m.cards !== "object" || JSON.stringify(m.cards).length > 500))) return fail(ws, "bad look");
-            locker.setLook(m.pid, m.look, m.cards);
+            if ((m.look != null && (typeof m.look !== "object" || JSON.stringify(m.look).length > 2000)) || (m.cards != null && (typeof m.cards !== "object" || JSON.stringify(m.cards).length > 500)) || (m.bg != null && typeof m.bg !== "string")) return fail(ws, "bad look");
+            locker.setLook(m.pid, m.look, m.cards, m.bg);
             // Tables this person sits at show the new look now.
             for (const l of lobbies.values()) if (!l.dead && l.seats.some((s) => s.kind === "human" && s.pid === m.pid)) sendLobby(l);
           }
-          return sendTo(ws, { type: "locker", ...locker.get(m.pid) });
+          return reply();
         }
         // Profile edits: your season name (once a season) and your personal table code. Both answer with the fresh profile.
         if (m.type === "rename") {

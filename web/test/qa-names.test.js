@@ -7,6 +7,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import WebSocket from "ws";
 
+import { seasonEndAfter } from "../client/cosmetics.js";
 import { PASS, legalActions } from "../engine/game.js";
 import { startServer } from "../server/index.js";
 
@@ -114,14 +115,14 @@ test("a rated match never claims a name: the board shows the season name, whatev
 
 // catches: a player code sitting down with no season name, a guest (no code) locked out, a second name in one
 // season, the lock or the name lost on restart, a season that never rolls, names not freed by the new season.
-test("season name lock: no create or join before the pick; one name a season; 14 days on, a new season frees every name", async () => {
-  const dir = tmp(), DAY = 86400000;
+test("season name lock: no create or join before the pick; one name a season; at the month end, a new season frees every name", async () => {
+  const dir = tmp();
   let t = Date.UTC(2026, 11, 7);
   const opts = { resultsFile: path.join(dir, "r.jsonl"), gamesFile: path.join(dir, "g.jsonl"), now: () => t };
   const s = await boot(opts);
   const guest = await client(s), a = await client(s), b = await client(s);
   const NO_NAME = "pick your season name first";
-  const season = { season: 2, seasonEnds: t + 14 * DAY };
+  const start = t, season = { season: 2, seasonEnds: seasonEndAfter(t) };
   // A guest with no player code is not on the leaderboard, so it needs no name.
   const l = await guest.ask({ type: "create", name: "Guest", numPlayers: 4 }, "lobby");
   assert.equal(l.seats[0].name, "Guest");
@@ -141,8 +142,8 @@ test("season name lock: no create or join before the pick; one name a season; 14
   assert.deepEqual([lb.rows, lb.season, lb.seasonEnds], [[], season.season, season.seasonEnds]);
   [guest, a, b].forEach((x) => x.close());
 
-  // One second short of 14 days, after a restart: same season, name and lock kept.
-  t += 14 * DAY - 1000;
+  // One second short of the month end, after a restart: same season, name and lock kept.
+  t = seasonEndAfter(start) - 1000;
   const s2 = await boot(opts);
   const a2 = await client(s2);
   p = await profile(a2, 60);
@@ -150,18 +151,18 @@ test("season name lock: no create or join before the pick; one name a season; 14
   assert.equal((await a2.ask({ type: "rename", pid: PID(60), name: "Annie" }, "profile")).message, "your name is locked until next season");
   a2.close();
 
-  // 14 days: the next start rolls the season. Every name is free again, first come, first served.
+  // The month end: the next start rolls the season. Every name is free again, first come, first served.
   t += 1000;
   const s3 = await boot(opts);
   const a3 = await client(s3), b3 = await client(s3);
   p = await profile(a3, 60);
-  assert.deepEqual([p.name, p.named, p.season, p.seasonEnds], [null, false, 3, t + 14 * DAY]);
+  assert.deepEqual([p.name, p.named, p.season, p.seasonEnds], [null, false, 3, seasonEndAfter(t)]);
   assert.equal((await a3.ask({ type: "create", name: "Ann", pid: PID(60), numPlayers: 3 }, "lobby")).message, NO_NAME);
   assert.equal((await b3.ask({ type: "rename", pid: PID(61), name: "Ann" }, "profile")).name, "Ann");
   assert.equal((await a3.ask({ type: "rename", pid: PID(60), name: "Ann" }, "profile")).message, "that name is taken");
   assert.equal((await a3.ask({ type: "rename", pid: PID(60), name: "Annie" }, "profile")).name, "Annie");
   assert.equal((await a3.ask({ type: "create", name: "Ann", pid: PID(60), numPlayers: 3 }, "lobby")).seats[0].lb, "Annie");
   const seasons = readFileSync(opts.resultsFile, "utf8").trim().split("\n").map((x) => JSON.parse(x)).filter((x) => x.type === "season");
-  assert.deepEqual(seasons, [{ type: "season", n: 2, t: t - 14 * DAY }, { type: "season", n: 3, t }]);
+  assert.deepEqual(seasons, [{ type: "season", n: 2, t: start }, { type: "season", n: 3, t }]);
   [a3, b3].forEach((x) => x.close());
 });

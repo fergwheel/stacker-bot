@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import WebSocket from "ws";
+import { seasonEndAfter } from "../client/cosmetics.js";
 import { startServer } from "../server/index.js";
 
 const servers = [];
@@ -71,15 +72,14 @@ test("criterion 4: emote text with U+2028/2029/202E/2066 is refused; plain, acce
   a.ws.close(); b.ws.close();
 });
 
-test("criterion 5: after 14 days, the next message of any kind rolls the season (results file gets season line), no timer", async () => {
-  const DAY = 86400000;
+test("criterion 5: at the month end, the next message of any kind rolls the season (results file gets season line), no timer", async () => {
   for (const [label, msg] of [["leaderboard", { type: "leaderboard" }], ["unknown type", { type: "nope" }], ["bad json", "{not json"], ["profile", { type: "profile", pid: "qa-s2v-roll-pid-1234" }]]) {
     const dir = mkdtempSync(path.join(tmpdir(), "qa-s2v-")), rf = path.join(dir, "r.jsonl");
     let t = Date.UTC(2026, 11, 7);
     const s = await boot(dir, { now: () => t });
     const c = await client(s);
     const before = (await c.ask({ type: "leaderboard" }, "leaderboard")).season;
-    t += 14 * DAY - 1000;
+    t = seasonEndAfter(t) - 1000;
     c.send(msg); await sleep(150);
     assert.equal(lines(rf).filter((l) => l.type === "season" && l.n > before).length, 0, label + ": not early");
     t += 1000;
@@ -87,7 +87,7 @@ test("criterion 5: after 14 days, the next message of any kind rolls the season 
     assert.ok(lines(rf).some((l) => l.type === "season" && l.n === before + 1), label + ": rolled on the message itself: " + readFileSync(rf, "utf8"));
     const after_ = await c.ask({ type: "leaderboard" }, "leaderboard");
     assert.equal(after_.season, before + 1, label);
-    assert.equal(after_.seasonEnds, t + 14 * DAY, label);
+    assert.equal(after_.seasonEnds, seasonEndAfter(t), label);
     c.ws.close();
   }
 });

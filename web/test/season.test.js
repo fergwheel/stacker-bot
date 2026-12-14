@@ -1,12 +1,15 @@
-// Seasons: the reset line, fixed-points ratings, ranks, and the 14-day roll (leaderboard.js, client/ranks.js).
+// Seasons: the reset line, fixed-points ratings, ranks, and the monthly roll (leaderboard.js, client/ranks.js).
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
+import { seasonEndAfter } from "../client/cosmetics.js";
 import { rankOf } from "../client/ranks.js";
-import { SEASON_DAYS, openLeaderboard, rateMatch } from "../server/leaderboard.js";
+import { openLeaderboard, rateMatch } from "../server/leaderboard.js";
+
+const SEASON_DAYS = 32; // seasons are calendar months: a 32-day step always crosses one month end
 
 const DAY = 86400000;
 const tmp = () => path.join(mkdtempSync(path.join(tmpdir(), "season-")), "results.jsonl");
@@ -31,7 +34,7 @@ test("season reset: a season-1 file opens as season 2 with an empty board, every
   assert.equal(lines(file).length, old.length); // season 1 writes no line
 
   const two = openLeaderboard(file, [], {}, 2, () => 5000);
-  assert.deepEqual([two.season, two.seasonEnds], [2, 5000 + SEASON_DAYS * DAY]);
+  assert.deepEqual([two.season, two.seasonEnds], [2, seasonEndAfter(5000)]);
   assert.deepEqual(two.top(null), []);
   const p = two.profile("a");
   assert.deepEqual([p.rating, p.best, p.rank, p.ranked, p.rated], [null, null, null, 0, { matches: 0, wins: 0 }]);
@@ -84,24 +87,26 @@ test("ranks: tier boundaries, divisions in thirds, Unranked under 5 rated matche
 
 // catches: a season that never ends, one that ends early, a roll that keeps ratings or names, bot names freed,
 // a match finished after the deadline rated in the old season, a second name inside one season.
-test("season roll: 14 days after the season line the next season starts (at open, on roll(), before a match is recorded); names free up, one a season", () => {
+test("season roll: at the month end after the season line the next season starts (at open, on roll(), before a match is recorded); names free up, one a season", () => {
   const file = tmp();
   let t = 1_000_000;
   const now = () => t;
   const lb = openLeaderboard(file, ["stackerbot"], {}, 2, now);
-  assert.deepEqual([lb.season, lb.seasonEnds], [2, t + 14 * DAY]);
+  const start = t;
+  assert.deepEqual([lb.season, lb.seasonEnds], [2, seasonEndAfter(t)]);
   assert.equal(lb.claim("Ann", "a"), true);
   assert.equal(lb.claim("Annie", "a"), false); // one name a season
   assert.equal(lb.claim("ann", "b"), false); // taken
   lb.record(match([6, 4, 2, 0]));
-  t += 14 * DAY - 1;
+  t = seasonEndAfter(start) - 1;
   lb.roll();
   assert.equal(lb.season, 2);
   assert.deepEqual([lb.nameOf("a"), lb.top(null).length], ["Ann", 4]);
 
   t += 1; // the deadline: the match that ends now is the first of season 3
   lb.record(match([0, 2, 4, 6]));
-  assert.deepEqual([lb.season, lb.seasonEnds], [3, t + 14 * DAY]);
+  const third = t;
+  assert.deepEqual([lb.season, lb.seasonEnds], [3, seasonEndAfter(t)]);
   assert.deepEqual(lb.top(null).map((r) => r.rating), [1006, 1002, 998, 994]); // from 1000, not from season 2's ratings
   assert.deepEqual(lb.top(null).map((r) => r.matches), [1, 1, 1, 1]);
   assert.equal(lb.nameOf("a"), null);
@@ -111,10 +116,10 @@ test("season roll: 14 days after the season line the next season starts (at open
   assert.ok(lb.isBotName("stackerbot") && !lb.claim("Stackerbot", "c")); // reserved names stay reserved
   assert.deepEqual(lines(file).map((l) => l.type), ["season", "name", "match", "season", "match", "name", "name"]);
 
-  t += 14 * DAY; // and at open
+  t = seasonEndAfter(third); // and at open
   const next = openLeaderboard(file, ["stackerbot"], {}, 2, now);
   assert.deepEqual([next.season, next.top(null), next.nameOf("b")], [4, [], null]);
-  assert.deepEqual(lines(file).filter((l) => l.type === "season").map((l) => [l.n, l.t]), [[2, 1_000_000], [3, 1_000_000 + 14 * DAY], [4, t]]);
+  assert.deepEqual(lines(file).filter((l) => l.type === "season").map((l) => [l.n, l.t]), [[2, 1_000_000], [3, third], [4, t]]);
 
   // A board with no season line (season 1, as in tests) never rolls.
   const plain = openLeaderboard(null, [], {}, 1, () => 1e15);
