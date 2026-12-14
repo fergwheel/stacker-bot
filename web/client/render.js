@@ -82,8 +82,6 @@ function avatarHtml({ i, avatar, fan, typing, count, frame }) {
   const chip = count ? `<span class="cnt${count <= 2 ? " low" : ""}" title="${count} card${count === 1 ? "" : "s"} left">${count}</span>` : "";
   return `${face}${cards}${dots}${chip}`;
 }
-// Wide screens show the review inline under the hand-over summary (mobile.css, >= 1100px), so the summary's buttons stay live there.
-const inlineReview = () => typeof matchMedia === "function" && matchMedia("(min-width: 1100px)").matches;
 
 function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap = false, menu = null, avatar, fan = null, fx = null, typing = false, count = null, out = false, frame = null }) {
   const away = out && camOn() ? 7 : 0;
@@ -709,7 +707,7 @@ export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pe
   const sw = swing && swing.el < 600 ? ` swing${swing.back ? " back" : ""}" style="--el:${Math.round(el)}ms;--swel:${Math.round(swing.el)}ms` : `" style="--el:${Math.round(el)}ms`;
   const review = reviewing ? `<section class="rvscreen" aria-label="Hand review"><div class="rvbar"><button type="button" class="btn ghost rvback" data-act="review"><span aria-hidden="true">‹</span> Back</button><b>Hand review</b>${barNext}</div>
 <div class="rvbody"><div id="review"></div></div></section>` : "";
-  return `${chips([`Table ${esc(lobby.code)}`])}<div class="overgrid reveal${reviewing ? " reviewing" : ""}${sw}"><section class="panel"${reviewing && !inlineReview() ? " inert" : ""}>
+  return `${chips([`Table ${esc(lobby.code)}`])}<div class="overgrid reveal${reviewing ? " reviewing" : ""}${sw}"><section class="panel"${reviewing ? " inert" : ""}>
 ${stamp}<span class="kick">${won ? "Match over" : "Hand over"}</span><p class="winner">${esc(title)}</p>${sub ? `<p>${sub}</p>` : ""}${avg}
 <table class="standings"><thead><tr><th class="num">#</th><th>Player</th><th class="num">Hand</th><th>To ${lobby.target}</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
 <div id="hostr" class="hostr"></div>

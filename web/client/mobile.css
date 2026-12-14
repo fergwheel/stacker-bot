@@ -318,8 +318,8 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
 /* Hand review: its own screen over the hand summary, sliding in from the right. A bar on top (Back · title · Ready);
    only the review under it scrolls. --swel: ms since it opened or closed, so a redraw resumes the slide. */
 body:has(.rvscreen) { overflow: hidden; }
-/* the review is its own screen: no camera / bomb / theme buttons, no table code chip (phones and small windows only) */
-@media (max-width: 1099px) { body:has(.rvscreen) header.top, #screen:has(.rvscreen) > .topmeta { display: none; } }
+/* the review is its own screen: no camera / bomb / theme buttons, no table code chip */
+body:has(.rvscreen) header.top, #screen:has(.rvscreen) > .topmeta { display: none; }
 .rvscreen { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); }
 .rvbar { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
   background: var(--panel); box-shadow: 0 1px 0 var(--line), 0 6px 16px rgba(0, 0, 0, .18); }
@@ -337,15 +337,10 @@ body:has(.rvscreen) { overflow: hidden; }
 @keyframes rvout { to { transform: translateX(-30%); opacity: .4; } }
 @keyframes rvback { from { transform: translateX(-30%); opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { .overgrid.swing > .rvscreen, .overgrid.swing > .panel { animation: none; } }
-/* laptops: no popup. The review sits under the hand summary across the whole width, two columns (extras.css), and the
-   summary's own Review / Ready buttons drive it, as before */
+/* laptops: the same screen as on a phone, the review using the window's width in two columns (extras.css) */
 @media (min-width: 1100px) {
-  body:has(.rvscreen) { overflow: visible; }
-  .rvscreen { position: static; z-index: auto; display: block; background: none; }
-  .rvbar { display: none; }
-  .rvbody { overflow: visible; padding: 0; }
-  .rvbody #review { max-width: none; }
-  html:root .overgrid.swing > .rvscreen, html:root .overgrid.swing > .panel { animation: none; }
+  .rvbody { padding-inline: 24px; }
+  .rvbody #review { max-width: 110rem; }
 }
 
 /* Hand summary on a phone: one screen. Tighter rows (a bot's "(bot)" tag stays on the name's line); on its side, the
