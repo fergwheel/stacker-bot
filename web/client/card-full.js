@@ -845,28 +845,28 @@ const FULL = {
     bg: "rings",
     suits: [{ tint: "#d3e5ef", mid: "#b6d4e5" }, { tint: "#d8e4c6", mid: "#bfd3a6" }, { tint: "#edd6c6", mid: "#e0bca6" }, { tint: "#ecd5d8", mid: "#dcb8bd" }],
     cards: {
-      "0:J": { k: .94, art: FREESTYLE }, "0:Q": { k: .94, art: BUTTERFLY }, "0:K": { k: .92, art: LIFEGUARD }, "0:A": { k: .92, art: ANCHOR }, "0:2": { k: .9, art: HIGHDIVE },
-      "1:J": { k: .94, art: CATCHER }, "1:Q": { k: .94, art: PITCHER }, "1:K": { k: .94, art: SLUGGER }, "1:A": { k: .92, art: GRANDSLAM }, "1:2": { k: .9, art: HOMERUN },
-      "2:J": { k: .94, art: HURDLER }, "2:Q": { k: .94, art: RELAY }, "2:K": { k: .94, art: SHOTPUT }, "2:A": { k: .92, art: LONGJUMP }, "2:2": { k: .9, art: JAVELIN, diag: "front" },
-      "3:J": { k: .94, art: DODGEBALL }, "3:Q": { k: .94, art: CORNHOLE }, "3:K": { k: .94, art: TRIVIA }, "3:A": { k: .92, art: BOWLING }, "3:2": { k: .9, art: INNERTUBE } },
+      "0:J": { k: .94, art: FREESTYLE, diag: "none" }, "0:Q": { k: .94, art: BUTTERFLY }, "0:K": { k: .92, art: LIFEGUARD }, "0:A": { k: .92, art: ANCHOR }, "0:2": { k: .9, art: HIGHDIVE, diag: "none" },
+      "1:J": { k: .94, art: CATCHER }, "1:Q": { k: .94, art: PITCHER, diag: "none" }, "1:K": { k: .94, art: SLUGGER }, "1:A": { k: .92, art: GRANDSLAM, diag: "none" }, "1:2": { k: .9, art: HOMERUN },
+      "2:J": { k: .94, art: HURDLER, diag: "none" }, "2:Q": { k: .94, art: RELAY, diag: "none" }, "2:K": { k: .94, art: SHOTPUT }, "2:A": { k: .92, art: LONGJUMP, diag: "none" }, "2:2": { k: .9, art: JAVELIN, diag: "top" },
+      "3:J": { k: .94, art: DODGEBALL }, "3:Q": { k: .94, art: CORNHOLE }, "3:K": { k: .94, art: TRIVIA }, "3:A": { k: .92, art: BOWLING }, "3:2": { k: .9, art: INNERTUBE, diag: "none" } },
   },
   animals: {
     bg: "spots",
     suits: [{ tint: "#d6e3ee", mid: "#bccfe2" }, { tint: "#eedfc4", mid: "#dcc39a" }, { tint: "#cfe8e4", mid: "#a9d4cd" }, { tint: "#dde6c8", mid: "#c3d2a2" }],
     cards: {
-      "0:J": { k: .94, art: TOUCAN }, "0:Q": { k: .94, art: PEACOCK }, "0:K": { k: .94, art: EAGLE }, "0:A": { k: .92, art: OWL }, "0:2": { k: .9, art: HUMMINGBIRD },
-      "1:J": { k: .94, art: FOX }, "1:Q": { k: .94, art: PANDA }, "1:K": { k: .94, art: LION }, "1:A": { k: .92, art: ELEPHANT }, "1:2": { k: .9, art: WOLF },
-      "2:J": { k: .94, art: OCTOPUS }, "2:Q": { k: .94, art: JELLYFISH }, "2:K": { k: .94, art: SHARK }, "2:A": { k: .92, art: TURTLE }, "2:2": { k: .9, art: WHALE },
-      "3:J": { k: .94, art: GECKO }, "3:Q": { k: .94, art: TORTOISE }, "3:K": { k: .94, art: CROC }, "3:A": { k: .92, art: COBRA }, "3:2": { k: .9, art: CHAMELEON } },
+      "0:J": { k: .94, art: TOUCAN, diag: "none" }, "0:Q": { k: .94, art: PEACOCK, diag: "none" }, "0:K": { k: .94, art: EAGLE }, "0:A": { k: .92, art: OWL }, "0:2": { k: .9, art: HUMMINGBIRD },
+      "1:J": { k: .94, art: FOX }, "1:Q": { k: .94, art: PANDA, diag: "none" }, "1:K": { k: .94, art: LION }, "1:A": { k: .92, art: ELEPHANT }, "1:2": { k: .9, art: WOLF },
+      "2:J": { k: .94, art: OCTOPUS }, "2:Q": { k: .94, art: JELLYFISH }, "2:K": { k: .94, art: SHARK }, "2:A": { k: .92, art: TURTLE }, "2:2": { k: .9, art: WHALE, diag: "none" },
+      "3:J": { k: .94, art: GECKO }, "3:Q": { k: .94, art: TORTOISE }, "3:K": { k: .94, art: CROC, diag: "none" }, "3:A": { k: .92, art: COBRA }, "3:2": { k: .9, art: CHAMELEON, diag: "none" } },
   },
   places: {
     bg: "contours",
     suits: [{ tint: "#dfe1e8", mid: "#c7cbd8" }, { tint: "#d2e6e0", mid: "#b2d3c9" }, { tint: "#f0e4c8", mid: "#e2cd9e" }, { tint: "#ecd8d0", mid: "#dbbcb0" }],
     cards: {
-      "0:J": { k: .94, art: MATTERHORN }, "0:Q": { k: .94, art: FUJI }, "0:K": { k: .94, art: EVEREST }, "0:A": { k: .92, art: KILI }, "0:2": { k: .9, art: VESUVIUS },
-      "1:J": { k: .94, art: MISSISSIPPI }, "1:Q": { k: .94, art: NILE }, "1:K": { k: .94, art: AMAZON }, "1:A": { k: .92, art: COLORADO }, "1:2": { k: .9, art: NIAGARA },
-      "2:J": { k: .94, art: EASTER }, "2:Q": { k: .94, art: SANTORINI }, "2:K": { k: .94, art: HAWAII }, "2:A": { k: .92, art: MADAGASCAR }, "2:2": { k: .9, art: BERMUDA },
-      "3:J": { k: .94, art: NEWYORK }, "3:Q": { k: .94, art: LONDON }, "3:K": { k: .94, art: ROME }, "3:A": { k: .92, art: SYDNEY }, "3:2": { k: .9, art: PARIS } },
+      "0:J": { k: .94, art: MATTERHORN }, "0:Q": { k: .94, art: FUJI }, "0:K": { k: .94, art: EVEREST, diag: "none" }, "0:A": { k: .92, art: KILI, diag: "none" }, "0:2": { k: .9, art: VESUVIUS, diag: "none" },
+      "1:J": { k: .94, art: MISSISSIPPI, diag: "none" }, "1:Q": { k: .94, art: NILE, diag: "none" }, "1:K": { k: .94, art: AMAZON, diag: "none" }, "1:A": { k: .92, art: COLORADO, diag: "none" }, "1:2": { k: .9, art: NIAGARA, diag: "none" },
+      "2:J": { k: .94, art: EASTER, diag: "none" }, "2:Q": { k: .94, art: SANTORINI, diag: "none" }, "2:K": { k: .94, art: HAWAII }, "2:A": { k: .92, art: MADAGASCAR }, "2:2": { k: .9, art: BERMUDA },
+      "3:J": { k: .94, art: NEWYORK, diag: "none" }, "3:Q": { k: .94, art: LONDON }, "3:K": { k: .94, art: ROME }, "3:A": { k: .92, art: SYDNEY, diag: "none" }, "3:2": { k: .9, art: PARIS } },
   },
 };
 export const isFullArt = (theme) => Object.hasOwn(FULL, theme);
@@ -941,10 +941,10 @@ export function fullBack(theme) {
   return BACKS[t.bg ?? "rays"]();
 }
 const RANKS = ["J", "Q", "K", "A", "2"];
-// Where a card's diagonal goes when the art takes its place (a card's diag): "front", over the art, where the line is
-// part of the picture (ground, a rope, a seam); "none", where a piece along the diagonal already draws it; or an object
-// { d (its own path, card units, the same turned round), w, front }. By default it runs under the art.
-const DIAG_AT = { front: { front: true }, none: { d: "" } };
+// The diagonal between the halves runs under the art, and shows either side of a piece in the middle. A card's diag
+// changes that: "none" where the art already covers it (a river, the sea, a branch, a rope along it), so it never
+// peeks out from behind; "top" where it is part of the picture, drawn over the art (the javelin's ground).
+const DIAG_AT = { top: { front: true }, none: { d: "" } };
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const FLIP = `transform="rotate(180 30 42)"`;
 
@@ -958,7 +958,7 @@ export function fullFace(theme, rank, suit) {
   const half = part(undefined);
   const name = (themeOf(theme)?.cards?.[ck] ?? "").toUpperCase();
   // The diagonal that splits the halves: under the art unless the card moves it (DIAG_AT).
-  const dg = DIAG_AT[e.diag] ?? e.diag ?? {}, line = dg.d === "" ? "" : `<path d="${dg.d ?? "M16 44.33L44 39.67"}" stroke="${ink}" stroke-width="${dg.w ?? 1.3}" stroke-linecap="round" fill="none"/>`;
+  const dg = DIAG_AT[e.diag] ?? e.diag ?? {}, line = dg.d === "" ? "" : `<path class="dg" d="${dg.d ?? "M16 44.33L44 39.67"}" stroke="${ink}" stroke-width="${dg.w ?? 1.3}" stroke-linecap="round" fill="none"/>`;
   const long = name.length * 3.9 > 42 ? ` textLength="42" lengthAdjust="spacingAndGlyphs"` : "";
   const title = name ? `<text class="ttl" transform="translate(10.4 79) rotate(-90)" font-size="6.8" letter-spacing=".5" fill="${ink}"${long}>${esc(name)}</text>` : "";
   return `<g class="art art-${theme} full">` +
