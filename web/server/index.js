@@ -407,8 +407,12 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
   };
   // A watcher's emote: the seat rules (what may be sent, masking, one a second) without "Keep it calm"/🥜 effects.
   const watcherEmote = (ws, m) => {
+    if (Object.hasOwn(RENAMED, m.emoji)) m.emoji = RENAMED[m.emoji];
     const fixed = isEmote(m.emoji) || isPhrase(m.emoji) || isCustom(m.emoji);
     if (!fixed && !isText(m.emoji)) return fail(ws, "that isn't an emoji or a short message");
+    // A watcher has no player id: only the free phrases (checked trimmed, as for a seat).
+    const token = m.emoji.trim();
+    if ((isCustom(token) || isPhrase(token)) && !locker.has(undefined, `emote:${token}`)) return fail(ws, "unlock that emote in your Locker first");
     const t = Date.now();
     if (t - (ws.emoteAt ?? 0) < 1000) return;
     ws.emoteAt = t;

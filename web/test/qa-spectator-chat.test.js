@@ -52,7 +52,8 @@ test("watcher server edges: name types and bounds, non-string emoji, leave and c
   a.send({ type: "emote" }); // missing field
   await sleep(60);
   assert.equal(a.ws.readyState, WebSocket.OPEN);
-  // markup is relayed as text (client escapes); a phrase and the picture token pass
+  // markup is relayed as text (client escapes); a free phrase passes; a locked phrase or picture is refused (a watcher
+  // has no player id to own one)
   await sleep(1010);
   a.send({ type: "emote", emoji: "<img src=x onerror=1>" });
   assert.equal((await host.until((m) => m.emoji === "<img src=x onerror=1>")).name, "x".repeat(24));
@@ -60,13 +61,20 @@ test("watcher server edges: name types and bounds, non-string emoji, leave and c
   a.send({ type: "emote", emoji: "Keep it calm" });
   await host.until((m) => m.emoji === "Keep it calm");
   await sleep(1010);
-  a.send({ type: "emote", emoji: "drop-sack" });
-  await host.until((m) => m.emoji === "drop-sack");
+  const errs = () => a.msgs.filter((x) => x.type === "error").length;
+  let n = errs();
+  for (const locked of ["drop-sack", " beech", "Go high"]) {
+    if (locked === "Go high") { await sleep(1010); a.send({ type: "emote", emoji: locked }); await host.until((m) => m.emoji === "Lay it down"); continue; } // renamed to a free phrase
+    a.send({ type: "emote", emoji: locked });
+    await a.until(() => errs() === n + 1);
+    n++;
+  }
+  assert.ok(!host.msgs.some((m) => m.type === "emote" && (m.emoji === "drop-sack" || m.emoji.trim?.() === "beech")));
   // leaving or closing lowers the count
   a.send({ type: "leave" });
   await host.until((m) => m.type === "lobby" && m.watchers === 3);
   a.send({ type: "emote", emoji: "🔥" }); // no longer a watcher or seated
-  await a.until((m) => m.type === "error" && a.msgs.filter((x) => x.type === "error").length >= 1);
+  await a.until(() => errs() === n + 1);
   b.ws.close();
   await host.until((m) => m.type === "lobby" && m.watchers === 2);
   for (const w of [host, a, b, c, d]) w.ws.close();
