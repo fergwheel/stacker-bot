@@ -22,13 +22,13 @@ test("emote: one emoji of any kind passes; text, digits and pairs don't", () => 
 // catches: a phrase or picture token missed, an unknown token taken for a picture, text over 60 characters or with a
 // newline / control character let through, the filter not masking a listed word (or masking clean text).
 test("emote: phrases, the picture token and typed text", () => {
-  for (const p of ["Keep it calm", "Go high", "beech"]) assert.ok(isPhrase(p) && isSaid(p) && !isCustom(p), p);
+  for (const p of ["Keep it calm", "Lay it down", "beech"]) assert.ok(isPhrase(p) && isSaid(p) && !isCustom(p), p);
   assert.ok(isCustom("drop-sack") && !isSaid("drop-sack"));
   for (const bad of ["drop-bag", "toString", "constructor", "", null]) assert.ok(!isCustom(bad), String(bad));
   for (const ok of ["gg", "nice hand!", "x".repeat(60), "  padded  ", "😀".repeat(60), "héllo wörld"]) assert.ok(isText(ok), ok);
   for (const bad of ["", "   ", "x".repeat(61), "a\nb", "a\rb", "a\tb", "a\u0000b", "a\u007fb", "a\u0085b", "a\u2028b", "a\u2029b", "a\u202Eb", "a\u2066b", 5, null, undefined, ["hi"]]) assert.ok(!isText(bad), JSON.stringify(bad));
   assert.equal(emoteMs("😀"), 2500);
-  assert.equal(emoteMs("Go high"), 2500);
+  assert.equal(emoteMs("Lay it down"), 2500);
   assert.equal(emoteMs("drop-sack"), 2500);
   assert.equal(emoteMs("nice hand"), 4000);
   assert.equal(maskText("you fucking donkey"), "you ****ing donkey");
@@ -72,11 +72,11 @@ test("emote: relayed with the sender's seat; one a second per seat; phrases, the
   }
   host.send({ type: "emote", emoji: "🎉" }); // another seat has its own limit
   await guest.until((m) => m.emoji === "🎉");
-  c2.send({ type: "emote", emoji: "Go high" });
-  assert.deepEqual(await guest.until((m) => m.emoji === "Go high"), { type: "emote", seat: 2, emoji: "Go high" });
-  c3.send({ type: "emote", emoji: "drop-sack" });
-  assert.deepEqual(await guest.until((m) => m.emoji === "drop-sack"), { type: "emote", seat: 3, emoji: "drop-sack" });
-  assert.deepEqual(guest.msgs.filter((m) => m.type === "emote").map((m) => m.emoji), ["👍🏽", "🎉", "Go high", "drop-sack"]);
+  c2.send({ type: "emote", emoji: "Go high" }); // an older client's name: goes out as "Lay it down"
+  assert.deepEqual(await guest.until((m) => m.emoji === "Lay it down"), { type: "emote", seat: 2, emoji: "Lay it down" });
+  c3.send({ type: "emote", emoji: "not calm enough" });
+  assert.deepEqual(await guest.until((m) => m.emoji === "not calm enough"), { type: "emote", seat: 3, emoji: "not calm enough" });
+  assert.deepEqual(guest.msgs.filter((m) => m.type === "emote").map((m) => m.emoji), ["👍🏽", "🎉", "Lay it down", "not calm enough"]);
 
   await new Promise((r) => setTimeout(r, 1100));
   guest.send({ type: "emote", emoji: "  nice hand  " }); // typed text: trimmed
@@ -84,7 +84,7 @@ test("emote: relayed with the sender's seat; one a second per seat; phrases, the
   host.send({ type: "emote", emoji: "x".repeat(60) }); // 60 is the most
   await guest.until((m) => m.emoji === "x".repeat(60));
   c2.send({ type: "emote", emoji: "you fucking donkey" }); // a listed word is masked before anyone gets it
-  assert.equal((await guest.until((m) => m.seat === 2 && m.emoji !== "Go high")).emoji, "you ****ing donkey");
+  assert.equal((await guest.until((m) => m.seat === 2 && m.emoji !== "Lay it down")).emoji, "you ****ing donkey");
   assert.ok(!JSON.stringify(c2.msgs).includes("fucking"));
   for (const c of [host, guest, c2, c3]) c.ws.close();
 });

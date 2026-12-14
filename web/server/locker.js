@@ -1,37 +1,71 @@
-// Lockers: each person's crates and card packs, unlocked cosmetics and chosen look. An append-only JSON-lines file
-// replayed at startup, keyed by the browser id (pid), like the leaderboard. Lines:
-//   { type: "crate", id, tier, t }         a crate or pack earned (tier "win": first place, "pack": second place)
-//   { type: "open",  id, tier, items, t }  one of that tier opened; items is what it gave (cosmetics.js rollCrate)
-//   { type: "look",  id, look, cards }     the look and face cards worn (already checked against what id owned)
-// What a crate or pack gives is rolled here and written before the client sees it, so the opening animation only
-// shows a result that is already yours. Lines from older versions (tier "second", "deck:" items, a single item)
-// are skipped or read as far as they still make sense.
+// Lockers: each person's crates and card packs, unlocks, fragments, season-pass XP and chosen look. An append-only
+// JSON-lines file replayed at startup, keyed by the browser id (pid), like the leaderboard. Lines:
+//   { type: "crate", id, tier, t }                 a crate or pack earned (tier: a CRATES quality or "pack"; old
+//                                                  "win"/"second" = common)
+//   { type: "open",  id, tier, items, t }          one opened; items is what it gave (cosmetics.js rollCrate). Older
+//                                                  lines carry a single item and the fragments a repeat gave (frags)
+//   { type: "craft", id, item, cost, t }           fragments spent on a missing face card
+//   { type: "xp",    id, season, xp, firstWin, t } XP earned in a season; firstWin: the day ("YYYY-MM-DD") whose
+//                                                  first-win bonus this was
+//   { type: "claim", id, season, tier, item, crate, frags, t }  a pass tier's reward taken
+//   { type: "look",  id, look, cards, bg }         the look, face cards and background worn (already checked against
+//                                                  what id owned)
+// Every roll and check happens here and is written before the client sees it, so the opening animation only shows a
+// result that is already yours. Items that no longer exist (the old "deck:" pieces) are skipped on replay.
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { CRATES, ITEMS, cleanCards, cleanLook, isTier, rollCrate } from "../client/cosmetics.js";
+import { CRAFT_COST, CRATES, FRAGMENTS, ITEMS, KEPT, OLD_TIERS, cleanBg, cleanCards, cleanLook, isTier, owns, rollCrate, tierOf } from "../client/cosmetics.js";
 
-const noCrates = () => Object.fromEntries(Object.keys(CRATES).map((t) => [t, 0]));
+const QUALITIES = Object.keys(CRATES);
+const noCrates = () => Object.fromEntries(QUALITIES.map((q) => [q, 0]));
 
-export function openLocker(file) {
-  const lockers = new Map(); // id → { crates: { win, pack }, owned: Set, look, cards }
+// kept(id): whether id was an account by the end of KEEP_SEASON, so it also holds what was free before the Locker
+// (cosmetics.js KEPT). Derived each time, never written: the leaderboard knows when each id took its first name.
+export function openLocker(file, kept = () => false) {
+  const lockers = new Map(); // id → { crates, owned: Set, frags, pass: Map season → { xp, claimed: Set }, firstWinDay, look, cards, bg }
+  // A crate tier as written, old names mapped; null for anything else (not "constructor" and the like).
+  const tierName = (tier) => (typeof tier !== "string" ? null : Object.hasOwn(CRATES, tier) ? tier : Object.hasOwn(OLD_TIERS, tier) ? OLD_TIERS[tier] : null);
   const of = (id) => {
     let l = lockers.get(id);
-    if (!l) lockers.set(id, (l = { crates: noCrates(), owned: new Set(), look: null, cards: null }));
+    if (!l) lockers.set(id, (l = { crates: noCrates(), owned: new Set(), frags: 0, pass: new Map(), firstWinDay: null, look: null, cards: null, bg: null }));
     return l;
   };
+  const passOf = (l, season) => {
+    let p = l.pass.get(season);
+    if (!p) l.pass.set(season, (p = { xp: 0, claimed: new Set() }));
+    return p;
+  };
+  const num = (x) => (Number.isFinite(x) ? x : 0);
+  // Everything id holds: its own unlocks, plus the kept items for an account from before the Locker.
+  const ownedOf = (id, l) => (kept(id) ? new Set([...l.owned, ...KEPT]) : l.owned);
 
   function apply(line) {
     if (typeof line.id !== "string" || !line.id) return;
     const l = of(line.id);
-    if (line.type === "crate" && isTier(line.tier)) l.crates[line.tier]++;
-    else if (line.type === "open" && isTier(line.tier)) {
-      l.crates[line.tier] = Math.max(0, l.crates[line.tier] - 1);
-      const items = Array.isArray(line.items) ? line.items : [line.item];
-      for (const it of items) if (typeof it === "string" && ITEMS.has(it)) l.owned.add(it);
+    const tier = tierName(line.tier);
+    if (line.type === "crate" && tier) l.crates[tier]++;
+    else if (line.type === "open" && tier) {
+      l.crates[tier] = Math.max(0, l.crates[tier] - 1);
+      for (const it of Array.isArray(line.items) ? line.items : [line.item]) if (typeof it === "string" && ITEMS.has(it)) l.owned.add(it);
+      l.frags += num(line.frags);
+    } else if (line.type === "craft" && typeof line.item === "string") {
+      l.frags -= num(line.cost);
+      if (ITEMS.has(line.item)) l.owned.add(line.item);
+    } else if (line.type === "xp" && typeof line.season === "string") {
+      passOf(l, line.season).xp += num(line.xp);
+      if (typeof line.firstWin === "string") l.firstWinDay = line.firstWin;
+    } else if (line.type === "claim" && typeof line.season === "string") {
+      passOf(l, line.season).claimed.add(line.tier);
+      if (typeof line.item === "string") l.owned.add(line.item);
+      const q = tierName(line.crate);
+      if (q) l.crates[q]++;
+      l.frags += num(line.frags);
     } else if (line.type === "look") {
-      l.look = cleanLook(line.look, l.owned);
-      l.cards = cleanCards(line.cards, l.owned);
+      const owned = ownedOf(line.id, l);
+      l.look = cleanLook(line.look, owned);
+      l.cards = cleanCards(line.cards, owned);
+      l.bg = cleanBg(line.bg, owned);
     }
   }
   if (file) {
@@ -46,36 +80,73 @@ export function openLocker(file) {
     apply(line);
     if (file) appendFileSync(file, JSON.stringify(line) + "\n");
   };
+  // An item you get: new, or fragments if you already hold it.
+  const gain = (owned, item) => ({ item, frags: owned.has(item) ? FRAGMENTS[ITEMS.get(item).rarity] ?? 0 : 0 });
 
   return {
     grant: (id, tier, t = Date.now()) => isTier(tier) && write({ type: "crate", id, tier, t }),
-    // Opens one crate or pack: { items } or { error }. items is [] when you already own everything it can hold;
-    // then nothing is used up (it keeps for when new items arrive).
+    // Opens one crate or pack: { items } or { error }. items is [] when you already own everything it can hold; then
+    // nothing is used up (it keeps for when new items arrive).
     open(id, tier, rand = Math.random, t = Date.now()) {
       if (!isTier(tier)) return { error: "no such crate" };
       const l = of(id);
       if (l.crates[tier] < 1) return { error: tier === "pack" ? "no card pack to open" : "no crate to open" };
-      const items = rollCrate(tier, l.owned, rand);
+      const items = rollCrate(tier, ownedOf(id, l), rand);
       if (items.length) write({ type: "open", id, tier, items, t });
       return { items };
     },
-    // Wear a look and face cards. Anything not owned is dropped back to the default, silently.
-    setLook(id, look, cards) {
+    // Spend fragments on a missing face card: { item } or { error }.
+    craft(id, item, t = Date.now()) {
+      const it = typeof item === "string" && ITEMS.get(item);
+      if (!it || it.kind !== "card") return { error: "not a face card" };
       const l = of(id);
-      write({ type: "look", id, look: cleanLook(look, l.owned), cards: cleanCards(cards ?? l.cards, l.owned) });
+      if (l.owned.has(item)) return { error: "already yours" };
+      const cost = CRAFT_COST[it.rarity];
+      if (l.frags < cost) return { error: "not enough fragments" };
+      write({ type: "craft", id, item, cost, t });
+      return { item };
     },
-    // What the locker screen shows.
-    get(id) {
+    // XP for a season. firstWin: the day whose first-win bonus this is (see firstWinDone).
+    addXp(id, season, xp, { firstWin = null, t = Date.now() } = {}) {
+      if (!(xp > 0)) return;
+      write(firstWin ? { type: "xp", id, season, xp, firstWin, t } : { type: "xp", id, season, xp, t });
+    },
+    firstWinDone: (id, day) => lockers.get(id)?.firstWinDay === day,
+    // Take pass tier n's reward: { item, frags } or { crate }, or { error }.
+    claim(id, season, n, t = Date.now()) {
+      const reward = typeof season === "string" && tierOf(season, n);
+      if (!reward) return { error: "no such tier" };
+      const l = of(id);
+      const p = passOf(l, season);
+      if (p.claimed.has(n)) return { error: "already claimed" };
+      if (p.xp < reward.xp) return { error: "not reached yet" };
+      const got = reward.item ? gain(ownedOf(id, l), reward.item) : { crate: reward.crate };
+      write({ type: "claim", id, season, tier: n, ...got, t });
+      return got;
+    },
+    // Wear a look, a deck and a background. Anything not owned is dropped back to the default, silently; a field
+    // left out keeps what was worn.
+    setLook(id, look, cards, bg) {
+      const l = of(id), owned = ownedOf(id, l);
+      write({ type: "look", id, look: cleanLook(look ?? l.look, owned), cards: cleanCards(cards ?? l.cards, owned), bg: cleanBg(bg ?? l.bg, owned) });
+    },
+    // What the locker screen shows. pass: XP and claimed tiers in the season asked about.
+    get(id, season = null) {
       const l = lockers.get(id);
-      return { crates: { ...noCrates(), ...l?.crates }, owned: [...(l?.owned ?? [])], look: l?.look ?? cleanLook(null), cards: l?.cards ?? cleanCards(null), picked: !!l?.look };
+      const p = season && l?.pass.get(season);
+      return { crates: { ...(l?.crates ?? noCrates()) }, owned: [...ownedOf(id, l ?? { owned: new Set() })], frags: l?.frags ?? 0, pass: { season, xp: p?.xp ?? 0, claimed: [...(p?.claimed ?? [])] },
+        look: l?.look ?? cleanLook(null), cards: l?.cards ?? cleanCards(null), bg: l?.bg ?? "patio", picked: !!l?.look };
     },
-    // The face cards a seat's cards are drawn with (in their hand and on the pile, for everyone): the cards map, or
-    // null when every card is classic.
+    // The face cards a seat's cards are drawn with (in their hand and on the pile, for everyone): the per-suit map, or
+    // null when every suit is classic.
     cardsOf(id) {
       const c = typeof id === "string" && lockers.get(id)?.cards;
       return c && Object.values(c).some(Boolean) ? c : null;
     },
     // The look a seat shows, or null for someone who never picked one (they show the plain default).
+    bgOf: (id) => (typeof id === "string" && lockers.get(id)?.bg) || "patio",
+    // Whether id may use an item (free ones: everyone).
+    has: (id, item) => owns(ownedOf(id, lockers.get(id) ?? { owned: new Set() }), item),
     lookOf: (id) => (typeof id === "string" && lockers.get(id)?.look) || null,
   };
 }

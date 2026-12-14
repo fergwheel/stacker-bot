@@ -5,13 +5,11 @@
 import { BAD_DECK, RANK_NAMES, SUIT_SYMBOLS, cardText, deckOf, rankOf, suitOf } from "/engine/cards.js";
 import { CARD_ART_CSS, isFullArt, themedCenter } from "./card-art.js";
 
-// The face cards this player has equipped: a map { "<suit>:<rank>": theme | null } (cosmetics.js cleanCards), e.g.
-// { "3:J": "substances" } draws the J♥ in the substances art. Your own map draws your hand and your plays; other people's
-// plays use theirs (render.js passes seat.deck). setCardThemes() is called when your locker loads or changes.
-let THEMED = {};
-export const setCardThemes = (t) => { THEMED = t && typeof t === "object" ? { ...t } : {}; };
-// The key a card has in a cards map: "0:J" for J♠.
-export const themeKey = (id) => `${suitOf(id)}:${RANK_NAMES[rankOf(id)]}`;
+// The face cards this player has equipped: one theme (or null, the classic face) per suit, { 0..3 } (cosmetics.js
+// cleanCards). Your own map draws your hand and your plays; other people's plays use theirs (render.js passes
+// seat.deck). setCardThemes() is called when your locker loads or changes.
+let THEMED = { 0: null, 1: null, 2: null, 3: null };
+export const setCardThemes = (t) => { THEMED = { 0: null, 1: null, 2: null, 3: null, ...(t && typeof t === "object" ? t : {}) }; };
 // Whether a theme has art for this card yet (a theme can ship before its art: its cards draw the classic face).
 export const hasArt = (theme, id) => themedCenter(theme, rankOf(id), suitOf(id)) !== "";
 
@@ -57,7 +55,7 @@ export function cardSvg(id, { selected = false, dim = false, small = false, them
   const ix = (extra = "") =>
     `<g ${extra}><text class="rk" x="5" y="${17 * big}" font-size="${(rank === "10" ? 14 : 16) * big}">${rank}</text>` +
     `<text class="su" x="5.5" y="${30 * big + (small ? 3 : 0)}" font-size="${12 * big}">${suit}</text></g>`;
-  const theme = !small && r >= 8 ? themes?.[`${suitOf(id)}:${rank}`] : null;
+  const theme = !small && r >= 8 ? themes?.[suitOf(id)] : null;
   const art = theme ? themedCenter(theme, r, suitOf(id)) : ""; // "" when the theme has no art for it yet
   if (art) classes.push("themed", `r${rank}`);
   // A full-art theme's face covers the whole card (its own tint, bands and outline), so it goes under the indexes.

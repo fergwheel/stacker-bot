@@ -7,7 +7,8 @@ import { SCRIPTS, TIPS, TOUR } from "./tutorial.js";
 import { onTipAct, showTip } from "./coach.js";
 import { CARD_CSS, cardSvg } from "./cards-svg.js";
 import { BOMB_FX, bombFx } from "./bombfx.js";
-import { crateNote, lockerHtml, lockerOpen, onLocker, onLockerClick } from "./locker.js";
+import { crateNote, lockerHtml, lockerLook, lockerOpen, myBg, onLocker, onLockerClick, ownedBgs, ownsEmote, passCard, setBg, xpNote } from "./locker.js";
+import { BACKGROUNDS } from "./cosmetics.js";
 import { CUSTOM, DEFAULT_EMOJI, emoteMs, isCustom, isEmote, isPhrase, isSaid, isText, parseFavs, PHRASES, serializeFavs, toggleFav } from "./emote.js";
 import { clearSession, createNet, inApp, isLive, loadSession, saveSession, serverOrigin, unlive } from "./net.js";
 import { CAMS, GUIDES, TABS, esc, invitesHtml, isRankedSetup, boardHtml, gamesHtml, handOverHtml, homeHtml, profileHtml, howtoHtml, joinHtml, keepReview, lobbyHtml, seatBanner, seasonNameHtml, tableHtml, updateHtml } from "./render.js";
@@ -23,7 +24,7 @@ const HOLD_PASS_MS = 650; // hold Pass this long, off your turn, to queue a pass
 const pref = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } } };
 const S = {
   boardAll: pref.get("boardAll") === "1", // leaderboard: everyone, not only players with 5+ matches
-  emotes: new Map(), // seat → { emoji, at }: shown over that seat for emoteMs
+  emotes: new Map(), // seat → { emoji, name, at }: shown over that seat for emoteMs; seat null = a watcher (name is theirs)
   seatFx: new Map(), // seat → { kind: "play" | "pass" | "out", at }: that seat's last move, animated on its avatar for FX_MS
   typing: new Map(), // seat → at: that seat is typing a message (until it stops, sends, or TYPING_MS)
   muted: new Set((() => { try { return JSON.parse(pref.get("muted")) ?? []; } catch { return []; } })()), // leaderboard (else table) names whose messages you hide
@@ -70,8 +71,17 @@ document.addEventListener("keydown", (e) => {
   setTab(TABS[to], true);
 });
 // A first visit (no player id yet) opens the tutorial table (#tutorial); How to play links to it too.
+// A link from "Save your player code" (Locker): #code=<pid> opens Profile with that code in "Use a saved code", so
+// nothing switches until the player taps Use.
+function takeCodeLink() {
+  if (!location.hash.startsWith("#code=")) return;
+  S.linkCode = decodeURIComponent(location.hash.slice(6));
+  history.replaceState(null, "", "#profile");
+}
+takeCodeLink();
 if (!pref.get("pid") && !location.hash) history.replaceState(null, "", "#tutorial");
 let pid = pref.get("pid") || (() => { const id = crypto.randomUUID(); pref.set("pid", id); return id; })();
+const fetchLocker = () => lockerOpen((x) => net.send({ ...x, pid }), pid);
 const screen = $("screen");
 const inviteBox = Object.assign(document.createElement("div"), { id: "invites" });
 document.body.append(inviteBox);
@@ -102,29 +112,23 @@ for (let row = 0; row < ROWS; row++)
   }
 document.body.prepend(floor);
 
-// Skins (skins.css): the header button cycles them; index.html applies the saved one before first paint.
-const SKINS = [["", "Patio"], ["beach", "Beach Sunset"], ["alpine", "Alpine"], ["rooftop", "Rooftop"], ["notebook", "Notebook"]];
+// Backgrounds (skins.css): Locker items now. At a table everyone sees the host's (lobby.bg); elsewhere your own. The
+// header button cycles the ones you own. index.html applies the last one shown before first paint.
+const SKINS = [["", "Patio"], ...BACKGROUNDS.filter(([k]) => k !== "patio")];
 const root = document.documentElement, skinBtn = $("skin");
-const showSkin = () => {
-  const name = (SKINS.find(([k]) => k === (root.dataset.skin ?? "")) ?? SKINS[0])[1];
+function applySkin() {
+  const bg = (S.lobby && route().lobbyCode ? S.lobby.bg : myBg()) ?? pref.get("skin") ?? "";
+  const k = bg === "patio" ? "" : bg;
+  if ((root.dataset.skin ?? "") !== k) { if (k) root.dataset.skin = k; else delete root.dataset.skin; pref.set("skin", k); }
+  if (!skinBtn) return;
+  const name = (SKINS.find(([s]) => s === k) ?? SKINS[0])[1];
   skinBtn.querySelector("span").textContent = name;
-  skinBtn.setAttribute("aria-label", `Look: ${name}. Change it`);
-};
-function setSkin(k) {
-  if (k) root.dataset.skin = k; else delete root.dataset.skin;
-  pref.set("skin", k);
-  if (skinBtn) showSkin();
+  skinBtn.setAttribute("aria-label", `Background: ${name}. Change it`);
 }
-skinBtn?.addEventListener("click", () => setSkin(SKINS[(SKINS.findIndex(([s]) => s === (root.dataset.skin ?? "")) + 1) % SKINS.length][0]));
-if (skinBtn) showSkin();
-
-// Camera (camera.css): picked only in the table's settings sheet; index.html applies the saved one (or ?cam=).
-// Seat positions are projected in render.js, so a change redraws the screen.
-function setCam(k) {
-  if (k) root.dataset.cam = k; else delete root.dataset.cam;
-  pref.set("cam", k);
-  render();
-}
+skinBtn?.addEventListener("click", () => {
+  const mine = ownedBgs(), at = mine.indexOf(myBg() ?? "patio");
+  if (mine.length > 1) setBg(mine[(at + 1) % mine.length]);
+});
 
 // Bomb animations (bombfx.js), in every view, top-down too. A real bomb picks one at random from BOMB_FX: a nuke with
 // the bomb's rank in the cloud, or the table cracking under the bomb and falling apart ("flip", the player who was
@@ -166,6 +170,8 @@ let typingOn = false;
 const setTyping = (on) => { if (on !== typingOn) (typingOn = on), net.send({ type: "typing", on }); };
 // Favorites (pref emoteFav) sit in a row above All; Edit makes a tap pin / unpin instead of send.
 let emoteFavs = [], emoteEditing = false;
+// Pictures and phrases are Locker items; a pinned one you no longer hold (another player code adopted) stays hidden.
+const canSend = (e) => !(isPhrase(e) || isCustom(e)) || ownsEmote(e);
 const emoteChip = (e) => {
   const pin = emoteEditing && emoteFavs.includes(e) ? " pinned" : "";
   if (isCustom(e)) return `<button type="button" class="pic${pin}" data-emoji="${e}" aria-label="${e.replace("-", " ")}"><img src="${CUSTOM[e]}" alt=""></button>`;
@@ -175,8 +181,8 @@ function drawEmotes() {
   $("emoteedit").textContent = emoteEditing ? "Done" : "Edit";
   $("emoteallhd").textContent = emoteEditing ? "Tap to pin or unpin" : "All";
   emotePop.classList.toggle("editing", emoteEditing);
-  $("emotefav").innerHTML = emoteFavs.map(emoteChip).join("") || `<span class="aside">Tap Edit, then tap any emote to pin it here.</span>`;
-  $("emoterecent").innerHTML = [...PHRASES, ...Object.keys(CUSTOM), ...new Set([...DEFAULT_EMOJI, ...recentEmotes()])].map(emoteChip).join("");
+  $("emotefav").innerHTML = emoteFavs.filter(canSend).map(emoteChip).join("") || `<span class="aside">Tap Edit, then tap any emote to pin it here.</span>`;
+  $("emoterecent").innerHTML = [...PHRASES.filter(ownsEmote), ...Object.keys(CUSTOM).filter(ownsEmote), ...new Set([...DEFAULT_EMOJI, ...recentEmotes()])].map(emoteChip).join("");
 }
 // Wide screens: in the margin right of the table, top level with the 😀, kept on screen. Phones: just above it, right edges level.
 function placeEmotePop() {
@@ -204,7 +210,7 @@ function emotePicker(open) {
   emoteIn.value = "";
   emoteFavs = parseFavs(pref.get("emoteFav")); emoteEditing = false;
   drawEmotes(); placeEmotePop();
-  emoteIn.focus(); // inside the tap, so iOS raises the keyboard
+  if (!matchMedia("(pointer: coarse)").matches) emoteIn.focus(); // touch: no keyboard until they tap the chat box
 }
 $("emoteedit").addEventListener("click", () => { emoteEditing = !emoteEditing; drawEmotes(); });
 function sendEmote(emoji) {
@@ -367,12 +373,12 @@ const net = createNet({
     S.status = s === "connected" ? "" : "Reconnecting…";
     if (s === "connected") peekAll();
     if (s === "connected") S.autoKey = null; // an auto-pass sent on a dead socket never arrived: let it fire again
-    if (s === "connected" && S.watch) net.send({ type: "spectate", code: S.watch }); // a new socket watches nothing yet
+    if (s === "connected" && S.watch) net.send({ type: "spectate", code: S.watch, name: store.get() }); // a new socket watches nothing yet
     render();
   },
   onMessage(m) {
     // Before pending is cleared: someone's emoji must not re-enable a button you just pressed.
-    if (m.type === "emote") return void (S.typing.delete(m.seat), S.emotes.set(m.seat, { emoji: m.emoji, at: performance.now() }), setTimeout(render, emoteMs(m.emoji) + 50), render());
+    if (m.type === "emote") return void (S.typing.delete(m.seat), S.emotes.set(m.seat, { emoji: m.emoji, name: m.name, at: performance.now() }), setTimeout(render, emoteMs(m.emoji) + 50), render());
     if (m.type === "typing") return void (m.on ? S.typing.set(m.seat, performance.now()) : S.typing.delete(m.seat), setTimeout(render, TYPING_MS + 50), render());
     S.pending = false;
     if (m.type === "hello") {
@@ -386,7 +392,7 @@ const net = createNet({
       S.models = m.models ?? [];
       // Your look and card sets, on every connect: your hand and plays wear them. Only a server that has lockers
       // says so (an older one would answer "unknown message type").
-      if (m.locker) lockerOpen((x) => net.send({ ...x, pid }));
+      if (m.locker) fetchLocker();
       startTutorial();
     } else if (m.type === "joined") {
       if (S.joined?.code !== m.code) S.handScores.clear(), S.invited.clear();
@@ -418,8 +424,6 @@ const net = createNet({
       }
       S.st = m; S.error = "";
       S.turnEnds = m.clockMs == null ? null : performance.now() + m.clockMs;
-      S.thinkEnds = m.thinkMs ? performance.now() + m.thinkMs[0] : null; // a bot's thinking time, for the turn bar
-      S.thinkTotal = m.thinkMs?.[1] ?? null;
       // The pile is this trick's plays, oldest first; the server only sends the top one.
       const key = (c) => [...c].sort((a, b) => a - b).join(",");
       const fx = (cards, kind) => cards.includes(TOP_CARD) ? "crown" : kind === BOMB ? "bomb" : rareFx();
@@ -432,6 +436,9 @@ const net = createNet({
         if (prev && m.history.length === prev.history.length + 1 && last.action !== "pass") {
           S.pile = [...(prev.table ? S.pile : []), { seat: last.seat, cards: last.action, fx: fx(last.action, null) }].slice(-6);
           S.landAt = performance.now(); S.holdUntil = S.landAt + HOLD_MS; setTimeout(render, HOLD_MS + 20);
+        } else if (prev?.table && m.history.length > prev.history.length) {
+          // The round ended on passes: the winning play stays HOLD_MS, so you see who took it before the lead.
+          S.holdUntil = performance.now() + HOLD_MS; setTimeout(render, HOLD_MS + 20);
         } else if (!(performance.now() < S.holdUntil)) (S.pile = []), (S.milk = []);
       } else {
         if (!prev?.table) (S.pile = []), (S.trick = []), (S.milk = []), (S.holdUntil = 0); // a new trick: drop a held one
@@ -449,8 +456,11 @@ const net = createNet({
       const again = S.over && JSON.stringify(S.over.record) === JSON.stringify(m.record);
       S.over = m; S.selected.clear(); S.error = "";
       if (again) return render();
-      const crate = m.crates?.find((c) => c.seat === S.joined?.seat);
-      if (crate) crateNote(crate.tier); // you placed first or second: a crate is waiting in your Locker
+      // Match over: a crate you earned says so (opening it from the note leaves the finished table); otherwise the XP
+      // the match gave (every hand's XP lands quietly).
+      const crate = m.crates?.find((c) => c.seat === S.joined?.seat), xp = m.xp?.find((x) => x.seat === S.joined?.seat);
+      if (crate) crateNote(crate.tier, undefined, () => (S.joined ? leaveTable("locker") : (location.hash = "locker")));
+      else if (xp && m.matchWinner != null) xpNote(xp);
       scoreMyHand(m.record);
       S.revealAt = performance.now();
       S.final = S.st ? finalState(S.st, m.record) : null;
@@ -499,6 +509,7 @@ const net = createNet({
       onLocker(m);
     } else if (m.type === "profile") {
       if (S.friends && S.friends.name !== m.name) net.send({ type: "friends", pid }); // a new name: friends can find you now
+      if (S.profile && S.profile.name !== m.name) lockerOpen((x) => net.send({ ...x, pid }), pid); // a first name can bring kept items (cosmetics.js KEPT)
       S.profile = m;
       if (["rename", "setCode", "setBio"].includes(S.lastAct)) { S.saved = S.justSaved = S.lastAct; S.lastAct = null; }
       if (S.gate?.kind === "name" && m.named) { const { retry } = S.gate; S.gate = null; S.lastAct = null; if (retry) return send(retry); }
@@ -761,7 +772,10 @@ function draw() {
   // (an emote, someone joining) redraws the lobby: without this the host's typed "Play to" is lost unsent.
   const a = document.activeElement, field = a?.matches?.(".stpop input, .fsheet input") ? a : null;
   const fieldSel = field && (field.id ? `#${field.id}` : `input[name="${field.name}"]:checked`), typed = field?.type === "radio" ? null : field?.value;
+  applySkin();
   drawScreen();
+  // Profile redraws when its data arrives; refill the linked code each time until the player taps Use.
+  if (S.linkCode && $("usecode") && !$("usecode").value) $("usecode").value = S.linkCode;
   const again = fieldSel ? screen.querySelector(fieldSel) : null;
   if (again) { if (typed != null && !S.clearFname) again.value = typed; again.focus(); } // a just-added friend's name clears, focus stays
   S.clearFname = false; // the lobby's Friends sheet has an #fname too; the home screen resets this itself
@@ -776,7 +790,7 @@ function liveEmotes() {
   const now = performance.now(), live = {};
   for (const [seat, e] of S.emotes) {
     if (now - e.at >= emoteMs(e.emoji)) S.emotes.delete(seat);
-    else if (!(isSaid(e.emoji) && S.muted.has(muteKey(seat)))) live[seat] = { emoji: e.emoji, el: now - e.at };
+    else if (!(isSaid(e.emoji) && S.muted.has(muteKey(seat)))) live[seat] = { emoji: e.emoji, name: e.name, el: now - e.at };
   }
   return live;
 }
@@ -813,7 +827,7 @@ function drawScreen() {
     const edited = (id) => { const el = $(id); return el && el.value !== el.defaultValue ? el.value : undefined; };
     const typed = { pname: edited("pname"), pcode: edited("pcode"), pbio: edited("pbio") };
     const actOf = { pname: "rename", pcode: "setCode", pbio: "setBio" };
-    screen.innerHTML = profileHtml(S.profile, pid, S.codeErr, S.saved);
+    screen.innerHTML = profileHtml(S.profile, pid, S.codeErr, S.saved, lockerLook());
     for (const [id, v] of Object.entries(typed)) if (v !== undefined && !$(id).disabled && actOf[id] !== S.justSaved) $(id).value = v;
     S.justSaved = null;
     return;
@@ -877,8 +891,10 @@ function drawScreen() {
     if (phase === "lobby") {
       screen.innerHTML = lobbyHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), typing: liveTyping(), lobby, seat: joined.seat, agents: S.agents, models: S.models, link: `${serverOrigin()}/#lobby=${lobby.code}`, pending: S.pending, fillAgent: S.fillAgent, friends: S.friends, invited: S.invited, settings: !!S.settings, fsheet: !!S.fsheet, openRow: S.openRow, err: S.errAt === "friend" ? { at: "friend", msg: S.error } : {} });
     } else if ((phase === "handOver" || phase === "matchOver") && over && !(S.final && sinceReveal < HOLD_MS)) {
-      const open = $("review");
+      const open = $("review"), openStr = $("hostr");
       screen.innerHTML = handOverHtml({ lobby, over, seat: joined.seat, handScores: [...S.handScores.values()].filter((x) => x !== null), reviewing: S.reviewing, swing: S.swingAt == null ? null : { el: performance.now() - S.swingAt, back: !S.reviewing }, pending: S.pending, friends: S.friends, el: Math.max(0, sinceReveal - (S.final ? HOLD_MS : 0)) });
+      // the starting-hands table is kept across redraws like the review, so its scores aren't asked for again
+      keepReview(openStr, $("hostr"), JSON.stringify(over.record.hands), (el) => mountExtra("review", el, { record: over.record, names: lobby.seats.map((s) => s.name), agents: S.agents, askStrength, askControl, me: joined.seat }, "mountStartingHands"));
       if (S.reviewing) keepReview(open, $("review"), JSON.stringify(over.record), (el) => mountExtra("review", el, { record: over.record, names: lobby.seats.map((s) => s.name), agents: S.agents, askRank, askStrength, askControl, editorLink: phase === "matchOver", me: joined.seat }, "mountReview",
         () => S.scrollReview && ((S.scrollReview = false), $("review").scrollIntoView({ behavior: "smooth", block: "start" }))));
     } else if (st) {
@@ -890,7 +906,7 @@ function drawScreen() {
       slideMarker(() => (screen.innerHTML = tableHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), fx: liveFx(), typing: liveTyping(),
         lobby, st: ending ? S.final : st, selected: S.selected, ...(ending ? { canPlay: false, canPass: false } : legality()), pending: S.pending,
         pile: ending ? [...S.pile, { seat: S.final.tableSeat, cards: S.final.table.cards }].slice(-6) : st.table || performance.now() < S.holdUntil ? S.pile : [], autoPass: S.autoPass, combos: S.combos, order: S.order, passAll: S.passAll,
-        sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: SKINS, skin: root.dataset.skin ?? "", cam: root.dataset.cam ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, thinkLeft: S.thinkEnds == null ? null : Math.max(0, S.thinkEnds - performance.now()), thinkTotal: S.thinkTotal, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
+        sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: SKINS, skin: root.dataset.skin ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
         land: performance.now() - S.landAt < PILE_FX_MS ? performance.now() - S.landAt : null,
         milk: ending || !(st.table || performance.now() < S.holdUntil) ? [] : S.milk.map((m) => ({ seat: m.seat, el: performance.now() - m.at })),
         dealt: !ending && dealt < 2500 ? dealt : null, ending: ending ? sinceReveal : null,
@@ -908,7 +924,7 @@ function drawScreen() {
   const fin = $("fname"), fname = fin?.value, ffocus = fin && document.activeElement === fin && [fin.selectionStart, fin.selectionEnd]; // a half-typed friend name survives list pushes
   screen.innerHTML = r.lobbyCode
     ? joinHtml({ code: r.lobbyCode, name: form.name, pending: S.pending, peek: S.peek, mine: code === r.lobbyCode || S.peek?.yours >= 0, banner: code === r.lobbyCode ? "" : banner, err })
-    : homeHtml({ ...form, pending: S.pending, banner, err, tab: (S.tab = err.at === "code" || err.at === "create" ? "play" : S.tab), fresh: performance.now() - S.tabAt < 250, board: S.board, profile: S.profile, friends: S.friends, from: S.tabFrom, openRow: S.openRow, myTable: tableCode() });
+    : homeHtml({ ...form, passCard: passCard(), pending: S.pending, banner, err, tab: (S.tab = err.at === "code" || err.at === "create" ? "play" : S.tab), fresh: performance.now() - S.tabAt < 250, board: S.board, profile: S.profile, look: lockerLook(), friends: S.friends, from: S.tabFrom, openRow: S.openRow, myTable: tableCode() });
   // the thumb was drawn at the last tab; move it two frames later so the slide plays across the re-render
   const tabsEl = screen.querySelector(".home .tabs"), tabNow = TABS.indexOf(S.tab);
   if (tabsEl && S.tabFrom !== S.tab) requestAnimationFrame(() => requestAnimationFrame(() => tabsEl.style.setProperty("--i", tabNow)));
@@ -1184,7 +1200,7 @@ screen.addEventListener("click", (e) => {
     // Moving to a new browser (or after clearing site data): adopt the saved code, and with it the name and rating.
     const v = val("usecode");
     if (v.length < 8 || v.length > 64) { S.codeErr = "That doesn't look like a player code. Paste the whole thing."; return render(); }
-    pid = v; pref.set("pid", v); S.codeErr = ""; S.board = undefined;
+    pid = v; pref.set("pid", v); S.codeErr = ""; S.linkCode = null; S.board = undefined; lockerOpen((x) => net.send({ ...x, pid }), pid);
     S.profile = undefined; S.friends = undefined; net.send({ type: "profile", pid }); net.send({ type: "friends", pid }); render();
   } else if (act === "rename" || act === "setCode" || act === "setBio") {
     S.error = ""; S.saved = null; S.lastAct = act;
@@ -1226,11 +1242,10 @@ screen.addEventListener("click", (e) => {
   else if (act === "unpremove") { S.premoves = []; render(); }
   else if (act === "sheet") { const k = e.target.closest("[data-sheet]").dataset.sheet || null; if (k !== S.sheet) S.sheetAt = performance.now(); S.sheet = k; render(); }
   else if (act === "setSkin") { setSkin(e.target.closest("[data-k]").dataset.k); render(); }
-  else if (act === "setCam") setCam(e.target.closest("[data-k]").dataset.k);
   else if (act === "holdHint") { /* handled by holdPass (pointer events) */ }
   else if (act === "howNext" || act === "howBack") { S.howto = Math.max(0, Math.min(GUIDES[route().howto].steps.length - 1, S.howto + (act === "howNext" ? 1 : -1))); render(); }
   else if (act === "review") { S.reviewing = !S.reviewing; S.swingAt = performance.now(); render(); }
-  else if (act === "spectate") send({ type: "spectate", code: route().lobbyCode });
+  else if (act === "spectate") send({ type: "spectate", code: route().lobbyCode, name: store.get() });
   else if (act === "view") { S.view = Number(e.target.closest("[data-seat]").dataset.seat); render(); }
   else if (act === "watchAll") { S.view = S.view === null ? S.st?.turn ?? 0 : null; render(); }
   else if (act === "leave" && S.watch) {
@@ -1239,17 +1254,7 @@ screen.addEventListener("click", (e) => {
     Object.assign(S, { watch: null, view: null, lobby: null, st: null, over: null, final: null, reviewing: false });
     location.hash = "";
   }
-  else if (act === "leave") {
-    S.sheet = null;
-    // Mid-match your seat is kept (rejoin from home); before the deal you just leave the table.
-    const keep = S.lobby && S.lobby.phase !== "matchOver" && S.lobby.phase !== "lobby";
-    net.send({ type: "leave" });
-    if (keep) unlive(); else clearSession();
-    Object.assign(S, { joined: null, lobby: null, st: null, over: null, final: null, reviewing: false, error: "", seated: null });
-    location.hash = "";
-    peekAll();
-    render();
-  }
+  else if (act === "leave") leaveTable();
 });
 
 // #tutorial: sit down at a tutorial table (engine/tutorial.js) once connected, unless this browser holds a seat.
@@ -1394,10 +1399,24 @@ screen.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.id === "pastcode") return void screen.querySelector("[data-act=pastCode]")?.click();
   if (e.key === "Enter" && e.target.matches("input#name, input#code")) (e.target.closest(".row") ?? screen).querySelector("[data-act=create],[data-act=join]")?.click();
 });
+// Leave your table for `to` (home by default). Mid-match your seat is kept (rejoin from home); before the deal or
+// after the match you just leave it.
+function leaveTable(to = "") {
+  S.sheet = null;
+  const keep = S.lobby && S.lobby.phase !== "matchOver" && S.lobby.phase !== "lobby";
+  net.send({ type: "leave" });
+  if (keep) unlive(); else clearSession();
+  Object.assign(S, { joined: null, lobby: null, st: null, over: null, final: null, reviewing: false, error: "", seated: null });
+  location.hash = to;
+  peekAll();
+  render();
+}
 window.addEventListener("hashchange", () => {
+  takeCodeLink();
   // Navigating off a watched table stops watching it.
   if (S.watch && route().lobbyCode !== S.watch) { net.send({ type: "leave" }); Object.assign(S, { watch: null, view: null, lobby: null, st: null, over: null, final: null }); }
   if (location.hash === "#friends") S.tab = "friends";
+  if (route().locker) fetchLocker(); // crates earned since the last fetch (a match just won) show up
   S.error = ""; S.errAt = null; S.peek = undefined; if (route().howto) S.howto = 0; peekAll(); startTutorial(); render(); });
 render();
 

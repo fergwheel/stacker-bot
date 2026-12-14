@@ -8,7 +8,9 @@ import { after, test } from "node:test";
 import WebSocket from "ws";
 
 import { register } from "node:module";
-import { SEASON_DAYS, openLeaderboard } from "../server/leaderboard.js";
+import { openLeaderboard } from "../server/leaderboard.js";
+
+const SEASON_DAYS = 32; // seasons are calendar months: a 32-day step always crosses one month end
 import { startServer } from "../server/index.js";
 
 register("./qa-ui-hooks.mjs", import.meta.url);

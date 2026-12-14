@@ -7,19 +7,6 @@
 .cambtn i::after { content: ""; position: absolute; inset: 2px 3px; border-radius: 50%; border: 1.5px solid currentColor; }
 .cambtn + .skinbtn { margin-left: 6px; }
 
-/* ---------- the table plane ---------- */
-[data-cam] .ring { aspect-ratio: var(--ar); }
-/* the ring is no longer square, so the round (or oval) things are sized from its width */
-[data-cam] .ring > :is(.disc, .rimarc) { inset: auto; left: calc(50cqw - var(--rim) * 1cqw); width: calc(var(--rim) * 2cqw);
-  height: calc(var(--rim) * 2cqw * var(--sq)); top: calc(50% - var(--rim) * 1cqw * var(--sq)); }
-[data-cam] .ring .mess { inset: auto; left: calc(50cqw - var(--rim) / 35 * 50cqw); width: calc(var(--rim) / 35 * 100cqw);
-  height: calc(var(--rim) / 35 * 100cqw * var(--sq)); top: calc(50% - var(--rim) / 35 * 50cqw * var(--sq)); }
-[data-cam] .ring .pile { top: 50%; }
-[data-cam] .ring > :is(.disc, .rimarc), [data-cam] .ring :is(.mess, .pile, .deck) { transform: perspective(calc(var(--persp) * 100cqw)) rotateX(var(--tilt)); }
-
-/* keep the table's height what it was and let it use the extra width */
-[data-cam] .lobbygrid .ring { width: min(100%, calc(560px * var(--ar)), max(320px, calc((100svh - 290px) * var(--ar)))); }
-
 /* ---------- seats: name above, avatar holding its cards, cards left below ---------- */
 /* every view, top-down included (html + .ring outranks the skins' plaque rules, which this replaces) */
 html:root .ring .pod { display: flex; flex-direction: column; align-items: center; scale: var(--s, 1); }
@@ -29,9 +16,12 @@ html:root .ring .pod .av { all: unset; position: relative; display: block; width
 html:root .ring .pod .av::before, html:root .ring .pod .num { display: none; }
 /* cards left: a little card-back chip to the avatar's left (keeps the seat short, so the far seat clears the table) */
 html:root .ring .pod .ct { display: none; }
-.pod .cnt { position: absolute; right: calc(100% + 5px); top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 20px; height: 28px;
-  border-radius: 3px; border: 1.5px solid #f2ede4; background: linear-gradient(135deg, #b5473a, #6e231c); box-shadow: 0 2px 4px rgba(0, 0, 0, .45);
-  color: #fff; font: 800 .8rem/1 var(--display); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.pod .cnt { position: absolute; right: calc(100% + 6px); top: 50%; translate: 0 -50%; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px 0 7px;
+  box-sizing: border-box; border-radius: 999px; background: rgb(18, 18, 24); box-shadow: inset 0 0 0 1.5px var(--field-line), 0 2px 6px rgba(0, 0, 0, .45);
+  color: var(--amber); font: 800 1rem/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* a tiny card back before the number, so it reads as "cards left" */
+.pod .cnt::before { content: ""; flex: none; width: 9px; height: 13px; border-radius: 2px; border: 1.5px solid #f2ede4; background: linear-gradient(135deg, #b5473a, #6e231c); }
+.pod .cnt.low { color: var(--error); box-shadow: inset 0 0 0 1.5px var(--error), 0 2px 6px rgba(0, 0, 0, .45); } /* one or two cards left */
 .pod.right .cnt { right: auto; left: calc(100% + 5px); } /* seats on the right side: the chip goes on the outside */
 html:root .ring .pod:is(.passed:not(.turn), .out) { opacity: .85; } /* the avatar shows it now */
 
@@ -137,7 +127,9 @@ html.fx-table-back .ring > .disc, html.fx-table-back .ring .pile { animation: ta
   html:root .ring .pod .av { width: 46px; height: 46px; }
   .pod .fan i { left: -4px; width: 9px; height: 13px; translate: calc(var(--j) * 1.2px) 0; }
   .pod .typing { right: -14px; padding: 4px 6px; }
-  .pod .cnt { width: 17px; height: 24px; font-size: .72rem; right: calc(100% + 3px); }
-  .pod.right .cnt { right: auto; left: calc(100% + 3px); }
+  /* phones: the chip goes on the inside, toward the table centre, so the edge seats keep it on screen */
+  .pod .cnt { height: 24px; padding: 0 7px 0 6px; gap: 4px; font-size: .95rem; right: auto; left: calc(100% + 3px); }
+  .pod .cnt::before { width: 7px; height: 11px; }
+  .pod.right .cnt { left: auto; right: calc(100% + 3px); }
 }
 @media (prefers-reduced-motion: reduce) { .pod .face, .pod .fan, .pod .typing i, html:root .ring .pod.turn .av::after { animation: none !important; } }

@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { register } from "node:module";
 
-import { SEASON_DAYS, openLeaderboard } from "../server/leaderboard.js";
+import { openLeaderboard } from "../server/leaderboard.js";
+
+const SEASON_DAYS = 32; // seasons are calendar months: a 32-day step always crosses one month end
 
 register("./qa-ui-hooks.mjs", import.meta.url);
 const { boardHtml, profileHtml, seasonNameHtml } = await import("../client/render.js");
@@ -147,7 +149,7 @@ test("board: name button only for a nameless viewer; no season chip when season 
 const prof = (o = {}) => ({ name: "Me", named: true, season: 2, seasonEnds: DAY * 30, rating: 1100, best: 1100, rank: 1, ranked: 3, rated: { matches: 6, wins: 3 }, played: 6, won: 3, matches: 6, chance: 0.3, recent: [], picks: { moves: 0, best: 0 }, finish: null, streak: 2, ...o });
 
 test("profile: 9 stat cells; best finish shows #place and '#place S<n-1>' under 'Best finish'; no finish shows a dash; missing streak shows 0", () => {
-  const cells = (h) => [...h.split("pstats vstats")[0].matchAll(/<div><b>([\s\S]*?)<\/b><span>([^<]*)<\/span><\/div>/g)];
+  const cells = (h) => [...h.split("pstats vstats")[0].matchAll(/<div><b>([\s\S]*?)<\/b><span>([^<]*?)\s*(?:<button[^>]*>\?<\/button>)?<\/span><\/div>/g)];
   const a = profileHtml(prof({ finish: { place: 3, of: 8, season: 2 } }), "x");
   assert.equal(cells(a).length, 9);
   assert.ok(cells(a).some((c) => c[1] === "#3<small> S1</small>" && c[2] === "Best finish"));

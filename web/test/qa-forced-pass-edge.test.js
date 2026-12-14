@@ -35,11 +35,14 @@ class C {
 }
 const sc = (n, hands, o = {}) => ({ numPlayers: n, hands, turn: 0, table: null, tableSeat: null, passed: Array(n).fill(false), finishOrder: [], openingCard: null, ...o });
 
-test("person passes themselves during the hold: exactly one pass per seat, no double pass", async () => {
+// catches: the hold skipped once anyone passes (it used to wait only when the last move was a play), so a queued
+// pass or auto-pass let the rest of the chain end the trick at once and the pair was never seen.
+const passDuringHold = (passAfter) => async () => {
   const D = 1000;
   const server = await boot(D);
   const pair = [card(4, 0), card(4, 1)];
-  const scenario = sc(4, [[...pair, card(9, 0)], [card(2, 0)], [card(3, 0)], [card(5, 0)]]);
+  // p's three singles can't beat the pair but card count doesn't rule it out, so only p's own pass moves on.
+  const scenario = sc(4, [[...pair, card(9, 0)], [card(6, 0), card(7, 0), card(8, 0)], [card(3, 0)], [card(5, 0)]]);
   const h = new C(server);
   await h.opened;
   h.send({ type: "create", name: "host", target: 6, scenario });
@@ -54,17 +57,19 @@ test("person passes themselves during the hold: exactly one pass per seat, no do
   await h.waitFor((m) => m.type === "state" && m.turn === 0);
   const from = h.msgs.length;
   h.send({ type: "move", action: pair });
-  const seen = await p.waitFor((m) => m.type === "state" && m.turn === 1 && m.table);
-  await new Promise((r) => setTimeout(r, 400)); // inside the 1.5 s hold
-  const t = Date.now();
+  const seen = await h.waitFor((m) => m.type === "state" && m.table?.cards.length === 2, { from });
+  await p.waitFor((m) => m.type === "state" && m.turn === 1 && m.table);
+  await new Promise((r) => setTimeout(r, passAfter));
   p.send({ type: "move", action: "pass" });
   const back = await h.waitFor((m) => m.type === "state" && m.turn === 0 && m.table === null, { from, ms: 4000 });
-  assert.ok(back._t - t < 1.5 * D, `rest of chain should pass at once after the person's pass (took ${back._t - t}ms)`);
-  assert.ok(seen);
+  const shown = back._t - seen._t;
+  assert.ok(shown >= 1.5 * D - 50 && shown < 1.5 * D + 500, `the pair should stay up one hold from when it landed (was up ${shown}ms)`);
   // Host leads again (a person passed, the rest were forced): the history holds exactly one pass per seat.
   const hist = back.history;
   assert.deepEqual(hist.map((e) => [e.seat, e.action === "pass" ? "pass" : "play"]), [[0, "play"], [1, "pass"], [2, "pass"], [3, "pass"]]);
-});
+};
+test("person passes themselves during the hold: the trick still ends one hold after the play, one pass per seat", passDuringHold(400));
+test("person passes the instant their turn comes (a queued pass): the play still stays up one hold", passDuringHold(0));
 
 test("staged table with EMPTY history and a forced seat: no crash, seat is passed after one hold", async () => {
   const D = 400;
@@ -83,4 +88,34 @@ test("staged table with EMPTY history and a forced seat: no crash, seat is passe
   assert.equal(s.turn, 1);
   assert.ok(Date.now() - t0 < 4000);
   assert.ok(servers[servers.length - 1].port > 0); // still serving
+});
+
+// catches: the hold measured from the trick's first play instead of the newest one (playedAt not reset on a later play).
+test("a second play by a person resets the hold: the forced chain waits one hold from the NEWEST play", async () => {
+  const D = 1000;
+  const server = await boot(D);
+  const pair = [card(4, 0), card(4, 1)], higher = [card(5, 0), card(5, 1)];
+  const scenario = sc(4, [[...pair, card(9, 0)], [...higher, card(8, 0), card(10, 0), card(11, 0)], [card(3, 0)], [card(6, 0)]]);
+  const h = new C(server);
+  await h.opened;
+  h.send({ type: "create", name: "host", target: 6, scenario });
+  const j = await h.waitFor((m) => m.type === "joined");
+  const p = new C(server);
+  await p.opened;
+  p.send({ type: "join", code: j.code, name: "p" });
+  await p.waitFor((m) => m.type === "joined");
+  h.send({ type: "setSeat", seat: 2, agent: "greedy" });
+  h.send({ type: "setSeat", seat: 3, agent: "greedy" });
+  h.send({ type: "start" });
+  await h.waitFor((m) => m.type === "state" && m.turn === 0);
+  const from = h.msgs.length;
+  h.send({ type: "move", action: pair });
+  await p.waitFor((m) => m.type === "state" && m.turn === 1 && m.table); // seat 1 is not forced: 5 cards vs a pair
+  await new Promise((r) => setTimeout(r, 1200)); // later than 1.5 s - 1.2 s would leave 0.3 s if measured from the first play
+  p.send({ type: "move", action: higher });
+  const second = await h.waitFor((m) => m.type === "state" && m.table?.cards.some((c) => higher.includes(c)), { from });
+  const back = await h.waitFor((m) => m.type === "state" && m.turn === 1 && m.table === null, { from, ms: 4000 });
+  const shown = back._t - second._t;
+  assert.ok(shown >= 1.5 * D - 50 && shown < 1.5 * D + 500, `the second pair should stay up one hold from its own landing (was up ${shown}ms)`);
+  assert.deepEqual(back.history.map((e) => [e.seat, e.action === "pass" ? "pass" : "play"]), [[0, "play"], [1, "play"], [2, "pass"], [3, "pass"], [0, "pass"]]);
 });

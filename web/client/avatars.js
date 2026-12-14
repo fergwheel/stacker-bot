@@ -1,206 +1,236 @@
 // Avatars (camera views, profile, locker): busts on a 64×64 grid. A seat shows its player's look (sent by the server,
-// see cosmetics.js); with none, the plain white default; bots are the robot. Pure and shared, like render.js.
+// see cosmetics.js); with none, the plain default; bots are the robot. Pure and shared, like render.js.
 //
 // A look's base is either "custom" (built from parts: skin, eyes, mouth, face, hair, outfit, hat, glasses, all drawn
 // for the standard head, a circle at 32,29 r14) or a premade skin from AVATARS, which still takes a hat and glasses:
 // those are moved and scaled onto the skin's own head (ANCHOR).
+//
+// Style: round friendly shapes, outlines in a dark shade of each fill (never black), a soft highlight and a shadow
+// crescent on head and body, glossy eyes. No gradients or ids: many busts share a page (and card art embeds them), so
+// shading is drawn as plain overlapping shapes.
 import { DEFAULT_LOOK, hatAllowed } from "./cosmetics.js";
 
-const INK = "#2e2c33"; // soft charcoal, never black
-const O = `stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
-const O1 = `stroke="${INK}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"`;
-const BODY = "M8 64C8 51 18 45 32 45S56 51 56 64Z";
-const body = (fill, extra = "") => `<path d="${BODY}" fill="${fill}" ${O}/>${extra}`;
-const cheeks = (y, l = 18, r = 46) => `<circle cx="${l}" cy="${y}" r="2.6" fill="#f28b9b" opacity=".65"/><circle cx="${r}" cy="${y}" r="2.6" fill="#f28b9b" opacity=".65"/>`;
-const line = (d, w = 1.6, c = INK) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const star = (x, y, r, fill) => {
+const INK = "#2e2c33"; // soft charcoal for the few neutral lines
+const EYEC = "#2a1d18", MC = "#7a3f33", BR = "#5a3a2a"; // eye, mouth and brow ink: warm dark brown
+// Colour math, so outlines and shades follow their fill. Colours are #rrggbb or #rgb.
+const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.length === 4 ? c[(i + 1) / 2].repeat(2) : c.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const p = rgb(a), q = rgb(b); return "#" + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
+const lite = (c, t = 0.45) => mix(c, "#ffffff", t);
+const dark = (c, t = 0.25) => mix(mix(c, "#000000", t * 0.75), "#8a2e4a", t * 0.35);
+const ol = (c) => mix(c, "#1c0e1e", 0.6);
+// Shapes: P path, C circle, E ellipse, R rect (filled + outlined); F, FE plain fills with optional opacity; line a stroke.
+const P = (d, f, w = 2, s = ol(f)) => `<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+const C = (x, y, r, f, w = 2, s = ol(f)) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${s}" stroke-width="${w}"/>`;
+const E = (x, y, rx, ry, f, w = 2, s = ol(f), rot = 0) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" stroke="${s}" stroke-width="${w}"${rot ? ` transform="rotate(${rot} ${x} ${y})"` : ""}/>`;
+const R = (x, y, w, h, rx, f, sw = 2, s = ol(f)) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" stroke="${s}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+const F = (d, f, o = 1) => `<path d="${d}" fill="${f}"${o < 1 ? ` opacity="${o}"` : ""}/>`;
+const FE = (x, y, rx, ry, f, o = 1, rot = 0) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}"${o < 1 ? ` opacity="${o}"` : ""}${rot ? ` transform="rotate(${rot} ${x} ${y})"` : ""}/>`;
+const line = (d, w = 1.6, c = INK, o = 1) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o < 1 ? ` opacity="${o}"` : ""}/>`;
+const outline = (d, s, w = 2) => `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linejoin="round"/>`;
+const star = (x, y, r, fill, s = "") => {
   const p = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5, d = i % 2 ? r * 0.45 : r; return `${(x + d * Math.cos(a)).toFixed(2)} ${(y + d * Math.sin(a)).toFixed(2)}`; });
-  return `<path d="M${p.join("L")}Z" fill="${fill}"/>`;
+  return `<path d="M${p.join("L")}Z" fill="${fill}"${s ? ` stroke="${s}" stroke-width=".8" stroke-linejoin="round"` : ""}/>`;
 };
-const heart = (x, y, s, fill) => `<path d="M${x} ${y + s * 0.9}C${x - s * 1.6} ${y - s * 0.1} ${x - s * 0.9} ${y - s * 1.3} ${x} ${y - s * 0.4}C${x + s * 0.9} ${y - s * 1.3} ${x + s * 1.6} ${y - s * 0.1} ${x} ${y + s * 0.9}Z" fill="${fill}"/>`;
+const heart = (x, y, s, fill) => `<path d="M${x} ${y + s * 0.9}C${x - s * 1.6} ${y - s * 0.1} ${x - s * 0.9} ${y - s * 1.3} ${x} ${y - s * 0.4}C${x + s * 0.9} ${y - s * 1.3} ${x + s * 1.6} ${y - s * 0.1} ${x} ${y + s * 0.9}Z" fill="${fill}" stroke="#9a2a30" stroke-width=".6" stroke-linejoin="round"/>`;
+const sparkle = (x, y, s, c = "#fff", o = 1) => F(`M${x} ${y - s}l${s * 0.28} ${s * 0.72} ${s * 0.72} ${s * 0.28}-${s * 0.72} ${s * 0.28}-${s * 0.28} ${s * 0.72}-${s * 0.28}-${s * 0.72}-${s * 0.72}-${s * 0.28} ${s * 0.72}-${s * 0.28}z`, c, o);
+// A shadow crescent on the lower right of an ellipse (shade fill f), and the soft cheeks.
+const crescent = (cx, cy, rx, ry, f, o = 1) => { const p = (a) => `${(cx + rx * Math.cos(a)).toFixed(1)} ${(cy + ry * Math.sin(a)).toFixed(1)}`; return F(`M${p(-0.1)}A${rx} ${ry} 0 0 1 ${p(2.2)}A${(rx * 1.45).toFixed(1)} ${(ry * 1.45).toFixed(1)} 0 0 0 ${p(-0.1)}Z`, f, o); };
+const cheeks = (y, l = 18, r = 46, c = "#f28b9b") => [l, r].map((x) => FE(x, y, 3.2, 2, c, 0.5) + FE(x, y, 4.6, 3, c, 0.18)).join("");
+
+// The shoulders. Fill, soft shadow on the right, a highlight on the left, then the outline on top.
+const BODY = "M8 64C8 51 18 45 32 45S56 51 56 64Z";
+const body = (f, extra = "") => F(BODY, f) + F("M45.4 47.6C51.6 50 55.4 56 55.8 64H49C48.8 57 47 51.6 42.4 47Z", dark(f), 0.8) + line("M12.6 57.5C13.4 52.4 17.6 48.6 23.6 46.8", 1.6, "#fff", 0.45) + outline(BODY, ol(f)) + extra;
+// A round or ellipse head with shadow crescent, highlight, soft cheeks and ears (s: skin colour).
+const head = (s, cy = 29, r = 14) => E(32 - r - 0.4, cy + 1, 2.6, 3.4, dark(s, 0.1), 1.6) + E(32 + r + 0.4, cy + 1, 2.6, 3.4, dark(s, 0.1), 1.6) +
+  `<circle cx="32" cy="${cy}" r="${r}" fill="${s}"/>` + crescent(32, cy, r, r, dark(s, 0.22)) + FE(25.8, cy - 7.2, 4.2, 2.4, "#fff", 0.42, -32) +
+  FE(21.5, cy + 5.4, 3, 1.8, "#ee7f86", 0.2) + FE(42.5, cy + 5.4, 3, 1.8, "#ee7f86", 0.2) + `<circle cx="32" cy="${cy}" r="${r}" fill="none" stroke="${ol(s)}" stroke-width="2"/>` + line(`M31 ${cy + 4.4}q1.1 1.3 2.2 0`, 1.1, dark(s, 0.4), 0.8);
+const neck = (s) => P("M27.6 38v8.6q4.4 3.2 8.8 0V38z", dark(s, 0.1), 1.6) + FE(32, 44.4, 7.6, 2.6, dark(s, 0.35), 0.55);
 
 // ---------- parts (custom base) ----------
 export const SKIN = { porcelain: "#fbfbfa", light: "#f6d7bf", tan: "#e8b48a", golden: "#d9a066", brown: "#a86b43", deep: "#6e4429", lime: "#9ad46e", sky: "#8ccbf0", lilac: "#c7aaf0", undead: "#9fb58f", gilded: "#f2c94c" };
 export const HAIR = { black: "#3a2e2a", brown: "#6b4226", blonde: "#e6bd57", ginger: "#c8642d", grey: "#b9b6b0", pink: "#ff8fc2", blue: "#4f8ff0", green: "#4fbf6a", violet: "#8a5cf0" };
-const L = 26.5, R = 37.5, EY = 30; // eye centres
+const L = 26.5, R_ = 37.5, EY = 30; // eye centres
 
+const brows = (dy = 0) => line(`M23.6 ${26.6 + dy}q2.8-1.8 5.6-.3M34.8 ${26.3 + dy}q2.8-1.5 5.6.3`, 1.4, BR, 0.75);
+const eye = (x, y = EY) => `<ellipse cx="${x}" cy="${y}" rx="2.1" ry="2.5" fill="${EYEC}"/><circle cx="${x + 0.8}" cy="${y - 1}" r=".85" fill="#fff"/><circle cx="${x - 0.7}" cy="${y + 1}" r=".4" fill="#fff" opacity=".7"/>`;
+const wideEye = (x) => `<ellipse cx="${x}" cy="30" rx="3.4" ry="3.7" fill="#fff" stroke="#8a6a58" stroke-width=".9"/><circle cx="${x + 0.3}" cy="30.4" r="2.3" fill="#7a4e2c"/><circle cx="${x + 0.3}" cy="30.4" r="1.3" fill="${EYEC}"/><circle cx="${x + 1.2}" cy="29.2" r=".9" fill="#fff"/><circle cx="${x - 0.7}" cy="31.4" r=".4" fill="#fff" opacity=".8"/>`;
 const EYES = {
   none: () => "",
-  dots: () => `<circle cx="${L}" cy="${EY}" r="1.9" fill="${INK}"/><circle cx="${R}" cy="${EY}" r="1.9" fill="${INK}"/>`,
-  happy: () => line(`M24.3 31q2.2-2.8 4.4 0M35.3 31q2.2-2.8 4.4 0`, 1.7),
-  wide: () => `<circle cx="${L}" cy="${EY}" r="3.3" fill="#fff" ${O1}/><circle cx="${R}" cy="${EY}" r="3.3" fill="#fff" ${O1}/><circle cx="${L + 0.4}" cy="${EY + 0.4}" r="1.6" fill="${INK}"/><circle cx="${R + 0.4}" cy="${EY + 0.4}" r="1.6" fill="${INK}"/>`,
-  sleepy: () => line(`M24 30h5M35 30h5`, 1.7) + line(`M24.6 30q1.9 2 3.8 0M35.6 30q1.9 2 3.8 0`, 1.2),
-  wink: () => `<circle cx="${L}" cy="${EY}" r="1.9" fill="${INK}"/>` + line(`M35.3 31q2.2-2.8 4.4 0`, 1.7),
-  angry: () => `<circle cx="${L}" cy="${EY + 0.6}" r="1.8" fill="${INK}"/><circle cx="${R}" cy="${EY + 0.6}" r="1.8" fill="${INK}"/>` + line(`M23.3 26.2l5.6 2.2M40.7 26.2l-5.6 2.2`, 1.8),
-  dizzy: () => line(`M24.5 28l4 4M28.5 28l-4 4M35.5 28l4 4M39.5 28l-4 4`, 1.5),
-  hearts: () => heart(L, EY, 2.6, "#e0483f") + heart(R, EY, 2.6, "#e0483f"),
-  stars: () => star(L, EY, 3.3, "#ffc531") + star(R, EY, 3.3, "#ffc531"),
-  laser: () => `<circle cx="${L}" cy="${EY}" r="4.4" fill="#ff3b3b" opacity=".35"/><circle cx="${R}" cy="${EY}" r="4.4" fill="#ff3b3b" opacity=".35"/><circle cx="${L}" cy="${EY}" r="2.2" fill="#ff3b3b"/><circle cx="${R}" cy="${EY}" r="2.2" fill="#ff3b3b"/><circle cx="${L}" cy="${EY}" r=".9" fill="#fff"/><circle cx="${R}" cy="${EY}" r=".9" fill="#fff"/>`,
+  dots: () => eye(L) + eye(R_) + brows(),
+  happy: () => line(`M24.3 31.2q2.2-3.2 4.4 0M35.3 31.2q2.2-3.2 4.4 0`, 1.9, EYEC) + brows(-0.4),
+  wide: () => wideEye(L) + wideEye(R_) + brows(-0.8),
+  sleepy: () => [24.2, 35.2].map((x) => `<path d="M${x} 29.8h4.6a2.3 2.3 0 0 1-4.6 0z" fill="${EYEC}"/>` + line(`M${x - 0.6} 29.8h5.8`, 1.7, EYEC) + `<circle cx="${x + 3.2}" cy="30.8" r=".5" fill="#fff"/>`).join("") + brows(0.4),
+  wink: () => eye(L) + line(`M35.3 31.2q2.2-3.2 4.4 0`, 1.9, EYEC) + brows(),
+  angry: () => eye(L, EY + 0.6) + eye(R_, EY + 0.6) + line(`M23.2 26.2l5.8 2.4M40.8 26.2l-5.8 2.4`, 2, "#6a2a22"),
+  dizzy: () => line(`M24.5 28l4 4M28.5 28l-4 4M35.5 28l4 4M39.5 28l-4 4`, 1.7, EYEC),
+  hearts: () => heart(L, EY, 2.6, "#e8504a") + heart(R_, EY, 2.6, "#e8504a") + FE(L - 0.9, EY - 0.8, 0.6, 0.6, "#fff", 0.9) + FE(R_ - 0.9, EY - 0.8, 0.6, 0.6, "#fff", 0.9),
+  stars: () => star(L, EY, 3.4, "#ffc531", "#c98a00") + star(R_, EY, 3.4, "#ffc531", "#c98a00") + sparkle(L + 3.6, EY - 3.2, 1.3) + sparkle(R_ + 3.6, EY - 3.2, 1.3),
+  laser: () => [L, R_].map((x) => `<circle cx="${x}" cy="${EY}" r="5.4" fill="#ff3b3b" opacity=".18"/><circle cx="${x}" cy="${EY}" r="4" fill="#ff3b3b" opacity=".35"/><circle cx="${x}" cy="${EY}" r="2.3" fill="#ff3b3b" stroke="#a01818" stroke-width=".7"/><circle cx="${x}" cy="${EY}" r=".9" fill="#fff"/>`).join(""),
 };
 const MOUTH = {
   none: () => "",
-  smile: () => line(`M28 36q4 3.6 8 0`, 1.7),
-  flat: () => line(`M28.6 37.2h6.8`, 1.7),
-  grin: () => `<path d="M27.3 35.4h9.4q-.6 5.4-4.7 5.4t-4.7-5.4z" fill="${INK}" ${O1}/><path d="M29.3 39.2q2.7-1.6 5.4 0q-1.1 1.6-2.7 1.6t-2.7-1.6z" fill="#e0607e"/>`,
-  o: () => `<ellipse cx="32" cy="37.4" rx="1.9" ry="2.4" fill="${INK}"/>`,
-  smirk: () => line(`M28.8 37.6q4 1.2 7.2-2.2`, 1.7),
-  frown: () => line(`M28 38.8q4-3.2 8 0`, 1.7),
-  tongue: () => `<path d="M30.5 37.6q1.5 3.4 3 0" fill="#e0607e" ${O1}/>` + line(`M28 36q4 3 8 0`, 1.7),
-  teeth: () => `<path d="M26.8 35.2h10.4q-.8 5-5.2 5t-5.2-5z" fill="#fff" ${O1}/>` + line(`M27.4 37.2h9.2M30 35.4v4.4M32 35.4v4.8M34 35.4v4.4`, 0.8),
-  fangs: () => line(`M27.6 35.6q4.4 3 8.8 0`, 1.7) + `<path d="M29 36.6l1 2.6 1-2.1zM35 36.6l-1 2.6-1-2.1z" fill="#fff" ${O1}/>`,
+  smile: () => line(`M28 36q4 3.6 8 0`, 1.7, MC),
+  flat: () => line(`M28.6 37.2h6.8`, 1.7, MC),
+  grin: () => `<path d="M27.3 35.2h9.4q-.6 5.6-4.7 5.6t-4.7-5.6z" fill="#5a2230" stroke="${MC}" stroke-width="1.4" stroke-linejoin="round"/><path d="M28.2 35.8h7.6q-.1 1.2-.4 1.6h-6.8q-.3-.4-.4-1.6z" fill="#fff"/><path d="M29.6 39.5q2.4-1.9 4.8 0q-1 1.4-2.4 1.4t-2.4-1.4z" fill="#ee7080"/>`,
+  o: () => `<ellipse cx="32" cy="37.4" rx="1.9" ry="2.4" fill="#5a2230" stroke="${MC}" stroke-width="1"/><ellipse cx="32" cy="38.4" rx="1" ry=".7" fill="#ee7080"/>`,
+  smirk: () => line(`M28.8 37.6q4 1.2 7.2-2.2`, 1.7, MC),
+  frown: () => line(`M28 38.8q4-3.2 8 0`, 1.7, MC),
+  tongue: () => `<path d="M30.4 37.6q1.6 4 3.2 0z" fill="#ee7f8e" stroke="#a9475a" stroke-width="1" stroke-linejoin="round"/>` + line(`M32 38v1.6`, 0.7, "#a9475a") + line(`M28 36q4 3 8 0`, 1.7, MC),
+  teeth: () => `<path d="M26.8 35.2h10.4q-.8 5-5.2 5t-5.2-5z" fill="#fff" stroke="${MC}" stroke-width="1.3" stroke-linejoin="round"/>` + line(`M27.4 37.4h9.2M30 35.4v4.4M32 35.4v4.8M34 35.4v4.4`, 0.8, "#a89890"),
+  fangs: () => line(`M27.6 35.6q4.4 3 8.8 0`, 1.7, MC) + `<path d="M29 36.6l1 2.8 1-2.3zM35 36.6l-1 2.8-1-2.3z" fill="#fff" stroke="#8a5a50" stroke-width=".9" stroke-linejoin="round"/>`,
 };
 // Face extras sit under the eyes; beard and mustache use the hair color.
 const FACE = {
   none: () => "",
   blush: () => cheeks(34, 21.5, 42.5),
-  freckles: () => [[21, 32.5], [23, 34], [20.6, 35], [43, 32.5], [41, 34], [43.4, 35]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".75" fill="#a8643c" opacity=".8"/>`).join(""),
-  bandaid: () => `<g transform="rotate(-25 41 34.5)"><rect x="37" y="32.6" width="8" height="3.8" rx="1.6" fill="#f0c48e" ${O1}/><path d="M40.3 33.3v2.4M41.7 33.3v2.4" stroke="#c99a62" stroke-width=".7"/></g>`,
-  mustache: (h) => `<path d="M25.6 35.3q3.2-3 6.4-.4q3.2-2.6 6.4.4q-3.4 2.4-6.4.6q-3 1.8-6.4-.6z" fill="${h}" ${O1}/>`,
-  beard: (h) => `<path d="M18.2 30.5Q19 43.5 32 43.6Q45 43.5 45.8 30.5Q44 37 40 38Q37 34.6 32 34.6T24 38Q20 37 18.2 30.5Z" fill="${h}" ${O1}/>`,
-  scar: () => line(`M22.5 24.5l7 10`, 1.4, "#b85a4a") + line(`M24 27.5l2-1.3M25.5 29.7l2-1.3M27 31.9l2-1.3`, 0.9, "#b85a4a"),
-  paint: () => `<path d="M21.5 33.5h7.5M35 33.5h7.5" stroke="#3f7fd6" stroke-width="2" stroke-linecap="round"/><path d="M22.5 36h5.5M36 36h5.5" stroke="#e0483f" stroke-width="1.6" stroke-linecap="round"/>`,
+  freckles: () => [[21, 32.5], [23, 34], [20.6, 35], [43, 32.5], [41, 34], [43.4, 35]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".8" fill="#b06a3e" opacity=".75"/>`).join(""),
+  bandaid: () => `<g transform="rotate(-25 41 34.5)">${R(37, 32.6, 8, 3.8, 1.6, "#f2c897", 1.2, "#b88a58")}<rect x="39.2" y="33.2" width="3.6" height="2.6" fill="#e2b078"/><circle cx="40.2" cy="34.5" r=".25" fill="#b88a58"/><circle cx="41.8" cy="34.5" r=".25" fill="#b88a58"/></g>`,
+  mustache: (h) => P("M25.6 35.3q3.2-3 6.4-.4q3.2-2.6 6.4.4q-3.4 2.6-6.4.6q-3 2-6.4-.6z", h, 1.3) + line("M27.6 34.4q2-1.2 3.6-.3", 0.8, lite(h, 0.5), 0.8),
+  beard: (h) => P("M18.2 30.5Q19 43.6 32 43.8Q45 43.6 45.8 30.5Q44 37 40 38Q37 34.6 32 34.6T24 38Q20 37 18.2 30.5Z", h, 1.4) + line("M22 38q3.4 4.4 9 5.2", 1.2, lite(h, 0.5), 0.7) + line("M42.6 34.6q-.4 3.4-2.6 5", 2, dark(h, 0.25), 0.5),
+  scar: () => line(`M22.5 24.5l7 10`, 1.5, "#c0584a") + line(`M24 27.5l2-1.3M25.5 29.7l2-1.3M27 31.9l2-1.3`, 1, "#f0d8cc"),
+  paint: () => `<path d="M21.5 33.5h7.5M35 33.5h7.5" stroke="#3f7fd6" stroke-width="2.2" stroke-linecap="round"/><path d="M22.5 36.2h5.5M36 36.2h5.5" stroke="#e0483f" stroke-width="1.7" stroke-linecap="round"/>`,
 };
-// Hair: [behind the head, in front of it].
-const CAP = "M18 28C18 15 26 13 32 14C39 13 46 16 46 28C43 22 37 20 32 21C27 20 21 23 18 28Z";
+// Hair: [behind the head, in front of it]. The shine and shade strokes are shared.
+const SHORT = "M17.4 30C15.6 17 23 11.4 32 11.4S48.4 17 46.6 30C45.2 25.4 42.6 21.8 39.4 20.2C34.6 23.4 27 22.8 23.6 19.8C20.8 22 18.6 25.4 17.4 30Z";
+const shine = (h, d = "M22.6 16.6q4.4-3.8 10.6-4M37.4 12.8q5 .8 7 5.4") => line("M44.4 18.2q2.4 4.8 1.8 10.6", 2.2, dark(h, 0.25), 0.55) + line(d, 1.4, lite(h, 0.5), 0.75);
+const cap = (h) => P(SHORT, h) + shine(h);
+const blob = (cs, h) => cs.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 1}" fill="${ol(h)}"/>`).join("") + cs.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${h}"/>`).join("");
 const HAIRS = {
   none: () => ["", ""],
-  short: (h) => ["", `<path d="${CAP}" fill="${h}" ${O}/>`],
-  part: (h) => ["", `<path d="M17.8 29C17 16 26 13 33 14C41 14 47 19 46.2 29C44 23 40 20.4 35.6 19.6C30.4 22.4 23.4 23.4 17.8 29Z" fill="${h}" ${O}/>`],
-  long: (h) => [`<path d="M16.4 30C15 15 25 12.4 32 12.4S49 15 47.6 30L49 50Q32 53 15 50Z" fill="${h}" ${O}/>`, `<path d="${CAP}" fill="${h}" ${O}/>`],
-  buzz: (h) => ["", `<path d="M18.6 26.4C20 16.4 27 15 32 15S44 16.4 45.4 26.4C41 21.6 37 20 32 20S23 21.6 18.6 26.4Z" fill="${h}" opacity=".8"/>`],
-  bun: (h) => ["", `<circle cx="32" cy="11.5" r="5.4" fill="${h}" ${O}/><path d="${CAP}" fill="${h}" ${O}/>`],
-  mohawk: (h) => ["", `<path d="M27.4 21.5L27 9.5L30 14.5L32 4.5L34 14.5L37 9.5L36.6 21.5Q32 19.6 27.4 21.5Z" fill="${h}" ${O}/>`],
-  afro: (h) => [`<circle cx="32" cy="24" r="19.5" fill="${h}" ${O}/>`, `<path d="M18.6 27C19 18 25 15.4 32 15.4S45 18 45.4 27C42 22.6 37 21.4 32 21.4S22 22.6 18.6 27Z" fill="${h}"/>`],
-  pigtails: (h) => [`<circle cx="14.6" cy="33" r="5.4" fill="${h}" ${O}/><circle cx="49.4" cy="33" r="5.4" fill="${h}" ${O}/>`, `<path d="${CAP}" fill="${h}" ${O}/>`],
-  spiky: (h) => ["", `<path d="M17.4 28.4L14.4 17.6L20.6 19.2L21.4 10L27 15L32 6.4L36.6 15L42.6 10L43.4 19.2L49.6 17.6L46.6 28.4C42.4 22.4 37 20.4 32 21.2C27 20.4 21.6 22.4 17.4 28.4Z" fill="${h}" ${O}/>`],
-  flame: () => ["", `<path d="M18 28C13.6 18 19.4 14 21 6C24 12 25.6 10 27 3.6C30 9 31.4 6 33 1C36 7 38.6 6 40.4 3C42 9 46.4 11 44.4 17C48 18 47.4 24 46 28C42 22 37 20 32 21C27 20 22 22 18 28Z" fill="#ff7a1a" ${O}/><path d="M22.6 20.6C22 15.4 24.6 14 25.6 10.4C27.2 13.4 28.6 12.2 29.6 8.6C31.4 12.4 33.4 11 34.4 8C35.6 12 38.2 12.4 37.6 15.6C40.4 16.2 41 18.6 40.6 20.4C37.4 18.6 34.6 18.2 32 18.6C28.6 18 25.4 18.8 22.6 20.6Z" fill="#ffd23f"/>`],
+  short: (h) => ["", cap(h)],
+  part: (h) => ["", P("M17.2 30C15.6 16.4 23.4 11 32 11S48.6 16.6 46.8 30C45.6 25 43 21.6 38.6 19.8C33 19.4 24.4 21.8 17.2 30Z", h) + shine(h, "M22 17q4-4 10-4.6M30 13.4q6 .2 11.4 4.6")],
+  long: (h) => [P("M16 31C13.8 15 24 10.6 32 10.6S50.2 15 48 31C48.6 38 50.4 45 51 51Q32 55 13 51C13.6 45 15.4 38 16 31Z", h) + line("M47.4 33q.8 8 2.2 15", 2.4, dark(h, 0.25), 0.5), cap(h)],
+  buzz: (h) => ["", P("M18.4 27C19.4 17.4 26 14.8 32 14.8S44.6 17.4 45.6 27C41.4 21.8 37 20 32 20S22.6 21.8 18.4 27Z", mix(h, SKIN.light, 0.28), 1.2, mix(h, "#000000", 0.2)) + line("M24 17.6q4-2 8-2", 1.2, lite(h, 0.5), 0.6)],
+  bun: (h) => ["", C(32, 9.6, 5.6, h) + line("M28.6 7.4q2.4-2.2 5.2-1.4", 1.3, lite(h, 0.5), 0.8) + R(27.6, 13, 8.8, 2.4, 1.2, "#ff7ab8", 1.2) + cap(h)],
+  mohawk: (h) => ["", F("M17.8 28C18.6 20 24 16 27.4 16.6V22.4C24 22.6 20.4 24.4 17.8 28ZM46.2 28C45.4 20 40 16 36.6 16.6V22.4C40 22.6 43.6 24.4 46.2 28Z", h, 0.3) + P("M27 22L26.6 9.6L30 14.2L32 3.6L34 14.2L37.4 9.6L37 22Q32 19.8 27 22Z", h) + line("M31 6.6l-.8 6.4M28 12l-.6 5", 1.2, lite(h, 0.5), 0.75)],
+  afro: (h) => [blob([[32, 24, 17.5], [19.5, 25, 7], [44.5, 25, 7], [22.5, 14.5, 8], [41.5, 14.5, 8], [32, 9.4, 8.4]], h) + line("M20 11q2-3 5-3.4M35 5.4q4 .4 6.4 3M13.6 22q.2-3 2.4-5", 1.4, lite(h, 0.5), 0.7),
+    F("M18.6 27C19 18 25 15.4 32 15.4S45 18 45.4 27C42 22.6 37 21.4 32 21.4S22 22.6 18.6 27Z", h) + line("M21 21.4q4-3 8-3.4M36 18.4q3.4.4 6 2.6", 1.3, lite(h, 0.5), 0.6)],
+  pigtails: (h) => [C(14.6, 33, 5.4, h) + C(49.4, 33, 5.4, h) + line("M12.4 31q1.2-1.6 3-1.8M47.4 31q1.2-1.6 3-1.8", 1.3, lite(h, 0.5), 0.8), cap(h) + C(17.6, 27.4, 2, "#ff7ab8", 1.2) + C(46.4, 27.4, 2, "#ff7ab8", 1.2)],
+  spiky: (h) => ["", P("M17.4 28.4L14.4 17.6L20.6 19.2L21.4 10L27 15L32 6.4L36.6 15L42.6 10L43.4 19.2L49.6 17.6L46.6 28.4C42.4 22.4 37 20.4 32 21.2C27 20.4 21.6 22.4 17.4 28.4Z", h) + line("M18 18.4l2.4.6M23 13l2.6 2.6M31.6 9.6l-.4 3.4M40 13.4l-1.4 1.6", 1.4, lite(h, 0.5), 0.75)],
+  flame: () => ["", P("M18 28C13.6 18 19.4 14 21 6C24 12 25.6 10 27 3.6C30 9 31.4 6 33 1C36 7 38.6 6 40.4 3C42 9 46.4 11 44.4 17C48 18 47.4 24 46 28C42 22 37 20 32 21C27 20 22 22 18 28Z", "#ff7a1a", 2, "#a8340c") + P("M22.6 20.6C22 15.4 24.6 14 25.6 10.4C27.2 13.4 28.6 12.2 29.6 8.6C31.4 12.4 33.4 11 34.4 8C35.6 12 38.2 12.4 37.6 15.6C40.4 16.2 41 18.6 40.6 20.4C37.4 18.6 34.6 18.2 32 18.6C28.6 18 25.4 18.8 22.6 20.6Z", "#ffd23f", 1, "#f09a1a") + F("M30 17q1-3 2.4-4 .6 2 1.6 4z", "#fff6c2", 0.9)],
 };
+// Outfits. Tees share one neckline.
+const tee = (f, c = lite(f, 0.35)) => body(f, line("M26 45.8q6 4.6 12 0", 2, dark(f, 0.35)) + line("M14.8 59.4q.4-3.2 2.8-5.4", 1.2, c, 0.5));
 const OUTFIT = {
-  plain: () => body("#fbfbfa"),
-  redtee: () => body("#e0524a", line("M26 45.6q6 4.4 12 0", 2, "#f08a82")),
-  bluetee: () => body("#4a78c8", line("M26 45.6q6 4.4 12 0", 2, "#7ea2e0")),
-  hoodie: () => body("#8d939b", `<path d="M20 47.5Q32 56 44 47.5Q38 52 32 52.4T20 47.5Z" fill="#767c84"/>` + line("M28.5 51v7M35.5 51v7", 1.3, "#e8e6e1")),
-  stripes: () => body("#f7f6f2", line("M14 51h36M10.4 56h43.2M8.6 61h46.8", 2.2, "#2f4a86") + `<path d="M26 45.6L32 51.5L38 45.6" fill="#2f4a86"/>`),
-  overalls: () => body("#f0d34a", `<path d="M20 64V53h24v11Z" fill="#4c6fa8" ${O1}/>` + line("M21 53L18 46.5M43 53L46 46.5", 2.2, "#4c6fa8") + `<circle cx="22" cy="55" r="1.2" fill="#f0d34a"/><circle cx="42" cy="55" r="1.2" fill="#f0d34a"/>`),
-  hawaiian: () => body("#2fb5a5", [[16, 55], [27, 59], [40, 54], [48, 60], [33, 51.5], [21, 62]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="2.1" fill="${i % 2 ? "#ffd23f" : "#ff7ab8"}"/><circle cx="${x}" cy="${y}" r=".8" fill="#fff"/>`).join("") + `<path d="M26 45.4L32 52L38 45.4" fill="#fbfbfa" ${O1}/>`),
-  jersey: () => body("#d6453d", `<path d="M25 45.6q7 6 14 0" fill="none" stroke="#fbfbfa" stroke-width="2.4"/><text x="32" y="62" text-anchor="middle" font-family="Big Shoulders Display, Impact, sans-serif" font-weight="900" font-size="10" fill="#fbfbfa">7</text>`),
-  suit: () => body("#2f3a56", `<path d="M25 45.4L32 57L39 45.4Z" fill="#fbfbfa" ${O1}/><path d="M32 48l-1.6 2 1.6 8 1.6-8z" fill="#d6453d"/>` + line("M25 45.4L29.5 56M39 45.4L34.5 56", 1.2, "#1f2740")),
-  labcoat: () => body("#f7f8fa", `<path d="M24 46L32 56L40 46Z" fill="#4fb3a6" ${O1}/>` + line("M24 46L29 64M40 46L35 64", 1.6, "#b9c2cc") + `<rect x="42" y="53" width="7" height="6" rx="1" fill="#fff" stroke="#b9c2cc" stroke-width="1.2"/>` + line("M45.5 54.3v3.4M43.8 56h3.4", 1.4, "#e0483f")),
-  tux: () => body("#33333d", `<path d="M25 45.4L32 58L39 45.4Z" fill="#fbfbfa" ${O1}/><path d="M28.6 48.6l3.4 1.6 3.4-1.6v3.4l-3.4-1.6-3.4 1.6z" fill="#d6453d"/><circle cx="32" cy="54" r=".8" fill="${INK}"/><circle cx="32" cy="56.5" r=".8" fill="${INK}"/>`),
-  armor: () => body("#a7b0bb", line("M14 54q18 6 36 0M10.6 60q21.4 6 42.8 0", 1.6, "#7d8792") + `<path d="M24 45.6q8 5 16 0" fill="none" stroke="#e2b443" stroke-width="2.4"/><circle cx="32" cy="55" r="2.6" fill="#e2b443" ${O1}/>`),
-  robe: () => body("#6a3fb0", `<path d="M18 49Q32 58 46 49Q46 53 32 57Q18 53 18 49Z" fill="#fbfbfa" ${O1}/>` + [20, 25, 30, 35, 40, 44].map((x, i) => `<circle cx="${x}" cy="${51.5 + (i % 2) * 2}" r=".7" fill="${INK}"/>`).join("") + `<circle cx="32" cy="60" r="1.6" fill="#e2b443"/>`),
+  plain: () => tee("#74869f"),
+  redtee: () => tee("#e0524a"),
+  bluetee: () => tee("#4a78c8"),
+  hoodie: () => body("#8d939b", P("M19.4 47.6Q32 57.8 44.6 47.6Q39 54 32 54.2T19.4 47.6Z", "#6f757d", 1.6) + line("M28.5 52v7M35.5 52v7", 1.3, "#e8e6e1") + `<rect x="27.6" y="58" width="1.8" height="3.2" rx=".8" fill="#c9c6bd"/><rect x="34.6" y="58" width="1.8" height="3.2" rx=".8" fill="#c9c6bd"/>`),
+  stripes: () => body("#f7f6f2", line("M14 51.4h36M12 56h40M10.6 61h42.8", 2.2, "#2f4a86") + P("M25.4 45.6L32 52.4L38.6 45.6Z", "#2f4a86", 1.2)),
+  overalls: () => body("#f0d34a", P("M20 64V53.4Q20 52 21.6 52h20.8q1.6 0 1.6 1.4V64Z", "#4c6fa8", 1.6) + line("M21.6 52L18.6 46.6M42.4 52L45.4 46.6", 2.4, "#4c6fa8") + C(22.6, 54.6, 1.3, "#f0d34a", 0.8) + C(41.4, 54.6, 1.3, "#f0d34a", 0.8) + R(28, 56, 8, 5, 1.4, "#5a80bc", 1.1) + line("M24 62.4h16", 0.8, "#2f4a86", 0.5)),
+  hawaiian: () => body("#2fb5a5", [[16, 55], [27, 59], [40, 54], [48, 60], [33, 51.5], [21, 62]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="2.2" fill="${i % 2 ? "#ffd23f" : "#ff7ab8"}"/><circle cx="${x}" cy="${y}" r=".8" fill="#fff"/>`).join("") + P("M25.8 45.4L32 52.4L38.2 45.4Z", "#e7fbf6", 1.3)),
+  jersey: () => body("#d6453d", line("M25 45.8q7 6 14 0", 2.4, "#fbfbfa") + line("M8.8 60h46.4", 1.2, "#fbfbfa", 0.7) + `<text x="32" y="62" text-anchor="middle" font-family="Big Shoulders Display, Impact, sans-serif" font-weight="900" font-size="10" fill="#fbfbfa" stroke="#7a1e1a" stroke-width=".5">7</text>`),
+  suit: () => body("#34416a", P("M25 45.4L32 57.4L39 45.4Z", "#fbfbfa", 1.3) + F("M32 48l-1.7 2.2 1.7 8 1.7-8z", "#d6453d") + line("M25 45.4L29 57M39 45.4L35 57", 1.4, "#232d4d") + F("M30.6 49.8h2.8l-.4-1.8h-2z", "#a8302a")),
+  labcoat: () => body("#f7f8fa", P("M24 46L32 56.4L40 46Z", "#4fb3a6", 1.3) + line("M24 46L29 64M40 46L35 64", 1.6, "#b9c2cc") + R(42, 53, 7, 6, 1, "#fff", 1.2, "#b9c2cc") + line("M45.5 54.3v3.4M43.8 56h3.4", 1.4, "#e0483f")),
+  tux: () => body("#33333d", P("M25 45.4L32 58.4L39 45.4Z", "#fbfbfa", 1.3) + P("M28.4 48.4l3.6 1.6 3.6-1.6v3.6l-3.6-1.6-3.6 1.6z", "#d6453d", 1) + C(32, 54.4, 0.8, INK, 0.4) + C(32, 57, 0.8, INK, 0.4) + line("M25 45.4L28.6 56M39 45.4L35.4 56", 1.4, "#1f1f26")),
+  armor: () => body("#a7b0bb", line("M14 54q18 6 36 0M10.6 60q21.4 6 42.8 0", 1.6, "#7d8792") + line("M32 46.6V64", 1.2, "#7d8792", 0.6) + F("M10.4 55.6C9 52 11 49.4 14 48C16 50.4 16.6 53 16.4 56Z", "#fff", 0.28) + line("M24 45.8q8 5 16 0", 2.4, "#e2b443") + C(32, 55, 2.8, "#e2b443", 1.2) + FE(31.2, 54.2, 0.9, 0.9, "#fff6c2")),
+  robe: () => body("#6a3fb0", P("M17 48.4Q32 58.4 47 48.4Q47.4 53.4 32 58Q16.6 53.4 17 48.4Z", "#fbfbfa", 1.4) + [20.4, 25, 30, 35, 40, 44].map((x, i) => `<circle cx="${x}" cy="${51.6 + (i % 2) * 2.2}" r=".75" fill="#4a4550"/>`).join("") + C(32, 61, 1.8, "#e2b443", 1) + line("M32 62.4V64", 1, "#e2b443")),
 };
 // Hats and glasses are drawn for the standard head; premade skins move them (accessories()).
 const HAT = {
   none: () => "",
-  beanie: () => `<path d="M17.6 24C17.6 12.6 25 9.6 32 9.6S46.4 12.6 46.4 24Z" fill="#d6453d" ${O}/><rect x="16.4" y="21" width="31.2" height="5.4" rx="2.4" fill="#b8352e" ${O}/><circle cx="32" cy="8.4" r="3" fill="#fbfbfa" ${O}/>`,
-  cap: () => `<path d="M18 24C18 12.6 25 10.4 32 10.4S46 12.6 46 24Z" fill="#3f7fd6" ${O}/><ellipse cx="32" cy="24.2" rx="17.4" ry="3.4" fill="#2f63ad" ${O}/><circle cx="32" cy="10.6" r="1.6" fill="#2f63ad"/>`,
-  backcap: () => `<path d="M18 24C18 12.6 25 10.4 32 10.4S46 12.6 46 24Z" fill="#4fae5c" ${O}/><path d="M24.6 23.6h14.8v-3.4h-14.8z" fill="#fbfbfa" opacity=".9"/><path d="M19.4 15.6L11 11.6l2.4 6.6z" fill="#3c8f48" ${O}/>`,
-  party: () => `<path d="M23.4 19L32 .8L40.6 19Z" fill="#ff7ab8" ${O}/>` + line("M26.4 12.6l8.4 3M28.6 7.4l6.4 2.4", 2, "#ffd23f") + `<circle cx="32" cy="1.6" r="2.6" fill="#5ff0ff" ${O1}/>`,
-  chef: () => `<path d="M20 19.6C14 14 19.6 5.4 25.6 8.6C27.6 2.6 36.4 2.6 38.4 8.6C44.4 5.4 50 14 44 19.6Z" fill="#fbfbfa" ${O}/><rect x="20" y="17.6" width="24" height="6.4" rx="1.4" fill="#fbfbfa" ${O}/>`,
-  cowboy: () => `<ellipse cx="32" cy="21" rx="22" ry="4.5" fill="#8a5a2b" ${O}/><path d="M21 21C21 9 25 7 32 10C39 7 43 9 43 21Z" fill="#a06a35" ${O}/><path d="M22 18h20" stroke="#5a3818" stroke-width="3"/>`,
-  tophat: () => `<rect x="22.6" y="1.6" width="18.8" height="18" rx="1.4" fill="#33333d" ${O}/><path d="M22.6 15h18.8" stroke="#d6453d" stroke-width="3"/><ellipse cx="32" cy="20" rx="14.6" ry="3" fill="#33333d" ${O}/>`,
-  propeller: () => `<path d="M18.4 22.6C18.4 12.6 25 10.4 32 10.4S45.6 12.6 45.6 22.6Z" fill="#ffd23f" ${O}/><path d="M32 10.4C25 10.4 18.4 12.6 18.4 22.6H32Z" fill="#d6453d"/><path d="M32 10.4V22.6" stroke="#3f7fd6" stroke-width="3"/><path d="M18.4 22.6C18.4 12.6 25 10.4 32 10.4S45.6 12.6 45.6 22.6Z" fill="none" ${O}/>` + line("M32 10.4V6", 1.6) + `<ellipse cx="26" cy="5.4" rx="6" ry="1.8" fill="#4fae5c" ${O1}/><ellipse cx="38" cy="5.4" rx="6" ry="1.8" fill="#3f7fd6" ${O1}/><circle cx="32" cy="5.6" r="1.4" fill="${INK}"/>`,
-  tricorn: () => `<path d="M12.6 22.6C17.6 11.6 25 7.4 32 7.4S46.4 11.6 51.4 22.6C44.6 18.4 38.6 19.6 32 21.6C25.4 19.6 19.4 18.4 12.6 22.6Z" fill="#3d2a22" ${O}/><path d="M15.6 20.4C22 16.6 27 17.6 32 19.4C37 17.6 42 16.6 48.4 20.4" fill="none" stroke="#e2b443" stroke-width="1.4"/><circle cx="32" cy="13.4" r="2.4" fill="#fbfbfa"/><path d="M30.2 16.6l3.6-2M33.8 16.6l-3.6-2" stroke="#fbfbfa" stroke-width="1"/>`,
-  horns: () => `<path d="M21.6 18.4C18 15 17 10 19 6.4C20.4 10.4 23.4 12.6 26 14.4Z" fill="#d6453d" ${O}/><path d="M42.4 18.4C46 15 47 10 45 6.4C43.6 10.4 40.6 12.6 38 14.4Z" fill="#d6453d" ${O}/>`,
-  halo: () => `<ellipse cx="32" cy="8" rx="11" ry="3.2" fill="none" stroke="#ffd23f" stroke-width="2.8"/><ellipse cx="32" cy="8" rx="11" ry="3.2" fill="none" stroke="#fff6c2" stroke-width="1" opacity=".8"/>`,
-  crown: () => `<path d="M19.6 20.6L19.6 7.6L25.8 13.6L32 5L38.2 13.6L44.4 7.6L44.4 20.6Z" fill="#f2c94c" ${O}/><circle cx="32" cy="15.6" r="2" fill="#d6453d"/><circle cx="24.6" cy="16.6" r="1.4" fill="#3f7fd6"/><circle cx="39.4" cy="16.6" r="1.4" fill="#4fae5c"/>`,
+  beanie: () => P("M17.6 24C17.6 12.6 25 9.6 32 9.6S46.4 12.6 46.4 24Z", "#d6453d") + line("M25.8 12.6v9M32 10.8v11M38.2 12.6v9", 1.1, "#a8302a", 0.55) + line("M21.4 17.6q2.2-4 6.4-5.4", 1.6, "#fff", 0.45) + R(16.4, 21, 31.2, 5.6, 2.6, "#b8352e") + line("M21.4 22.4v3M26.6 22.4v3M32 22.4v3M37.4 22.4v3M42.6 22.4v3", 1, "#8a2620", 0.55) + C(32, 8.2, 3.4, "#fbfbfa", 1.8) + FE(31, 7.2, 1.2, 0.9, "#fff", 0.9),
+  cap: () => P("M18 24C18 12.6 25 10.4 32 10.4S46 12.6 46 24Z", "#3f7fd6") + line("M32 11v12.6", 1, "#2f63ad", 0.7) + line("M22.4 17q2.6-4 7-5", 1.6, "#fff", 0.45) + E(32, 24.2, 17.8, 3.6, "#2f63ad") + FE(32, 23.6, 14, 1.2, "#fff", 0.25) + C(32, 10.6, 1.8, "#2f63ad", 1.2),
+  backcap: () => P("M18 24C18 12.6 25 10.4 32 10.4S46 12.6 46 24Z", "#4fae5c") + F("M24.6 23.6h14.8v-3.6h-14.8z", "#fbfbfa", 0.9) + line("M22.4 16q2.6-3.6 7-4.6", 1.6, "#fff", 0.4) + P("M19.4 15.6L10.4 11.2l2.6 7z", "#3c8f48", 1.8) + C(32, 10.6, 1.6, "#3c8f48", 1.1) + E(32, 24.2, 14, 2.4, "#3c8f48", 1.6),
+  party: () => P("M23.4 19L32 1.4L40.6 19Z", "#ff7ab8") + line("M26.4 12.6l8.4 3M28.6 7.6l6.4 2.4", 2, "#ffd23f") + F("M29 8l3-6 .6 8-4.8 4z", "#fff", 0.28) + C(32, 1.8, 2.8, "#5ff0ff", 1.4) + FE(31.2, 1, 0.9, 0.7, "#fff") + C(26.4, 16.6, 0.9, "#5ff0ff", 0) + C(37.4, 14, 0.9, "#ffd23f", 0),
+  chef: () => P("M20 19.6C14 14 19.6 5.4 25.6 8.6C27.6 2.6 36.4 2.6 38.4 8.6C44.4 5.4 50 14 44 19.6Z", "#fbfbfa") + line("M25 8.8q-1 4-4.6 6.2M32 4.4q.4 4-.2 8M38.6 8.8q1.6 3.4 4 5.2", 1.1, "#c9ccd2", 0.9) + R(20, 17.6, 24, 6.4, 1.8, "#f1f2f4") + line("M26 19.4v3M32 19.4v3M38 19.4v3", 0.9, "#c9ccd2"),
+  cowboy: () => P("M10 20.6C9 18 13 18.6 14 20.6C20 24.4 44 24.4 50 20.6C51 18.6 55 18 54 20.6C52 25 44 26.4 32 26.4S12 25 10 20.6Z", "#8a5a2b") + P("M21 21.4C20.6 9.4 25 7.4 32 10.4C39 7.4 43.4 9.4 43 21.4C38 23 26 23 21 21.4Z", "#a06a35") + line("M21.2 18.2q10.8 2.6 21.6 0", 3, "#5a3818") + line("M24 12.4q3-2 6.6-1.2", 1.4, "#fff", 0.35) + C(32, 19.6, 1.3, "#e2b443", 0.8),
+  tophat: () => R(22.6, 1.6, 18.8, 18, 2, "#33333d") + line("M22.6 15.4h18.8", 3.2, "#d6453d") + line("M25.6 4.4v8", 1.5, "#fff", 0.3) + E(32, 20, 15, 3.2, "#33333d") + FE(32, 19.4, 11, 1, "#fff", 0.2),
+  propeller: () => P("M18.4 22.6C18.4 12.6 25 10.4 32 10.4S45.6 12.6 45.6 22.6Z", "#ffd23f") + F("M32 10.4C25 10.4 18.4 12.6 18.4 22.6H32Z", "#d6453d") + line("M32 10.4V22.6", 2.6, "#3f7fd6") + outline("M18.4 22.6C18.4 12.6 25 10.4 32 10.4S45.6 12.6 45.6 22.6Z", ol("#ffd23f")) + line("M22.4 16q2-3.4 5.6-4.6", 1.4, "#fff", 0.5) + line("M32 10.4V6", 1.8, INK) + E(25.6, 5.6, 6, 1.9, "#4fae5c", 1.3) + E(38.4, 5.6, 6, 1.9, "#3f7fd6", 1.3) + C(32, 5.8, 1.5, "#d6453d", 1),
+  tricorn: () => P("M12.6 22.6C17.6 11.6 25 7.4 32 7.4S46.4 11.6 51.4 22.6C44.6 18.4 38.6 19.6 32 21.6C25.4 19.6 19.4 18.4 12.6 22.6Z", "#4a3228") + line("M15.6 20.6C22 16.8 27 17.8 32 19.6C37 17.8 42 16.8 48.4 20.6", 1.5, "#e2b443") + line("M22 11.6q4-2.4 8-2.4", 1.4, "#fff", 0.3) + C(32, 13.4, 2.6, "#fbfbfa", 1.2) + line("M30.4 16.4l3.2-2.2M33.6 16.4l-3.2-2.2", 1, "#4a4550"),
+  horns: () => P("M22 19C17.6 15.6 16.6 10 19 5.6C20.4 10.4 23.6 12.6 26.4 14.4Z", "#d6453d") + P("M42 19C46.4 15.6 47.4 10 45 5.6C43.6 10.4 40.4 12.6 37.6 14.4Z", "#d6453d") + line("M19.6 9q1.4 3 3.6 4.4M44.4 9q-1.4 3-3.6 4.4", 1, "#fff", 0.45),
+  halo: () => FE(32, 8, 12.4, 4.4, "#ffe9a0", 0.28) + `<ellipse cx="32" cy="8" rx="11" ry="3.2" fill="none" stroke="#c98a00" stroke-width="4"/><ellipse cx="32" cy="8" rx="11" ry="3.2" fill="none" stroke="#ffd23f" stroke-width="2.4"/><ellipse cx="32" cy="7.6" rx="9" ry="2.2" fill="none" stroke="#fff6c2" stroke-width=".9" opacity=".85"/>`,
+  crown: () => P("M19.6 21L18.8 8.4L25.6 14L32 4.6L38.4 14L45.2 8.4L44.4 21Z", "#f2c94c") + R(19.6, 17.2, 24.8, 4.4, 1.6, "#e0aa2c", 1.6) + [[18.8, 8.2, 1.8], [32, 4.4, 2.1], [45.2, 8.2, 1.8]].map(([x, y, r]) => C(x, y, r, "#fff6d6", 1.2, "#a97a10")).join("") + E(32, 19.4, 2.4, 1.9, "#e0384a", 1.1, "#7a1420") + C(25, 19.4, 1.4, "#3f7fe0", 0.9, "#173a7a") + C(39, 19.4, 1.4, "#4fbf6a", 0.9, "#1d6a35") + line("M22 12.6l2 2.6M30 9l1 3.4M36 10.4l1 2", 1.2, "#fffbe0", 0.8),
+  frostcrown: () => P("M19.4 20L18 9L22.4 14L25 5.4L28.4 13.6L32 2.2L35.6 13.6L39 5.4L41.6 14L46 9L44.6 20Z", "#bfe8fb", 1.8, "#3f78a8") +
+    F("M32 2.2L35.6 13.6L39 5.4L41.6 14L46 9L44.6 20H32Z", "#8ccbee", 0.8) + F("M18 9L22.4 14L25 5.4L28.4 13.6L26 20H19.4Z", "#e8f8ff", 0.55) + outline("M19.4 20L18 9L22.4 14L25 5.4L28.4 13.6L32 2.2L35.6 13.6L39 5.4L41.6 14L46 9L44.6 20Z", "#3f78a8", 1.8) +
+    R(19, 17.6, 26, 4.4, 2, "#7cc4e8", 1.6, "#3f78a8") + P("M32 15.2l2 2.6-2 2.6-2-2.6z", "#f2fbff", 0.9, "#2f6aa0") + C(24.4, 19.8, 0.9, "#fff", 0) + C(39.6, 19.8, 0.9, "#fff", 0) + line("M32 4.6l-.8 6.4M25.4 8.4l-.4 3.6", 1.2, "#fff", 0.9) + sparkle(22.4, 3.2, 2.4) + sparkle(41.6, 6, 1.7),
 };
 const GLASSES = {
   none: () => "",
-  round: () => `<circle cx="${L}" cy="${EY}" r="4.4" fill="#cfe6f5" fill-opacity=".35" ${O1}/><circle cx="${R}" cy="${EY}" r="4.4" fill="#cfe6f5" fill-opacity=".35" ${O1}/>` + line("M30.9 30h2.2M22.1 29.2l-3.6-1M41.9 29.2l3.6-1", 1.4),
-  shades: () => `<path d="M20.4 27h11.2v3.6q-.6 4.2-5.6 4.2t-5.6-4.2Z" fill="#33333d" ${O1}/><path d="M32.4 27h11.2v3.6q-.6 4.2-5.6 4.2t-5.6-4.2Z" fill="#33333d" ${O1}/>` + line("M31.6 28h.8M20.4 27.6l-2-1M43.6 27.6l2-1", 1.4) + line("M22.4 28.8l2.4 0", 1, "#8d939b"),
-  eyepatch: () => line("M18.6 24.4L45.6 33.6", 1.2) + `<ellipse cx="${R}" cy="${EY}" rx="4.2" ry="3.8" fill="#33333d" ${O1}/>`,
-  goggles: () => `<path d="M18 30h28" stroke="#8a5a2b" stroke-width="3"/><circle cx="${L}" cy="${EY}" r="4.8" fill="#8ccbf0" ${O}/><circle cx="${R}" cy="${EY}" r="4.8" fill="#8ccbf0" ${O}/><circle cx="${L - 1.4}" cy="${EY - 1.4}" r="1.2" fill="#fff" opacity=".8"/><circle cx="${R - 1.4}" cy="${EY - 1.4}" r="1.2" fill="#fff" opacity=".8"/>`,
-  "3d": () => `<rect x="19.8" y="26.6" width="25" height="7.2" rx="1.4" fill="#fbfbfa" ${O1}/><rect x="21.4" y="27.8" width="9.4" height="4.8" fill="#e0483f" opacity=".85"/><rect x="33.6" y="27.8" width="9.4" height="4.8" fill="#38c6d9" opacity=".85"/>`,
-  starry: () => star(L, EY, 5.2, "#ff7ab8") + star(R, EY, 5.2, "#ff7ab8") + line("M30.6 30h2.8", 1.4),
-  monocle: () => `<circle cx="${R}" cy="${EY}" r="4.4" fill="#cfe6f5" fill-opacity=".3" stroke="#e2b443" stroke-width="1.6"/>` + line("M40.6 33.4Q43 40 41 46", 0.9, "#e2b443"),
-  pixel: () => `<path d="M18.6 26.6h27v2.2h-1.8v2.2h-2v2.2h-5.4v-2.2h-2v-2.2h-2.8v2.2h-2v2.2h-5.4v-2.2h-2v-2.2h-1.6z" fill="#2e2c33"/><path d="M22.2 28.8h1.6v1.6h-1.6zM35.4 28.8h1.6v1.6h-1.6z" fill="#fbfbfa"/>`,
+  round: () => `<circle cx="${L}" cy="${EY}" r="4.6" fill="#cfe6f5" fill-opacity=".4" stroke="#4a4150" stroke-width="1.5"/><circle cx="${R_}" cy="${EY}" r="4.6" fill="#cfe6f5" fill-opacity=".4" stroke="#4a4150" stroke-width="1.5"/>` + line("M31.1 29.6q.9-1 1.8 0M21.9 29.2l-3.6-1M42.1 29.2l3.6-1", 1.4, "#4a4150") + line("M23.4 28.6q1.4-1.8 3.2-1.8M34.4 28.6q1.4-1.8 3.2-1.8", 1, "#fff", 0.85),
+  shades: () => P("M20.4 27h11.2v3.6q-.6 4.4-5.6 4.4t-5.6-4.4Z", "#2d2f48", 1.5, "#111118") + P("M32.4 27h11.2v3.6q-.6 4.4-5.6 4.4t-5.6-4.4Z", "#2d2f48", 1.5, "#111118") + line("M31.6 28.2h.8M20.4 27.6l-2-1M43.6 27.6l2-1", 1.4, "#111118") + line("M22.2 32l3-4M34.2 32l3-4", 1.5, "#fff", 0.38),
+  eyepatch: () => line("M18.6 24.4L45.6 33.6", 1.2, "#2a2a32") + E(R_, EY, 4.4, 4, "#33333d", 1.3, "#15151a") + FE(R_ - 1.4, EY - 1.4, 1.5, 0.8, "#fff", 0.28, -30),
+  goggles: () => `<path d="M18 30h28" stroke="#6a4420" stroke-width="3.2"/><path d="M18 29.4h28" stroke="#a06a35" stroke-width="1" opacity=".8"/>` + [L, R_].map((x) => C(x, EY, 5, "#8ccbf0", 2.2, "#b27c2a") + C(x, EY, 5.2, "none", 0.7, "#6a4420") + FE(x - 1.6, EY - 1.8, 1.8, 1, "#fff", 0.85, -35)).join(""),
+  "3d": () => R(19.8, 26.6, 25, 7.2, 1.8, "#fbfbfa", 1.4, "#8d8790") + `<rect x="21.4" y="27.8" width="9.4" height="4.8" rx=".8" fill="#e0483f" opacity=".9"/><rect x="33.6" y="27.8" width="9.4" height="4.8" rx=".8" fill="#38c6d9" opacity=".9"/>` + line("M22.4 31.6l2.6-3M35 31.6l2.6-3", 1.3, "#fff", 0.55),
+  starry: () => star(L, EY, 5.4, "#ff7ab8", "#9a2a66") + star(R_, EY, 5.4, "#ff7ab8", "#9a2a66") + line("M30.6 29.6h2.8", 1.4, "#9a2a66") + sparkle(L - 1.4, EY - 1.8, 1.4) + sparkle(R_ - 1.4, EY - 1.8, 1.4),
+  monocle: () => `<circle cx="${R_}" cy="${EY}" r="4.6" fill="#cfe6f5" fill-opacity=".32" stroke="#e2b443" stroke-width="1.7"/><circle cx="${R_}" cy="${EY}" r="5.5" fill="none" stroke="#8a6410" stroke-width=".6"/>` + line("M40.8 34.2Q43 40 41 46", 0.9, "#e2b443") + line("M35.6 28.4q1.6-1.4 3.2-1", 1, "#fff", 0.85),
+  pixel: () => `<path d="M18.6 26.6h27v2.2h-1.8v2.2h-2v2.2h-5.4v-2.2h-2v-2.2h-2.8v2.2h-2v2.2h-5.4v-2.2h-2v-2.2h-1.6z" fill="#2e2c33" stroke="#111118" stroke-width=".6" stroke-linejoin="round"/><path d="M22.2 28.8h1.6v1.6h-1.6zM35.4 28.8h1.6v1.6h-1.6z" fill="#fbfbfa"/><path d="M20.4 26.6h8v.8h-8z" fill="#fff" opacity=".28"/>`,
 };
 export const PART_DRAW = { eyes: EYES, mouth: MOUTH, face: FACE, hair: HAIRS, outfit: OUTFIT, hat: HAT, glasses: GLASSES };
 
 function customSvg(l) {
   const skin = SKIN[l.skin] ?? SKIN.light, h = HAIR[l.hairColor] ?? HAIR.brown;
   const [back, front] = (HAIRS[l.hair] ?? HAIRS.none)(h);
-  const sheen = l.skin === "gilded" ? `<path d="M23 21q4-4 9-4.4" fill="none" stroke="#fff6c2" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>` : "";
-  return back + (OUTFIT[l.outfit] ?? OUTFIT.plain)() + `<circle cx="32" cy="29" r="14" fill="${skin}" ${O}/>${sheen}` +
+  const sheen = l.skin === "gilded" ? line("M23 21q4-4 9-4.4", 2.2, "#fff6c2", 0.9) + sparkle(41, 21, 1.8, "#fff6c2") : "";
+  return back + neck(skin) + (OUTFIT[l.outfit] ?? OUTFIT.plain)() + head(skin) + sheen +
     (FACE[l.face] ?? FACE.none)(h) + (EYES[l.eyes] ?? EYES.none)() + (MOUTH[l.mouth] ?? MOUTH.none)() + front +
     (GLASSES[l.glasses] ?? GLASSES.none)() + (hatAllowed(l) ? (HAT[l.hat] ?? HAT.none)() : "");
 }
 
 // ---------- premade skins ----------
-// [key, name, svg body]
+// [key, name, svg body]. Doctor, cowboy and wizard are a custom bust with extras drawn over it; the default is the calm one.
+const person = (l) => customSvg({ face: "none", hair: "short", hairColor: "brown", ...l });
 export const AVATARS = [
-  ["plain", "Default", `<path d="${BODY}" fill="#fbfbfa" ${O}/><circle cx="32" cy="29" r="14" fill="#fbfbfa" ${O}/>`],
-  ["doctor", "Doctor", `<path d="${BODY}" fill="#f7f8fa" ${O}/><path d="M24 46L32 56L40 46Z" fill="#4fb3a6" ${O}/>
-    <path d="M24 46L29 64M40 46L35 64" fill="none" stroke="#b9c2cc" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="M25 47Q21 56 28 59.5M39 47Q43 55 36.5 59" fill="none" stroke="#3a3f48" stroke-width="2" stroke-linecap="round"/><circle cx="33" cy="60" r="2.6" fill="#c8ced6" stroke="#3a3f48" stroke-width="1.6"/>
-    <rect x="42" y="53" width="7" height="6" rx="1" fill="#fff" stroke="#b9c2cc" stroke-width="1.2"/><path d="M45.5 54.3v3.4M43.8 56h3.4" stroke="#e0483f" stroke-width="1.4" stroke-linecap="round"/>
-    <circle cx="32" cy="30" r="13" fill="#f2c29b" ${O}/>
-    <path d="M19 28C19 15 27 13 32 14C38 13 45 16 45 28C42 22 37 20 32 21C27 20 22 23 19 28Z" fill="#6b4226" ${O}/>
-    <circle cx="27" cy="31" r="1.8" fill="${INK}"/><circle cx="37" cy="31" r="1.8" fill="${INK}"/><path d="M27.5 36.5q4.5 3.5 9 0" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="M20 23Q32 17 44 23" fill="none" stroke="#3a3f48" stroke-width="1.6"/><circle cx="32" cy="19.5" r="4.6" fill="#dfe6ee" ${O}/><circle cx="32" cy="19.5" r="1.7" fill="#9fb3c8"/>
-    ${cheeks(34.5, 23, 41)}`],
-  ["frog", "Frog", `${body("#4f9d4a")}<ellipse cx="32" cy="33" rx="20" ry="14" fill="#6cc463" ${O}/>
-    <circle cx="22" cy="20" r="7" fill="#6cc463" ${O}/><circle cx="42" cy="20" r="7" fill="#6cc463" ${O}/>
-    <circle cx="22" cy="20" r="4" fill="#fff"/><circle cx="42" cy="20" r="4" fill="#fff"/>
-    <circle cx="23" cy="20.5" r="2" fill="${INK}"/><circle cx="43" cy="20.5" r="2" fill="${INK}"/>
-    <path d="M20 35Q32 43 44 35" fill="none" ${O}/>${cheeks(36, 16, 48)}`],
-  ["cat", "Cat", `${body("#e58a2e")}<path d="M14 13L19 31L29 22Z" fill="#f4a24a" ${O}/><path d="M50 13L45 31L35 22Z" fill="#f4a24a" ${O}/>
-    <circle cx="32" cy="31" r="16" fill="#f4a24a" ${O}/><path d="M32 16v5M27 17l1 4M37 17l-1 4" stroke="#c96f1f" stroke-width="2" stroke-linecap="round"/>
-    <ellipse cx="26" cy="29" rx="2.2" ry="3" fill="${INK}"/><ellipse cx="38" cy="29" rx="2.2" ry="3" fill="${INK}"/>
-    <path d="M30 34h4l-2 2.5z" fill="#e0607e"/><path d="M32 36.5q-2 3-5 1.5M32 36.5q2 3 5 1.5" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
-    <path d="M22 35h-9M22 37.5l-8 2M42 35h9M42 37.5l8 2" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>`],
-  ["cowboy", "Cowboy", `${body("#4a78b5")}<path d="M22 45L32 56L42 45Z" fill="#d6453d" ${O}/>
-    <circle cx="32" cy="31" r="13" fill="#f2c29b" ${O}/><circle cx="27" cy="31" r="1.8" fill="${INK}"/><circle cx="37" cy="31" r="1.8" fill="${INK}"/>
-    <path d="M25 38q3.5-3 7-.5q3.5-2.5 7 .5q-3.5 2-7 0q-3.5 2-7 0z" fill="#7a4a24"/>
-    <ellipse cx="32" cy="22" rx="22" ry="4.5" fill="#8a5a2b" ${O}/><path d="M21 22C21 10 25 8 32 11C39 8 43 10 43 22Z" fill="#a06a35" ${O}/>
-    <path d="M22 19h20" stroke="#5a3818" stroke-width="3"/>`],
-  ["alien", "Alien", `${body("#6b5fb5")}<path d="M24 16L19 6M40 16L45 6" fill="none" ${O}/>
-    <circle cx="19" cy="6" r="3" fill="#ff7ab8" ${O}/><circle cx="45" cy="6" r="3" fill="#ff7ab8" ${O}/>
-    <path d="M32 12C46 12 50 22 48 30C46 40 38 46 32 46C26 46 18 40 16 30C14 22 18 12 32 12Z" fill="#8ee0a4" ${O}/>
-    <ellipse cx="25" cy="29" rx="5" ry="7" transform="rotate(-25 25 29)" fill="${INK}"/><ellipse cx="39" cy="29" rx="5" ry="7" transform="rotate(25 39 29)" fill="${INK}"/>
-    <circle cx="23.5" cy="26.5" r="1.5" fill="#fff"/><circle cx="37.5" cy="26.5" r="1.5" fill="#fff"/>
-    <path d="M29 40q3 2 6 0" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>`],
-  ["wizard", "Wizard", `${body("#5b3fa0")}<circle cx="32" cy="32" r="12" fill="#f2c29b" ${O}/>
-    <circle cx="27.5" cy="31" r="1.7" fill="${INK}"/><circle cx="36.5" cy="31" r="1.7" fill="${INK}"/><circle cx="32" cy="35" r="2.2" fill="#e8a882"/>
-    <path d="M21 35C21 50 28 56 32 58C36 56 43 50 43 35C40 39 36 40 32 40C28 40 24 39 21 35Z" fill="#f4f1ea" ${O}/>
-    <ellipse cx="32" cy="23" rx="17" ry="3.5" fill="#4a2f8a" ${O}/><path d="M19 23L34 2L45 23Z" fill="#6a4bc0" ${O}/>
-    <path d="M33 11l1.2 2.6 2.8.3-2.1 1.9.6 2.8-2.5-1.4-2.5 1.4.6-2.8-2.1-1.9 2.8-.3z" fill="#ffd23f"/>`],
-  ["shark", "Shark", `${body("#5f84a3")}<path d="M29 15L40 1L44 17Z" fill="#6f95b5" ${O}/>
-    <ellipse cx="32" cy="31" rx="18" ry="16" fill="#7aa3c4" ${O}/><path d="M17 34C20 45 26 47 32 47C38 47 44 45 47 34C40 39 24 39 17 34Z" fill="#eef3f7"/>
-    <path d="M21 36C27 40 37 40 43 36" fill="none" ${O}/><path d="M24 37.5l2 2.6 2-2.3 2 2.6 2-2.4 2 2.6 2-2.4 2 2.5 2-2.6" fill="none" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>
-    <circle cx="24" cy="27" r="2.2" fill="${INK}"/><circle cx="40" cy="27" r="2.2" fill="${INK}"/><path d="M20 22l7 3M44 22l-7 3" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
-    <path d="M15 29q2 3 0 6M49 29q-2 3 0 6" fill="none" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>`],
-  ["duck", "Duck", `${body("#3f8fd6")}<path d="M20 47L32 55L44 47" fill="none" stroke="#fff" stroke-width="2.5"/>
-    <circle cx="32" cy="29" r="15" fill="#ffd23f" ${O}/><path d="M30 14q2-6 5-3q-1 2-3 3" fill="#ffd23f" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
-    <circle cx="26" cy="26" r="2" fill="${INK}"/><circle cx="38" cy="26" r="2" fill="${INK}"/>
-    <ellipse cx="32" cy="34" rx="9" ry="4" fill="#ff8c2b" ${O}/><path d="M24 34h16" stroke="${INK}" stroke-width="1.2"/>${cheeks(31, 20, 44)}`],
-  ["ghost", "Ghost", `<path d="M12 63V30C12 16 21 8 32 8S52 16 52 30V63L46 58L40 63L34 58L28 63L22 58L16 63Z" fill="#f4f1ff" ${O}/>
-    <ellipse cx="25" cy="28" rx="3.5" ry="5" fill="${INK}"/><ellipse cx="39" cy="28" rx="3.5" ry="5" fill="${INK}"/>
-    <ellipse cx="32" cy="40" rx="3" ry="4" fill="${INK}"/>${cheeks(35, 20, 44)}`],
-  ["robot", "Robot", `${body("#8f9399")}<rect x="28" y="40" width="8" height="6" fill="#6d7177" ${O}/>
-    <path d="M32 14V7" fill="none" ${O}/><circle cx="32" cy="5" r="3" fill="#ff5a4f" ${O}/>
-    <rect x="12" y="23" width="5" height="9" rx="1.5" fill="#8f9399" ${O}/><rect x="47" y="23" width="5" height="9" rx="1.5" fill="#8f9399" ${O}/>
-    <rect x="16" y="14" width="32" height="28" rx="6" fill="#c3c6cb" ${O}/>
-    <circle cx="25" cy="26" r="4" fill="${INK}"/><circle cx="25" cy="26" r="2" fill="#5ff0ff"/><circle cx="39" cy="26" r="4" fill="${INK}"/><circle cx="39" cy="26" r="2" fill="#5ff0ff"/>
-    <rect x="23" y="33" width="18" height="5" rx="1.5" fill="#6d7177"/><path d="M27 33v5M31 33v5M35 33v5M39 33v5" stroke="#c3c6cb" stroke-width="1"/>`],
-  ["zombie", "Zombie", `${body("#7b6a58")}<path d="M14 64l3-5 3 5M44 64l3-6 3 6M24 50l3 4 2-4" fill="none" stroke="#5b4d40" stroke-width="1.6" stroke-linejoin="round"/>
-    <circle cx="32" cy="29" r="14" fill="#9fb58f" ${O}/><path d="M21 21q3-6 7-6l-1 4 4-5 1 5 4-4" fill="none" stroke="#3d4a33" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="26" cy="29" r="3.4" fill="#fbfbfa" ${O1}/><circle cx="26.6" cy="29.4" r="1.4" fill="${INK}"/><circle cx="38" cy="30" r="1.8" fill="${INK}"/>
-    <path d="M27 37.5l2-1.4 2 1.4 2-1.4 2 1.4 2-1.4" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M40 21l4 5M40.6 23.6l1.8-1.4M42 25.4l1.8-1.4" stroke="#6e4a3a" stroke-width="1.1" stroke-linecap="round"/>`],
-  ["skeleton", "Skeleton", `${body("#3d3b44")}<path d="M22 50h20M19 55h26M16 60h32" stroke="#f3efe6" stroke-width="2.2" stroke-linecap="round"/><path d="M32 46v18" stroke="#f3efe6" stroke-width="2.4"/>
-    <path d="M18 29C18 19 24 15 32 15S46 19 46 29C46 35 43 37 41 38V43H23V38C21 37 18 35 18 29Z" fill="#f3efe6" ${O}/>
-    <ellipse cx="26" cy="29" rx="3.6" ry="4" fill="${INK}"/><ellipse cx="38" cy="29" rx="3.6" ry="4" fill="${INK}"/><path d="M32 33l-1.8 3h3.6z" fill="${INK}"/>
-    <path d="M26 38.5v4.5M29.4 38.5v4.5M32.8 38.5v4.5M36.2 38.5v4.5" stroke="${INK}" stroke-width="1.1"/>`],
-  ["vampire", "Vampire", `<path d="M6 64C6 50 12 42 22 41L32 52L42 41C52 42 58 50 58 64Z" fill="#33333d" ${O}/><path d="M22 41L32 52L42 41L46 46L32 58L18 46Z" fill="#b3202b" ${O1}/>
-    <circle cx="32" cy="29" r="14" fill="#e9e4f0" ${O}/><path d="M17.6 27C18 16 25 13 32 13S46 16 46.4 27C42 21 37 20 32 24.6C27 20 22 21 17.6 27Z" fill="#2e2c33" ${O}/>
-    <circle cx="26.5" cy="30" r="1.9" fill="#c4222f"/><circle cx="37.5" cy="30" r="1.9" fill="#c4222f"/><path d="M23.5 26.6l5 1M40.5 26.6l-5 1" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
-    <path d="M27.6 35.6q4.4 3 8.8 0" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/><path d="M29 36.6l1 2.6 1-2.1zM35 36.6l-1 2.6-1-2.1z" fill="#fff" ${O1}/>`],
+  ["plain", "Default", person({ skin: "light", eyes: "dots", mouth: "smile", outfit: "plain" })],
+  ["doctor", "Doctor", person({ skin: "tan", eyes: "dots", mouth: "smile", hair: "part", outfit: "labcoat" }) +
+    line("M25.4 47Q21.4 56 28.2 59.6M38.6 47Q42.6 55 36.4 59", 1.8, "#3a3f48") + C(33, 60, 2.6, "#c8ced6", 1.5, "#3a3f48") + FE(32.2, 59.2, 0.8, 0.8, "#fff") +
+    line("M20.4 23Q32 15.6 43.6 23", 1.6, "#3a3f48") + C(32, 19.4, 4.6, "#dfe6ee", 1.6, "#5a6470") + C(32, 19.4, 1.8, "#9fb3c8", 0.8, "#5a6470") + FE(30.4, 17.8, 1.3, 0.8, "#fff", 0.8, -30)],
+  ["frog", "Frog", `${body("#f2c443", P("M19 48.4L28.4 58.4L32 49.6L35.6 58.4L45 48.4", "#ffdb66", 1.6) + line("M32 52v12", 1.5, "#b5841c") + C(36.4, 57.6, 1.4, "#b5841c", 0.5) + C(36.4, 62, 1.4, "#b5841c", 0.5))}
+    <ellipse cx="32" cy="33" rx="20" ry="14" fill="#62b95c"/>${crescent(32, 33, 20, 14, "#3f8a47", 0.7)}<ellipse cx="32" cy="42" rx="12.5" ry="3.8" fill="#c8eaa0" opacity=".6"/>${FE(24, 29.6, 2.2, 1.6, "#4f9a4f", 0.7)}${FE(40.4, 30.4, 1.8, 1.4, "#4f9a4f", 0.7)}${FE(34, 28.6, 1.2, 1, "#4f9a4f", 0.7)}
+    <ellipse cx="32" cy="33" rx="20" ry="14" fill="none" stroke="#2d5a33" stroke-width="2"/>
+    ${[22, 42].map((x) => C(x, 20, 7.2, "#62b95c", 2, "#2d5a33") + C(x, 20.4, 4.8, "#fff", 1.2, "#2d5a33") + C(x + 0.6, 21, 3, "#e9b04a", 0) + FE(x + 0.6, 21, 2, 1.5, "#1b1210") + FE(x + 1.8, 19.4, 1.1, 1.1, "#fff") + FE(x - 0.6, 22.6, 0.5, 0.5, "#fff") + FE(x - 2, 14.8, 3, 1.4, "#fff", 0.38, -20)).join("")}
+    ${FE(30, 29, 0.8, 0.8, "#2d5a33")}${FE(34, 29, 0.8, 0.8, "#2d5a33")}${line("M16 36Q32 46.4 48 36", 2, "#2d5a33")}${FE(15.8, 39, 3.2, 2, "#f59aa8", 0.5)}${FE(48.2, 39, 3.2, 2, "#f59aa8", 0.5)}`],
+  ["cat", "Cat", `${body("#e58a2e", P("M24.6 49Q32 56 39.4 49", "#fff3e0", 1.4))}${P("M14 13L18.6 32L29 22Z", "#f4a24a")}${P("M50 13L45.4 32L35 22Z", "#f4a24a")}${F("M17 19L20 28L25.6 23.6Z", "#f08aa0")}${F("M47 19L44 28L38.4 23.6Z", "#f08aa0")}
+    <circle cx="32" cy="31" r="16" fill="#f4a24a"/>${crescent(32, 31, 16, 16, "#d4802a", 0.75)}${FE(24.4, 21.4, 5, 2.6, "#fff", 0.35, -32)}<circle cx="32" cy="31" r="16" fill="none" stroke="${ol("#e58a2e")}" stroke-width="2"/>
+    ${line("M32 16.4v5.2M27 17.2l1 4M37 17.2l-1 4", 2, "#c96f1f")}${FE(32, 37.4, 7.4, 4.8, "#fff3e0")}${FE(21.6, 35.6, 3, 1.8, "#f28b9b", 0.55)}${FE(42.4, 35.6, 3, 1.8, "#f28b9b", 0.55)}
+    ${[26, 38].map((x) => `<ellipse cx="${x}" cy="29" rx="2.4" ry="3.1" fill="${EYEC}"/><circle cx="${x + 0.8}" cy="27.8" r="1" fill="#fff"/><circle cx="${x - 0.7}" cy="30.6" r=".45" fill="#fff" opacity=".7"/>`).join("")}
+    ${P("M30 34.2h4l-2 2.6z", "#e0607e", 1)}${line("M32 36.8q-2 3-5 1.6M32 36.8q2 3 5 1.6", 1.5, MC)}${line("M22 36.4h-9M22 38.6l-8 2M42 36.4h9M42 38.6l8 2", 1.1, "#8a5a3a", 0.8)}`],
+  ["cowboy", "Cowboy", person({ skin: "tan", eyes: "dots", mouth: "smirk", face: "mustache", outfit: "bluetee" }) + P("M22 46.4L32 58L42 46.4Q32 51 22 46.4Z", "#d6453d", 1.6) + line("M26 49.6l1.6 1.6M30 52.6l1.6 1.6M36 51.4l1.6-1.6", 1, "#fff", 0.6) + HAT.cowboy()],
+  ["alien", "Alien", `${body("#6b5fb5", line("M23.6 47.2q8.4 6 16.8 0", 2, "#c9c4f0") + line("M32 53v11", 1.3, "#c9c4f0", 0.7))}${line("M24 16L19 6.6M40 16L45 6.6", 1.8, "#4c6a52")}
+    ${[19, 45].map((x) => FE(x, 6.6, 5.6, 5.6, "#ff7ab8", 0.22) + C(x, 6.6, 3.2, "#ff7ab8", 1.6, "#9a2a66") + FE(x - 1, 5.4, 1, 1, "#fff", 0.9)).join("")}
+    <path d="M32 12C46 12 50 22 48 30C46 40 38 46 32 46C26 46 18 40 16 30C14 22 18 12 32 12Z" fill="#8ee0a4"/>${F("M44.4 14.6C48.6 19 49 25 47.6 31C45.4 40 39 45 32 45.4C40.4 42 45 34 43.4 24Z", "#5fb87e", 0.8)}${FE(24.2, 17, 5.2, 2.4, "#fff", 0.4, -30)}
+    ${outline("M32 12C46 12 50 22 48 30C46 40 38 46 32 46C26 46 18 40 16 30C14 22 18 12 32 12Z", "#2f6b48")}
+    ${E(25, 29, 5, 7, "#1d1a2a", 1.2, "#0e0c16", -25)}${E(39, 29, 5, 7, "#1d1a2a", 1.2, "#0e0c16", 25)}${FE(23.6, 26.4, 1.7, 2.6, "#fff", 0.95, -25)}${FE(37.4, 26.4, 1.7, 2.6, "#fff", 0.95, 25)}${FE(27, 33, 1.6, 1, "#7a78d0", 0.7)}${FE(37, 33, 1.6, 1, "#7a78d0", 0.7)}
+    ${line("M29 40q3 2 6 0", 1.6, "#2f6b48")}${FE(22, 38, 2.4, 1.5, "#f59aa8", 0.5)}${FE(42, 38, 2.4, 1.5, "#f59aa8", 0.5)}`],
+  ["wizard", "Wizard", person({ skin: "light", eyes: "dots", mouth: "none", hair: "none", outfit: "robe" }) +
+    P("M19.8 34C19 47 25 56.6 32 60.4C39 56.6 45 47 44.2 34C41 38.4 37 39.6 32 39.6C27 39.6 23 38.4 19.8 34Z", "#f4f1ea", 1.8, "#8d8790") + F("M40.6 37C42.6 46 39 54 33.4 58.6C40 55 44 47 43.8 36Z", "#cfc9c4", 0.8) + line("M26 43q3 6 6 14M35 41q-1 7-3.6 13", 1, "#c9c2bd", 0.9) +
+    E(32, 34.8, 2.4, 1.8, "#eaaa88", 1.2, "#b8704e") + line("M23.4 26.8q2.8-2.2 5.8-.4M34.8 26.4q3-1.8 5.8.4", 2.6, "#f4f1ea") + line("M23.4 26.8q2.8-2.2 5.8-.4M34.8 26.4q3-1.8 5.8.4", 0.8, "#a8a29c") +
+    E(32, 23.2, 17.4, 3.6, "#4a2f8a") + P("M19 23.2L34.6 1.8L45 23.2Z", "#6a4bc0") + F("M36 6.6L45 23.2H38.6Z", "#4a2f8a", 0.6) + line("M25 17l5-7.6", 1.4, "#fff", 0.35) + star(34.6, 12.4, 3.4, "#ffd23f", "#b8860b") + sparkle(26.6, 19.6, 1.6, "#ffe9a0") + sparkle(41, 18, 1.2, "#ffe9a0")],
+  ["shark", "Shark", `${body("#5f84a3")}${P("M29 15L40.4 1L44.4 17Z", "#6f95b5")}${F("M38.6 4.6L44.4 17L40.6 16Z", "#4f7494", 0.7)}
+    <ellipse cx="32" cy="31" rx="18" ry="16" fill="#7aa3c4"/>${crescent(32, 31, 18, 16, "#5a82a6", 0.8)}${F("M17 34C20 45 26 47 32 47C38 47 44 45 47 34C40 39 24 39 17 34Z", "#eef3f7")}${FE(24.6, 19.2, 5.4, 2.6, "#fff", 0.35, -30)}
+    <ellipse cx="32" cy="31" rx="18" ry="16" fill="none" stroke="#2e4a63" stroke-width="2"/>${line("M21 36C27 40.4 37 40.4 43 36", 2, "#2e4a63")}${line("M24 37.5l2 2.8 2-2.5 2 2.8 2-2.6 2 2.8 2-2.6 2 2.7 2-2.8", 1.1, "#fff")}
+    ${[24, 40].map((x) => `<circle cx="${x}" cy="27" r="2.4" fill="${EYEC}"/><circle cx="${x + 0.8}" cy="26" r=".9" fill="#fff"/>`).join("")}${line("M20 22.4l7 3M44 22.4l-7 3", 2, "#2e4a63")}${line("M15.4 29q2 3 0 6M48.6 29q-2 3 0 6", 1.2, "#3e6280", 0.8)}`],
+  ["duck", "Duck", `${body("#3f8fd6", P("M20.6 46.6L32 56L43.4 46.6", "#fbfbfa", 1.6))}
+    <circle cx="32" cy="29" r="15" fill="#ffd23f"/>${crescent(32, 29, 15, 15, "#e8a928", 0.8)}${FE(24.6, 20, 4.6, 2.4, "#fff", 0.45, -32)}<circle cx="32" cy="29" r="15" fill="none" stroke="${ol("#ffd23f")}" stroke-width="2"/>
+    ${P("M30 14.4q1-6.2 5.4-3.2q-1.6 1.6-3.6 3.2", "#ffd23f", 1.6)}${[26, 38].map((x) => `<ellipse cx="${x}" cy="26" rx="2.1" ry="2.5" fill="${EYEC}"/><circle cx="${x + 0.8}" cy="25" r=".85" fill="#fff"/>`).join("")}
+    ${E(32, 34, 9.4, 4.4, "#ff8c2b", 1.8)}${line("M23.6 34h16.8", 1.2, "#a8480c")}${FE(30, 32.6, 3.6, 1, "#fff", 0.4)}${cheeks(31.4, 20, 44)}`],
+  ["ghost", "Ghost", `<path d="M12 63V30C12 16 21 8 32 8S52 16 52 30V63L46 58L40 63L34 58L28 63L22 58L16 63Z" fill="#f4f1ff"/>${F("M44.5 10.5C49.4 14.6 52 21 52 30V62.6L46 58L44.6 59.4C47.4 42 47 22 40.6 9.2Z", "#d2cbee", 0.9)}${line("M17 28C17 20 21 14.6 27 12.4", 2, "#fff", 0.9)}
+    ${outline("M12 63V30C12 16 21 8 32 8S52 16 52 30V63L46 58L40 63L34 58L28 63L22 58L16 63Z", "#6c62a6")}
+    ${[25, 39].map((x) => `<ellipse cx="${x}" cy="28" rx="3.5" ry="5" fill="${EYEC}"/><circle cx="${x + 1.1}" cy="26" r="1.3" fill="#fff"/><circle cx="${x - 1}" cy="30.4" r=".6" fill="#fff" opacity=".7"/>`).join("")}
+    <ellipse cx="32" cy="40" rx="3" ry="4" fill="#4a3a6a"/><ellipse cx="32" cy="41.4" rx="1.6" ry="1.2" fill="#ee7f9a"/>${cheeks(35, 20, 44)}`],
+  ["robot", "Robot", `${body("#8f9399", R(16, 52, 32, 7, 3, "#7d8189", 1.4) + [22, 32, 42].map((x, i) => C(x, 55.5, 1.5, ["#ff5a4f", "#ffd23f", "#5ff0ff"][i], 0.8)).join(""))}${R(28, 40, 8, 6.4, 1, "#6d7177", 1.6)}
+    ${line("M32 14V7.4", 2, "#5d6066")}${FE(32, 5, 5.2, 5.2, "#ff5a4f", 0.22)}${C(32, 5, 3, "#ff5a4f", 1.6)}${FE(31, 4, 0.9, 0.9, "#fff")}
+    ${R(11.4, 23, 5.6, 9.4, 2, "#8f9399", 1.6)}${R(47, 23, 5.6, 9.4, 2, "#8f9399", 1.6)}${R(16, 14, 32, 28, 7, "#c3c6cb")}${F("M40 15.4C45.4 17 47 21 47 28V36C44 36.6 41 34 41 30Z", "#9ea2a8", 0.55)}${FE(24, 17.8, 6, 1.8, "#fff", 0.5, -8)}${R(16, 14, 32, 28, 7, "none", 2, "#4f545b")}
+    ${[25, 39].map((x) => C(x, 26, 4.4, "#3a3c44", 1.4, "#22232a") + C(x, 26, 2.6, "#5ff0ff", 0.6, "#1a8aa0") + FE(x + 1, 25, 1, 1, "#fff", 0.9)).join("")}
+    ${R(23, 33, 18, 5.4, 1.8, "#6d7177", 1.2, "#4f545b")}${line("M27 33.6v4.2M31 33.6v4.2M35 33.6v4.2", 1, "#c3c6cb")}${C(19.4, 17.8, 0.8, "#6d7177", 0.4)}${C(44.6, 17.8, 0.8, "#6d7177", 0.4)}`],
+  ["zombie", "Zombie", `${body("#7b6a58", line("M14 64l3-5 3 5M44 64l3-6 3 6M24 50l3 4 2-4", 1.6, "#5b4d40") + line("M38 47.6l3 4M20 52l2 3", 1, "#5b4d40", 0.8))}${neck("#9fb58f")}
+    ${head("#9fb58f")}${line("M21 21q3-6 7-6l-1 4 4-5 1 5 4-4", 2.2, "#3d4a33")}${line("M40 21l4 5M40.6 23.6l1.8-1.4M42 25.4l1.8-1.4", 1.2, "#6e4a3a")}${line("M18 33.6l5 .6M19.6 32.4v2.4M22 32.6v2.2", 1, "#4a5a40", 0.9)}
+    <circle cx="26" cy="29" r="3.5" fill="#fbfbfa" stroke="#4a5a40" stroke-width="1.2"/><circle cx="26.5" cy="29.6" r="1.7" fill="#b33a3a"/><circle cx="26.5" cy="29.6" r=".9" fill="${EYEC}"/><circle cx="27.2" cy="28.6" r=".6" fill="#fff"/>
+    <ellipse cx="38" cy="30" rx="2" ry="2.3" fill="${EYEC}"/><circle cx="38.8" cy="29" r=".8" fill="#fff"/>${line("M22.6 25.4l5.4.8M35.4 26.8l5-1", 1.5, "#3d4a33")}
+    ${line("M27 37.5l2-1.4 2 1.4 2-1.4 2 1.4 2-1.4", 1.6, MC)}`],
+  ["skeleton", "Skeleton", `${body("#3d3b44", line("M22 50h20M19 55h26M16 60h32", 2.2, "#f3efe6") + line("M32 46v18", 2.4, "#f3efe6") + line("M23 49.2q9 3 18 0", 0.8, "#cfc9bc", 0.6))}
+    <path d="M18 29C18 19 24 15 32 15S46 19 46 29C46 35 43 37 41 38V43H23V38C21 37 18 35 18 29Z" fill="#f3efe6"/>${F("M41.4 20C45 23 46 27 46 29C46 35 43 37 41 38V43H37C40 38 41.6 28 41.4 20Z", "#d7d0c0", 0.85)}${FE(25, 19.4, 5, 2.2, "#fff", 0.6, -30)}
+    ${outline("M18 29C18 19 24 15 32 15S46 19 46 29C46 35 43 37 41 38V43H23V38C21 37 18 35 18 29Z", ol("#f3efe6"))}
+    ${[26, 38].map((x) => `<ellipse cx="${x}" cy="29" rx="3.8" ry="4.2" fill="#2e2c33"/><circle cx="${x + 1.2}" cy="27.8" r=".9" fill="#fff" opacity=".85"/>`).join("")}${P("M32 33l-1.9 3h3.8z", "#2e2c33", 0.8)}
+    ${line("M26 38.8v4.2M29.4 38.8v4.2M32.8 38.8v4.2M36.2 38.8v4.2", 1.1, "#7d7668")}${line("M24 38.4h14", 1, "#7d7668", 0.7)}`],
+  ["vampire", "Vampire", `<path d="M6 64C6 50 12 42 22 41L32 52L42 41C52 42 58 50 58 64Z" fill="#33333d"/>${F("M44 44C52 47 57 53 57.6 64H50C50 56 48 50 42 44Z", "#24242c", 0.8)}${outline("M6 64C6 50 12 42 22 41L32 52L42 41C52 42 58 50 58 64Z", "#15151c")}
+    ${P("M22 41L32 52L42 41L46.4 46L32 58.4L17.6 46Z", "#b3202b", 1.6)}${line("M20 46.6l12 9.6", 1, "#e0505a", 0.6)}${neck("#e9e4f0")}
+    ${head("#e9e4f0")}${P("M17.2 28C17.4 16.4 25 12.6 32 12.6S46.6 16.4 46.8 28C42.4 22 38 20 32 25C26 20 21.6 22 17.2 28Z", "#2e2c33", 1.6, "#15151c")}${line("M22 17.4q4-2.4 9-2.6M36 14.8q4.4.8 7 4", 1.3, "#6a6a78", 0.8)}
+    ${[26.5, 37.5].map((x) => `<ellipse cx="${x}" cy="30" rx="2.1" ry="2.5" fill="#c4222f"/><circle cx="${x + 0.8}" cy="29" r=".8" fill="#fff"/>`).join("")}${line("M23.4 26.8l5.2 1.2M40.6 26.8l-5.2 1.2", 1.7, "#3a2a30")}
+    ${line("M27.6 35.6q4.4 3 8.8 0", 1.7, MC)}<path d="M29 36.6l1 2.8 1-2.3zM35 36.6l-1 2.8-1-2.3z" fill="#fff" stroke="#8a5a50" stroke-width=".9" stroke-linejoin="round"/>`],
 ];
 // Where each premade skin's head is, as [centre y, radius, eye y], so a hat and glasses land on it.
-const ANCHOR = { plain: [29, 14, 30], doctor: [30, 13, 31], frog: [24, 15, 20], cat: [31, 16, 29], cowboy: [31, 13, 31], alien: [29, 16, 29], wizard: [32, 12, 31],
+const ANCHOR = { plain: [29, 14, 30], doctor: [29, 14, 30], frog: [24, 15, 20], cat: [31, 16, 29], cowboy: [29, 14, 30], alien: [29, 16, 29], wizard: [29, 14, 30],
   shark: [31, 17, 27], duck: [29, 15, 26], ghost: [27, 19, 28], robot: [28, 16, 26], zombie: [29, 14, 29.5], skeleton: [29, 14, 29], vampire: [29, 14, 30] };
 function accessories(l) {
   const [cy, r, ey] = ANCHOR[l.base] ?? ANCHOR.plain, s = r / 14;

@@ -6,6 +6,7 @@ import { CONFIGS } from "../engine/cards.js";
 import { PASS, applyAction, legalActions, points } from "../engine/game.js";
 import { classify } from "../engine/patterns.js";
 import { encodeScenario } from "../engine/scenario.js";
+import { helpTip } from "./help.js";
 
 const toWire = (action) => (action === PASS ? PASS : [...action.cards].sort((a, b) => a - b));
 const sameWire = (a, b) => (a === PASS || b === PASS ? a === b : a.length === b.length && a.every((c, i) => c === b[i]));
@@ -83,8 +84,9 @@ const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixe
 // Returns { refresh() }: asks again for the current scenario (stale answers are dropped).
 export function mountRankPanel(el, { agents = [], askRank, getScenario, getHistory, getTaken, draw, auto }) {
   const list = agents.filter((a) => typeof a === "string");
+  const [pointsBtn, pointsPop] = helpTip("help-points", "Points", ["Points are what the bot expects to score from this hand after each move. Higher is better."]);
   el.innerHTML =
-    `<h3>What the bot would play</h3><label class="rv-agentpick"${list.length ? "" : " hidden"}>Bot <select class="rv-agent">${list.map((a) => `<option>${esc(a)}</option>`).join("")}</select></label>` +
+    `<h3>What the bot would play ${pointsBtn}</h3>${pointsPop}<label class="rv-agentpick"${list.length ? "" : " hidden"}>Bot <select class="rv-agent">${list.map((a) => `<option>${esc(a)}</option>`).join("")}</select></label>` +
     `${auto ? "" : `<button type="button" class="btn rv-rank-go">Ask the bot</button>`}<div class="rv-rank-out" aria-live="polite"></div>`;
   const out = el.querySelector(".rv-rank-out");
   const select = el.querySelector("select");
@@ -139,7 +141,7 @@ export function mountRankPanel(el, { agents = [], askRank, getScenario, getHisto
             `<span class="rv-bar" aria-hidden="true"><i style="width:${w.toFixed(0)}%"></i></span></li>`
           );
         })
-        .join("")}</ol><p class="rv-foot">Points are what the bot expects to score from this hand after each move. Higher is better.</p>`,
+        .join("")}</ol>`,
     );
   }
   select.addEventListener("change", refresh);
@@ -185,11 +187,16 @@ export function mountControl(el, { askControl, agents = [] }) {
       r = await askControl(hands, 0, agent);
     } catch {}
     if (mine !== ticket) return;
-    el.innerHTML = r ? `<p class="rv-strength" title="${esc(CONTROL_HELP)}">Control <b>${r.score}</b>/100 · how much your play is expected to matter on this deal, given every hand (percentile of 100,000 deals)</p>` : "";
+    const [btn, pop] = helpTip("help-control-line", "Control", CONTROL_HELP);
+    el.innerHTML = r ? `<p class="rv-strength">Control <b>${r.score}</b>/100 ${btn}</p>${pop}` : "";
   };
 }
 
-export const CONTROL_HELP = "Control: how much your play is expected to matter on this deal, given every hand (percentile of 100,000 deals).";
+const CONTROL_HELP = ["How much your play is expected to matter on this deal, given every hand: a percentile of 100,000 deals. High means good or bad play swings the result a lot."];
+const STRENGTH_HELP = [
+  "Strength: each starting hand scored 0 to 100 against random hands. 60 means it beats 60% of them.",
+  "Expects: the points the bot expects that hand to score.",
+];
 
 // Every seat's blind strength for a fresh deal, one row each (yours first). The server queues the
 // scores one at a time, so rows fill in as they arrive; a seat it could not score shows a dash.
@@ -199,9 +206,11 @@ function showTableStrength(el, { askStrength, askControl, agents = [], numPlayer
   if (!askStrength || !agent || !hands) return void (el.innerHTML = "");
   const withControl = !!askControl && numPlayers === 4;
   const order = hands.map((_, s) => s).sort((x, y) => (y === me) - (x === me));
-  el.innerHTML = `<table class="rv-strengths"><caption>Starting hand strength, 0 to 100 against random hands</caption><tbody>${order
-    .map((s) => `<tr${s === me ? ' class="me"' : ""}><th scope="row">${esc(label(s))}${s === me ? " (you)" : ""}</th><td data-s="${s}" class="rv-none">…</td>${withControl ? `<td data-c="${s}" class="rv-none" title="${esc(CONTROL_HELP)}">…</td>` : ""}</tr>`)
-    .join("")}</tbody></table>${withControl ? `<p class="rv-foot">${esc(CONTROL_HELP)}</p>` : ""}`;
+  const [btn, pop] = helpTip("help-strengths", "Starting hands", withControl ? STRENGTH_HELP.concat(`Control: ${CONTROL_HELP[0][0].toLowerCase()}${CONTROL_HELP[0].slice(1)}`) : STRENGTH_HELP);
+  const head = `<tr><th scope="col">Player</th><th scope="col">Strength</th><th scope="col">Expects</th>${withControl ? `<th scope="col">Control</th>` : ""}</tr>`;
+  el.innerHTML = `<table class="rv-strengths"><caption>Starting hands ${btn}</caption><thead>${head}</thead><tbody>${order
+    .map((s) => `<tr${s === me ? ' class="me"' : ""}><th scope="row">${esc(label(s))}${s === me ? " (you)" : ""}</th><td data-s="${s}" class="rv-none">…</td><td data-e="${s}" class="rv-none">…</td>${withControl ? `<td data-c="${s}" class="rv-none">…</td>` : ""}</tr>`)
+    .join("")}</tbody></table>${pop}`;
   if (withControl)
     for (const s of order)
       askControl(hands.map((h) => [...h]), s, agent)
@@ -210,17 +219,27 @@ function showTableStrength(el, { askStrength, askControl, agents = [], numPlayer
           const cell = el.querySelector(`td[data-c="${s}"]`);
           if (!cell) return;
           cell.classList.toggle("rv-none", !r);
-          cell.innerHTML = r ? `Control <b>${r.score}</b>/100` : "—";
+          cell.innerHTML = r ? `<b>${r.score}</b>` : "—";
         });
   for (const s of order)
     askStrength(numPlayers, [...hands[s]], agent)
       .catch(() => null)
       .then((r) => {
-        const cell = el.querySelector(`td[data-s="${s}"]`);
+        const cell = el.querySelector(`td[data-s="${s}"]`), expects = el.querySelector(`td[data-e="${s}"]`);
         if (!cell) return; // a newer review replaced this one
         cell.classList.toggle("rv-none", !r);
-        cell.innerHTML = r ? `<b>${r.score}</b> · expects ${signed(r.points)} pts` : "—";
+        expects.classList.toggle("rv-none", !r);
+        cell.innerHTML = r ? `<b>${r.score}</b>` : "—";
+        expects.textContent = r ? signed(r.points) : "—";
       });
+}
+
+// The hand-over screen's starting-hands table: every seat's strength, when the record starts at a fresh deal
+// (not a practice position). names[s]: seat s's name; me: your seat (its row comes first, marked "you").
+export function mountStartingHands(el, { record, names = [], agents = [], askStrength, askControl, me = null }) {
+  const n = record.numPlayers, start = record.start ?? {};
+  const fresh = start.table == null && !(start.finishOrder ?? []).length && record.hands.every((h) => h.length === CONFIGS[n].handSize);
+  showTableStrength(el, { askStrength, askControl, agents, numPlayers: n, hands: fresh ? record.hands : null, label: (s) => names[s] || `Seat ${s}`, me });
 }
 
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -259,8 +278,8 @@ export async function mountReview(container, { record, names = [], agents = [], 
     `<input type="range" class="rv-scrub" min="1" max="${Math.max(1, positions.length)}" value="1" aria-label="Move"${positions.length ? "" : " disabled"}>` +
     `<div class="rv-opts">${minePos.length ? `<label class="rv-mine"><input type="checkbox" checked> Only my moves</label>` : ""}<p class="rv-hint">← → keys step through the hand</p></div></div>` +
     // .rv-side (controls, seat to act, bot's moves) pins on the right on wide screens; .rv-main (the position) scrolls
-    // on the left. Narrow screens show one column: controls, position, then the bot's view (extras.css).
-    `<div class="rv-net"></div></div><div class="rv-main"><div class="rv-str"></div><div class="rv-body"></div></div></div>`;
+    // on the left. Narrow screens show one column: controls, the bot's view, then the position (extras.css).
+    `<div class="rv-net"></div></div><div class="rv-main"><div class="rv-body"></div></div></div>`;
   container.classList.toggle("decks2", (record.numDecks ?? CONFIGS[n].numDecks) === 2);
   const body = container.querySelector(".rv-body");
   const countEl = container.querySelector(".rv-count");
@@ -276,11 +295,6 @@ export async function mountReview(container, { record, names = [], agents = [], 
     getHistory: () => (positions.length ? positions[at].history : []),
     getTaken: () => (positions.length ? { action: positions[at].action, who: seatName(positions[at].seat) } : null),
   });
-
-  // Every seat's starting-hand strength, when the record starts at a fresh deal (not a practice position).
-  const start = record.start;
-  const fresh = start.table == null && !(start.finishOrder ?? []).length && record.hands.every((h) => h.length === CONFIGS[n].handSize);
-  showTableStrength(container.querySelector(".rv-str"), { askStrength, askControl, agents, numPlayers: n, hands: fresh ? record.hands : null, label: seatName, me });
 
   function render() {
     countEl.textContent = !positions.length ? "No moves" : view === all ? `Move ${at + 1} of ${positions.length}` : `Your move ${k + 1} of ${view.length} (move ${at + 1})`;

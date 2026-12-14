@@ -34,10 +34,53 @@ const LION = `<path d="M8 64C8 51 18 45 32 45S56 51 56 64Z" fill="#b8862e" ${O}/
   <circle cx="32" cy="30" r="14" fill="#e9b04f" ${O}/><circle cx="27" cy="28" r="1.9" fill="${INK}"/><circle cx="37" cy="28" r="1.9" fill="${INK}"/>
   <path d="M29.5 33h5l-2.5 2.6z" fill="#7a4a24"/><path d="M32 35.6q-2.4 3-5 1.4M32 35.6q2.4 3 5 1.4" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>`;
 
+// Garden court busts (64 grid): a gnome, a bee queen, an old gardener. FACEFX adds a soft shade and a highlight to a round head.
+const FACEFX = `<path d="M40.8 20.6Q47.4 27 43.6 38.4Q48.4 33.2 46.2 25.2Q45 22 40.8 20.6Z" fill="#a8694a" opacity=".2"/><path d="M22.4 24.4Q24 20.4 28.4 18.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".55"/>`;
+const GNOME = `<path d="M8 64C8 51 18 45 32 45S56 51 56 64Z" fill="#3f9a5e" ${O}/><path d="M12 58q3-1.6 5 .4M47 58q3-1.6 5 .4" fill="none" stroke="#2a7444" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="53" r="1.5" fill="#ffd23f"/><circle cx="50" cy="53" r="1.5" fill="#ffd23f"/>
+  <circle cx="32" cy="30" r="13" fill="#f6d7bf" ${O}/>${FACEFX}<circle cx="23" cy="33.6" r="2.6" fill="#f08a82" opacity=".45"/><circle cx="41" cy="33.6" r="2.6" fill="#f08a82" opacity=".45"/>
+  <path d="M17.6 31Q16.6 52 32 59Q47.4 52 46.4 31Q42 40 32 40Q22 40 17.6 31Z" fill="#fbfbfa" ${O}/><path d="M25 47q2.4 3.4 5 1M36 50q3.4 1.6 5.4-1.6M22 40q1.4 2.4 3.8 2.6" fill="none" stroke="#cdc8d6" stroke-width="1.4" stroke-linecap="round"/>
+  <circle cx="32" cy="35" r="3.8" fill="#f08a82" ${O}/><circle cx="30.8" cy="33.8" r="1.1" fill="#fff" opacity=".7"/><circle cx="26.6" cy="29" r="1.9" fill="${INK}"/><circle cx="37.4" cy="29" r="1.9" fill="${INK}"/>
+  <path d="M22.6 26q3.6-3 7.2-.4M34.2 25.6q3.6-2.6 7.2.4" fill="none" stroke="#e4e0ea" stroke-width="3" stroke-linecap="round"/>
+  <path d="M17.4 26C17.6 17 25 11 35 2.6C36.6 11.6 42.6 17 46.6 26Q32 21.6 17.4 26Z" fill="#d6453d" ${O}/><path d="M23.6 19Q28 12.4 33 8" fill="none" stroke="#ff9a8f" stroke-width="2.2" stroke-linecap="round" opacity=".85"/><circle cx="39" cy="17.4" r="1.4" fill="#fbfbfa" opacity=".9"/>`;
+const BEEQ = `<ellipse cx="13.4" cy="38" rx="8.4" ry="13.6" transform="rotate(-24 13.4 38)" fill="#e2f4ff" ${O} stroke-width="1.6"/><ellipse cx="50.6" cy="38" rx="8.4" ry="13.6" transform="rotate(24 50.6 38)" fill="#e2f4ff" ${O} stroke-width="1.6"/>
+  <path d="M10 34q2-5 5-7M54 34q-2-5-5-7" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M24 18Q18 9 12.6 7.4M40 18Q46 9 51.4 7.4" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/><circle cx="12.6" cy="7.4" r="2.5" fill="#ffd23f" ${O} stroke-width="1.4"/><circle cx="51.4" cy="7.4" r="2.5" fill="#ffd23f" ${O} stroke-width="1.4"/>
+  <clipPath id="gd-bee"><path d="M8 64C8 51 18 45 32 45S56 51 56 64Z"/></clipPath><path d="M8 64C8 51 18 45 32 45S56 51 56 64Z" fill="#ffd23f"/><g clip-path="url(#gd-bee)"><path d="M0 51.6h64v3.8H0zM0 59h64v5H0z" fill="${INK}"/><path d="M12 48q-4 6-4 12" fill="none" stroke="#fff" stroke-width="2" opacity=".35"/></g><path d="M8 64C8 51 18 45 32 45S56 51 56 64Z" fill="none" ${O}/>
+  <path d="M20 46Q32 55 44 46Q41 51 37 50.6 34.6 54 32 52 29.4 54 27 50.6 23 51 20 46Z" fill="#fff6d2" ${O} stroke-width="1.6"/>
+  <circle cx="32" cy="29" r="14" fill="#ffe688" ${O}/>${FACEFX}<circle cx="22.6" cy="34" r="3" fill="#ff8f9c" opacity=".5"/><circle cx="41.4" cy="34" r="3" fill="#ff8f9c" opacity=".5"/>
+  <ellipse cx="26.4" cy="29" rx="2.5" ry="3.3" fill="${INK}"/><ellipse cx="37.6" cy="29" rx="2.5" ry="3.3" fill="${INK}"/><circle cx="27.2" cy="27.6" r="1" fill="#fff"/><circle cx="38.4" cy="27.6" r="1" fill="#fff"/>
+  <path d="M22.6 24.4q3.2-2.4 6.2-.6M35.2 23.8q3-1.8 6.2.6" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/><path d="M28.4 35.4q3.6 3.4 7.2 0" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>`;
+const GARDENER = `<path d="M8 64C8 51 18 45 32 45S56 51 56 64Z" fill="#f3e9c9" ${O}/><path d="M20 64V54Q20 51 23 51H41Q44 51 44 54V64Z" fill="#4f9a4a" ${O} stroke-width="1.6"/><path d="M23 51L19 46M41 51L45 46" fill="none" stroke="#4f9a4a" stroke-width="3.6" stroke-linecap="round"/><circle cx="23" cy="54.4" r="1.2" fill="#ffd23f"/><circle cx="41" cy="54.4" r="1.2" fill="#ffd23f"/>
+  <g transform="translate(36 58.4)"><circle cx="0" cy="-2.4" r="1.8" fill="#e0483f"/><circle cx="2.4" cy="0" r="1.8" fill="#e0483f"/><circle cx="0" cy="2.4" r="1.8" fill="#e0483f"/><circle cx="-2.4" cy="0" r="1.8" fill="#e0483f"/><circle r="1.6" fill="#ffd23f"/></g>
+  <circle cx="18.2" cy="31" r="3.4" fill="#e8b48a" ${O} stroke-width="1.6"/><circle cx="45.8" cy="31" r="3.4" fill="#e8b48a" ${O} stroke-width="1.6"/>
+  <circle cx="32" cy="29" r="14" fill="#e8b48a" ${O}/>${FACEFX}<circle cx="22.6" cy="34" r="2.8" fill="#e8776a" opacity=".4"/><circle cx="41.4" cy="34" r="2.8" fill="#e8776a" opacity=".4"/>
+  <path d="M18.4 31Q19 44.6 32 47.4Q45 44.6 45.6 31Q41 36.6 32 36.6Q23 36.6 18.4 31Z" fill="#d9d6df" ${O} stroke-width="1.8"/>
+  <circle cx="32" cy="33.2" r="2.8" fill="#dc9470" ${O} stroke-width="1.4"/><path d="M23.6 35.4q4.2-3.8 8.4-.4q4.2-3.4 8.4.4q-4.2 3.6-8.4.8q-4.2 2.8-8.4-.8z" fill="#f4f2f8" ${O} stroke-width="1.5"/>
+  <path d="M24.2 28.8q2.2-2.8 4.4 0M35.4 28.8q2.2-2.8 4.4 0" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/><path d="M22.8 24.8q3.2-3 7.4-.6M33.8 24.2q4.2-2.4 7.4.6" fill="none" stroke="#d9d6df" stroke-width="3" stroke-linecap="round"/>`;
+const IVY = `<path d="M21 18q-6-1-8-7.4q6 0 8 7.4zM43 18q6-1 8-7.4q-6 0-8 7.4z" fill="#4fae5c" ${O} stroke-width="1.5"/>`;
+
 const c = (o) => ({ base: "custom", hat: "none", glasses: "none", face: "none", ...o });
 // theme → { bg, trim, glow?, court: [J, Q, K] as [look | svg string, extra svg], ace(suit) svg, two(suit) svg }
 // Ace and 2 art are drawn in frame units (30×70).
 export const ART = {
+  garden: {
+    bg: "#e3f2fb", trim: "#5f9a3c",
+    court: [[GNOME], [BEEQ, CROWN("#ffb62e")], [GARDENER, CROWN() + IVY]],
+    // A sunflower: two rings of petals around a seeded disc, on a stem with two leaves.
+    ace: () => `<g transform="translate(15 32)"><path d="M0 12V40" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M0 12V40" stroke="#4fae5c" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M0 27Q-8 21 -13.4 25Q-7 32.4 0 29.6Z" fill="#4fae5c" ${O} stroke-width="1.2"/><path d="M0 33Q8 27 13.4 31Q7 38.4 0 35.6Z" fill="#3f9a4c" ${O} stroke-width="1.2"/>
+      ${[0, 1].map((r) => Array.from({ length: 12 }, (_, i) => `<ellipse cx="0" cy="-9" rx="3.4" ry="5.6" transform="rotate(${i * 30 + r * 15})" fill="${r ? "#ffd23f" : "#f5a623"}" ${O} stroke-width="1.1"/>`).join("")).join("")}
+      <circle r="7.4" fill="#7a4a24" ${O} stroke-width="1.4"/><circle r="5.2" fill="#5a3418"/>${Array.from({ length: 22 }, (_, i) => { const a = (i + 1) * 2.4; return `<circle cx="${(1.3 * Math.sqrt(i + 1) * Math.cos(a)).toFixed(1)}" cy="${(1.3 * Math.sqrt(i + 1) * Math.sin(a)).toFixed(1)}" r=".55" fill="#c08a4a"/>`; }).join("")}
+      <path d="M-5.4 -2.4Q-4 -5.4 -.6 -6" fill="none" stroke="#e0b078" stroke-width="1.2" stroke-linecap="round"/></g>`,
+    // The snail crawls in from the left and waves its eyestalks; a bee buzzes in and hovers.
+    two: () => `<path d="M0 70V59l3 3 2.4-6 3 5 2.6-7 2.4 6 3-5 2.4 6 3-6 2.4 6 2.8-4 3 4V70Z" fill="#5f9a3c"/>
+      <g class="crawl"><g transform="translate(-2.4 0)"><path d="M1.6 60Q1 55 6 54.4H21Q27 54.4 28.6 58Q29 60.6 25 60.6H4Q1.8 60.6 1.6 60Z" fill="#f0c9a0" ${O} stroke-width="1.3"/><circle cx="24.4" cy="55.6" r="4.4" fill="#f0c9a0" ${O} stroke-width="1.3"/>
+      <g class="stalk"><path d="M23.4 52.4L22.2 45.6" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/><circle cx="22" cy="44.6" r="2" fill="#fff" ${O} stroke-width="1"/><circle cx="22.4" cy="44.8" r=".8" fill="${INK}"/></g>
+      <g class="stalk"><path d="M26.4 52.8L28 46.4" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/><circle cx="28.2" cy="45.4" r="2" fill="#fff" ${O} stroke-width="1"/><circle cx="28.6" cy="45.6" r=".8" fill="${INK}"/></g>
+      <path d="M23.2 57.2q1.6 1.4 3.4.2" fill="none" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>
+      <circle cx="12.6" cy="47.6" r="10" fill="#d6703a" ${O} stroke-width="1.4"/><path d="M12.6 47.6Q14.8 45.4 12.8 43.6Q9.6 43 8.6 46.4Q8.6 52 13.6 52.6Q19.4 52 20 46.6Q19.4 40 12.6 39.2" fill="none" stroke="#8e4524" stroke-width="1.5" stroke-linecap="round"/><path d="M6.4 43.4Q8 40 11.6 38.8" fill="none" stroke="#ffc690" stroke-width="1.6" stroke-linecap="round"/></g></g>
+      <g class="bee"><g class="wing"><ellipse cx="10.4" cy="17.4" rx="3.4" ry="2" fill="#e2f4ff" ${O} stroke-width=".9"/><ellipse cx="15.4" cy="16.6" rx="3.4" ry="2" fill="#e2f4ff" ${O} stroke-width=".9"/></g><ellipse cx="13" cy="21" rx="5.6" ry="4.2" fill="#ffd23f" ${O} stroke-width="1.1"/><path d="M11.6 17.2v7.6M15.4 17.2v7.6" stroke="${INK}" stroke-width="1.5"/><circle cx="8.8" cy="20.4" r=".9" fill="${INK}"/></g>`,
+  },
   pirates: {
     bg: "#f1e2bf", trim: "#8a5a2b", sea: true,
     court: [[c({ skin: "tan", eyes: "wink", mouth: "grin", face: "freckles", hair: "short", hairColor: "ginger", outfit: "stripes", glasses: "eyepatch" })],
@@ -125,6 +168,10 @@ const at = (dur, d = 0) => `${dur}s ease-in-out calc(${450 + d * 1000}ms - var(-
 export const CARD_ART_CSS = `
 .card .art { overflow: hidden; }
 .card .fx2 * { transform-box: fill-box; }
+${on("garden")} .crawl { animation: ca-crawl ${at(1.3)}; }
+${on("garden")} .stalk { transform-origin: 50% 100%; animation: ca-stalk .3s ease-in-out calc(1750ms - var(--el, 0ms)) 5 alternate both; }
+${on("garden")} .bee { animation: ca-bee ${at(1.2)}; }
+${on("garden")} .wing { transform-origin: 50% 100%; animation: ca-flutter .07s linear calc(450ms - var(--el, 0ms)) 20 alternate both; }
 ${on("pirates")} .rise { animation: ca-rise ${at(0.6)}; }
 ${on("pirates")} .tl { transform-origin: 100% 100%; animation: ca-wave .35s ease-in-out calc(1050ms - var(--el, 0ms)) 4 alternate both; }
 ${on("pirates")} .tr { transform-origin: 0% 100%; animation: ca-wave2 .35s ease-in-out calc(1050ms - var(--el, 0ms)) 4 alternate both; }
@@ -140,6 +187,10 @@ ${on("royal")} .coin { animation: ca-coin 1s cubic-bezier(.5,0,.8,.6) calc(450ms
 .hand.dealing .card.themed { animation: ca-drawn .7s ease-out calc(1100ms + var(--i, 0) * 45ms - var(--el, 0ms)) both; }
 .play.land .card.themed { animation: ca-drawn .7s ease-out calc(380ms - var(--el, 0ms)) both; }
 @keyframes ca-drawn { 0%, 100% { filter: none; } 35% { filter: brightness(1.35) drop-shadow(0 0 5px #ffd76a); } }
+@keyframes ca-crawl { from { transform: translateX(-34px); } to { transform: none; } }
+@keyframes ca-stalk { from { transform: rotate(0); } to { transform: rotate(14deg); } }
+@keyframes ca-bee { 0% { transform: translate(-22px, 16px); } 40% { transform: translate(8px, -6px); } 70% { transform: translate(-2px, 5px); } 100% { transform: none; } }
+@keyframes ca-flutter { from { transform: scaleY(1); } to { transform: scaleY(.45); } }
 @keyframes ca-rise { from { transform: translateY(26px); } to { transform: none; } }
 @keyframes ca-wave { from { transform: rotate(0); } to { transform: rotate(-22deg); } }
 @keyframes ca-wave2 { from { transform: rotate(0); } to { transform: rotate(22deg); } }

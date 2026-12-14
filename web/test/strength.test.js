@@ -95,3 +95,21 @@ test("server: strength scores against the ruler; bad hands error; no ruler or wr
   assert.deepEqual([five.points, five.score], [null, null], "agent does not seat at 5");
   ws.close();
 });
+
+test("server: the same hand asked 4 times at once runs one job (shared while in progress)", async () => {
+  const agents = { fake: fakeAgent() };
+  const server = await startServer({ botDelayMs: 0, agents, models: [{ agent: "fake", numPlayers: [4] }], rulers: { "fake-4p": { samples: 4, values: [0, 100] } } });
+  after(() => server.close());
+  const hand = handWith(false); // a non-leader hand: several net calls, so a second job would show
+  const once = fakeAgent();
+  await handStrength(once, 4, hand, { samples: 4 });
+  const ws = new WebSocket(`ws://localhost:${server.port}/ws`);
+  await new Promise((r) => ws.once("open", r));
+  const got = new Map();
+  const all = new Promise((r) => ws.on("message", (d) => { const m = JSON.parse(d); if (m.type === "strength") got.set(m.id, m); if (got.size === 4) r(); }));
+  for (const id of [1, 2, 3, 4]) ws.send(JSON.stringify({ type: "strength", agent: "fake", id, numPlayers: 4, hand }));
+  await all;
+  assert.equal(new Set([...got.values()].map((m) => m.points)).size, 1, "all four get the one answer");
+  assert.equal(agents.fake.calls, once.calls, "one job's worth of net calls, not four");
+  ws.close();
+});

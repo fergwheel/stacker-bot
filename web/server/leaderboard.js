@@ -13,15 +13,16 @@
 //                                                   and every person's name is free again (bot names stay reserved)
 // Every finished normal match is kept for profiles; only rated ones (rated missing = rated) move ratings.
 // Profiles (played, wins, recent) are all-time; ratings, best, the board and names are this season's.
-// A name is picked once a season and holds until the next one. A season lasts SEASON_DAYS, then the next starts by itself.
+// A name is picked once a season and holds until the next one. A season runs to the end of the calendar month it
+// started in (Pacific time), then the next starts by itself; seasons line up with the season pass (cosmetics.js).
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+
+import { seasonEndAfter } from "../client/cosmetics.js";
 
 const START = 1000;
 const K = 16;
 const RECENT = 10;
-export const SEASON_DAYS = 14;
-const SEASON_MS = SEASON_DAYS * 86400000;
 const key = (name) => name.trim().toLowerCase();
 
 // Fixed points (season 2 on): every match scores as if all seats were rated the same, so change =
@@ -65,6 +66,7 @@ export function openLeaderboard(file, reserved = [], botNames = {}, season = 1, 
   const owner = new Map(reserved.map((n) => [key(n), "bot:" + n])); // name → id
   const nameOf = new Map(); // id → the name it picked this season
   const was = new Map(); // id → its last name in any season: what friends see until it picks again
+  const firstSeason = new Map(); // id → the season it first took a name in: when it became an account
   const codeOwner = new Map(); // personal table code → id
   const codeOf = new Map(); // id → its personal table code
   const ratings = new Map();
@@ -103,6 +105,7 @@ export function openLeaderboard(file, reserved = [], botNames = {}, season = 1, 
       owner.set(key(line.name), line.id);
       nameOf.set(line.id, line.name);
       was.set(line.id, line.name);
+      if (!firstSeason.has(line.id)) firstSeason.set(line.id, seasonNow);
       return;
     }
     if (line.type === "code") {
@@ -227,8 +230,8 @@ export function openLeaderboard(file, reserved = [], botNames = {}, season = 1, 
         } catch {} // a torn last line from a crash is skipped
   }
   if (seasonNow < season) write({ type: "season", n: season, t: now() });
-  // The next season starts SEASON_DAYS after this one did. Called at open, hourly by the server, and before a match is recorded.
-  const roll = () => seasonT !== null && now() - seasonT >= SEASON_MS && write({ type: "season", n: seasonNow + 1, t: now() });
+  // The next season starts when the month this one started in ends. Called at open, hourly by the server, and before a match is recorded.
+  const roll = () => seasonT !== null && now() >= seasonEndAfter(seasonT) && write({ type: "season", n: seasonNow + 1, t: now() });
   roll();
 
   // Sorted by rating. `mine` marks the asking browser's row; ids never leave the server (an id is the login).
@@ -242,7 +245,7 @@ export function openLeaderboard(file, reserved = [], botNames = {}, season = 1, 
 
   return {
     get season() { return seasonNow; },
-    get seasonEnds() { return seasonT === null ? null : seasonT + SEASON_MS; },
+    get seasonEnds() { return seasonT === null ? null : seasonEndAfter(seasonT); },
     roll,
     // True if this id may use the name, and takes it. One name a season: an id that already picked one is refused
     // (nameOf says so; the caller words it). No id (an old client) gets only unclaimed names.
@@ -251,11 +254,16 @@ export function openLeaderboard(file, reserved = [], botNames = {}, season = 1, 
       if (o && o !== id) return false;
       if (!id) return true;
       if (nameOf.has(id)) return false;
+      roll(); // a name taken just past a season's end counts in the next one (firstSeason)
       write({ type: "name", name: name.trim(), id });
       return true;
     },
     // The name this id picked this season, or null: it must pick one before it sits at a table.
     nameOf: (id) => nameOf.get(id) ?? null,
+    // The frame a seat's avatar wears: "gold", "silver" or "bronze" for the best place in any finished season's top 3.
+    frameOf: (id) => { const m = medals.get(id); return m?.length ? ["gold", "silver", "bronze"][Math.min(...m.map((x) => x.place)) - 1] : null; },
+    // Whether id took its first name in season n or before.
+    namedBy: (id, n) => (firstSeason.get(id) ?? Infinity) <= n,
     lastNameOf: (id) => nameOf.get(id) ?? was.get(id) ?? null, // what friends see: this season's name, else the last one
 
     // Bot names stay off-limits at the table too, so a person can't pass as a bot.

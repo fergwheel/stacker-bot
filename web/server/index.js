@@ -15,10 +15,11 @@ import { PASS, applyAction, legalActions, newHand, observe, points } from "../en
 import { BOMB, isTopSingle, mustPass } from "../engine/patterns.js";
 import { scenarioState, validateScenario } from "../engine/scenario.js";
 import { BOT_NAMES as TUTOR_NAMES, DEALS as TUTOR_DEALS, SCRIPTS as TUTOR_SCRIPTS } from "../client/tutorial.js";
-import { isEmote, isPhrase, isCustom, isText, NUTS } from "../client/emote.js";
+import { isEmote, isPhrase, isCustom, isText, NUTS, RENAMED } from "../client/emote.js";
 import { openGames } from "./games.js";
 import { ahead, openLeaderboard } from "./leaderboard.js";
 import { openLocker } from "./locker.js";
+import { KEEP_SEASON, XP, dayOf, seasonOf } from "../client/cosmetics.js";
 import { makePusher } from "./push.js";
 import { unsafeName, maskText } from "./names.js";
 import { netAgentsFromManifest } from "./netBot.js";
@@ -77,7 +78,7 @@ const RESULTS_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_D
 const GAMES_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_DIRECTORY, "games.jsonl") : null;
 const REPORTS_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_DIRECTORY, "reports.jsonl") : null;
 // The season a fresh deploy starts: an older results file is reset to it once. Later seasons start by themselves
-// (leaderboard.js SEASON_DAYS), so this only moves for a reset by hand.
+// (each calendar month, leaderboard.js), so this only moves for a reset by hand.
 const SEASON = 2;
 
 const wire = (action) => (action === PASS ? PASS : action.cards);
@@ -198,10 +199,12 @@ const withTimeout = (promise) => {
 
 export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS, lockerFile, crateRandom = Math.random } = {}) {
   const games = openGames(gamesFile);
-  // Crates, unlocks and looks (server/locker.js). By default next to the results file; none in memory-only runs.
-  const locker = openLocker(lockerFile !== undefined ? lockerFile : resultsFile ? path.join(path.dirname(resultsFile), "lockers.jsonl") : null);
   const board = openLeaderboard(resultsFile, [...Object.keys(agents), BOT_NAME, ...Object.values(rankedBots)],
     Object.fromEntries(Object.entries(rankedBots).map(([agent, name]) => ["bot:" + agent, name])), SEASON, now);
+  // Crates, unlocks and looks (server/locker.js). By default next to the results file; none in memory-only runs.
+  // An account named by the end of KEEP_SEASON keeps what was free before the Locker (cosmetics.js KEPT).
+  const locker = openLocker(lockerFile !== undefined ? lockerFile : resultsFile ? path.join(path.dirname(resultsFile), "lockers.jsonl") : null,
+    (id) => board.namedBy(id, KEEP_SEASON));
   // A failed write here must not take the server (and every live table) down.
   const seasonTimer = setInterval(() => { try { board.roll(); } catch (e) { console.error("season roll failed:", e); } }, 3600000);
   const REPORTS_PER_MIN = 60;
@@ -264,10 +267,12 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     tutorial: !!l.tutorial,
     target: l.target,
     host: l.host,
+    // The host's background is the table's (cosmetics.js BACKGROUNDS).
+    bg: (l.seats[l.host]?.kind === "human" && l.seats[l.host].pid && locker.bgOf(l.seats[l.host].pid)) || "patio",
     rated: rated(l),
     moveSecs: moveSecs(l),
     botWait: l.botWait,
-    seats: l.seats.map((s) => ({ kind: s.kind, name: s.name, lb: (s.kind === "human" && s.pid && board.nameOf(s.pid)) || null, agent: s.agent ?? null, look: (s.kind === "human" && s.pid && locker.lookOf(s.pid)) || null, deck: (s.kind === "human" && s.pid && locker.cardsOf(s.pid)) || null, connected: s.kind === "bot" ? true : s.kind === "human" && !!s.ws })),
+    seats: l.seats.map((s) => ({ kind: s.kind, name: s.name, lb: (s.kind === "human" && s.pid && board.nameOf(s.pid)) || null, agent: s.agent ?? null, look: (s.kind === "human" && s.pid && locker.lookOf(s.pid)) || null, deck: (s.kind === "human" && s.pid && locker.cardsOf(s.pid)) || null, frame: (s.kind === "human" && s.pid && board.frameOf(s.pid)) || null, connected: s.kind === "bot" ? true : s.kind === "human" && !!s.ws })),
     scores: [...l.scores],
     handNumber: l.handNumber,
     watchers: l.watchers.size,
@@ -400,6 +405,19 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
       l.watchers.forEach((w) => sendTo(w, msg));
     }
   };
+  // A watcher's emote: the seat rules (what may be sent, masking, one a second) without "Keep it calm"/🥜 effects.
+  const watcherEmote = (ws, m) => {
+    if (Object.hasOwn(RENAMED, m.emoji)) m.emoji = RENAMED[m.emoji];
+    const fixed = isEmote(m.emoji) || isPhrase(m.emoji) || isCustom(m.emoji);
+    if (!fixed && !isText(m.emoji)) return fail(ws, "that isn't an emoji or a short message");
+    // A watcher has no player id: only the free phrases (checked trimmed, as for a seat).
+    const token = m.emoji.trim();
+    if ((isCustom(token) || isPhrase(token)) && !locker.has(undefined, `emote:${token}`)) return fail(ws, "unlock that emote in your Locker first");
+    const t = Date.now();
+    if (t - (ws.emoteAt ?? 0) < 1000) return;
+    ws.emoteAt = t;
+    broadcast(ws.watching, { type: "emote", seat: null, name: ws.watchName, emoji: fixed ? m.emoji : maskText(m.emoji.trim()) });
+  };
   const unwatch = (ws) => {
     if (!ws.watching) return;
     const l = ws.watching;
@@ -484,6 +502,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     l.ready.clear();
     l.thinking = null;
     l.lastOver = null;
+    l.playedAt = Date.now(); // a staged table's cards count as just played: a forced first seat waits one hold
     // Someone already gone at the deal (dropped in the lobby) starts counting away now.
     for (const s of l.seats) if (s.kind === "human" && !s.ws && !s.awayFrom) s.awayFrom = Date.now();
     l.game = {
@@ -516,10 +535,20 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     if (!scenario && !l.tutorial) l.seats.forEach((s, seat) => {
       if (s.kind !== "bot") return;
       const g = l.game;
-      scoreHand(s.agent, l.numPlayers, state.hands[seat]).then((r) => {
+      scoreHand(s.agent, l.numPlayers, [...state.hands[seat]]).then((r) => {
         if (r && r.score !== null && r.score < CHOPPED_UNDER && !closed && !l.dead && l.game === g) broadcast(l, { type: "emote", seat, emoji: CHOPPED_SAYS });
       }, log);
     });
+    // Warm the end-of-hand Starting hands table: score every seat now, with the net the browsers ask
+    // (the first in hello's list), so the answers are cached by the time the hand ends.
+    if (!scenario && !l.tutorial) {
+      // A copy: state.hands loses cards as the hand is played, and these jobs run later.
+      const shown = Object.keys(agents)[0], dealt = clone(state.hands);
+      dealt.forEach((hand, seat) => {
+        scoreHand(shown, l.numPlayers, hand).catch(log);
+        if (l.numPlayers === 4 && state.numDecks === 1) controlScore(shown, dealt, seat).catch(log);
+      });
+    }
   }
 
   function play(l, action) {
@@ -533,6 +562,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     g.history.push(entry);
     g.record.history.push(entry);
     l.turnAt = now();
+    if (action !== PASS) l.playedAt = Date.now(); // forced passes hold off until this play has been seen (drive)
     // Banter bookkeeping: this trick's moves, each person's passes in a row, each bot's tricks won in a row.
     l.trick.push({ seat, action });
     l.seats[seat].passRun = action === PASS ? (l.seats[seat].passRun ?? 0) + 1 : 0;
@@ -582,18 +612,36 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     const lost = matchWinner === null ? [] : l.seats.flatMap((s, i) => (dq(s) ? [i] : []));
     if (lost.length) l.lastOver.lost = lost;
     if (matchWinner !== null) for (const s of l.seats) (s.dq = false), (s.awayFrom = 0); // the next match counts afresh
-    // Crates: first place gets a winner's crate (avatar items), second a card pack (ties share), for people with a pid,
-    // in a finished normal match. A disqualified seat gets none. lastOver.crates tells the table who got what.
+    // Crates: first place gets a Common crate (avatar items, scenes, emotes), second a card pack (face cards); ties
+    // share, for people with a pid, in a finished normal match. A disqualified seat gets none. lastOver.crates tells
+    // the table who got what.
     if (matchWinner !== null && !l.scenario && !l.tutorial) {
       const crates = l.seats.flatMap((s, i) => {
         if (s.kind !== "human" || !s.pid || lost.includes(i)) return [];
         const above = l.scores.filter((_, j) => ahead(l.scores, lost, j, i)).length;
-        const tier = above === 0 ? "win" : above === 1 ? "pack" : null;
+        const tier = above === 0 ? "common" : above === 1 ? "pack" : null;
         if (!tier) return [];
         locker.grant(s.pid, tier, now());
         return [{ seat: i, tier }];
       });
       if (crates.length) l.lastOver.crates = crates;
+    }
+    // Season-pass XP (cosmetics.js XP), for people with a pid at a normal table, bots included: every hand played,
+    // then at match end a placing bonus and, for first place, the day's first-win bonus. lastOver.xp tells the table.
+    if (!l.scenario && !l.tutorial) {
+      const t = now(), season = seasonOf(t), day = dayOf(t);
+      const xp = l.seats.flatMap((s, i) => {
+        if (s.kind !== "human" || !s.pid) return [];
+        let got = XP.hand, firstWin = null;
+        if (matchWinner !== null && !lost.includes(i)) {
+          const place = l.scores.filter((_, j) => ahead(l.scores, lost, j, i)).length;
+          got += XP.place[place] ?? 0;
+          if (place === 0 && !locker.firstWinDone(s.pid, day)) (got += XP.firstWin), (firstWin = day);
+        }
+        locker.addXp(s.pid, season, got, { firstWin, t });
+        return [{ seat: i, xp: got, ...(firstWin ? { firstWin: true } : {}) }];
+      });
+      if (xp.length) l.lastOver.xp = xp;
     }
     if (matchWinner !== null && !l.scenario && l.seats.some((s) => s.kind === "human" && s.pid)) {
       l.lastOver.ratings = board.record({
@@ -642,13 +690,15 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         const g = l.game;
         const seat = g.state.turn;
         // Card count alone rules out a beat: pass now, bot or person, auto-pass on or off (no tell, no wait).
-        // The play that forced it lands first (1.5 beats covers the bomb effect), then the whole chain passes at once.
+        // The play that forced it stays on the table 1.5 beats from when it landed (covers the bomb effect), however
+        // fast the passes before this one came (a premove or auto-pass), then the rest of the chain passes at once.
         // Likewise a seat with no bomb under the 2♥ (after a bomb holder passed on it): its only action is PASS.
         const stuckUnderTop = g.state.table !== null && isTopSingle(g.state.table.pattern) && legalActions(g.state).length === 1;
         if (stuckUnderTop || mustPass(g.state.hands[seat].length, g.state.table, g.state.numDecks)) {
           const n = g.history.length;
-          if (g.history[n - 1]?.action !== PASS) { // a staged table can start with no history
-            await sleep(1.5 * botDelayMs);
+          const wait = l.playedAt + 1.5 * botDelayMs - Date.now();
+          if (wait > 0) {
+            await sleep(wait);
             if (l.game !== g || g.history.length !== n) continue; // the person passed themselves meanwhile
           }
           play(l, PASS);
@@ -927,9 +977,14 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     // emote: one emoji, a fixed phrase (PHRASES), a picture token (CUSTOM) or a short typed message, shown over your
     // seat to everyone at the table. Typed text is masked for slurs and profanity. One a second per seat; extras drop quietly.
     emote(ws, m, { l, seat }) {
+      if (Object.hasOwn(RENAMED, m.emoji)) m.emoji = RENAMED[m.emoji]; // an older client's name for a phrase
       const fixed = isEmote(m.emoji) || isPhrase(m.emoji) || isCustom(m.emoji);
       if (!fixed && !isText(m.emoji)) return fail(ws, "that isn't an emoji or a short message");
       const s = l.seats[seat], t = Date.now();
+      // Pictures and phrases are unlocked in the Locker (cosmetics.js EMOTES); some are free.
+      // Checked trimmed: typed text goes out trimmed, so " beech" would otherwise slip a locked phrase through.
+      const token = typeof m.emoji === "string" ? m.emoji.trim() : m.emoji;
+      if ((isCustom(token) || isPhrase(token)) && !locker.has(s.pid, `emote:${token}`)) return fail(ws, "unlock that emote in your Locker first");
       if (t - (s.emoteAt ?? 0) < 1000) return;
       s.emoteAt = t;
       if (m.emoji === CALM_PHRASE) l.calm = Math.min(CALM_MAX, (l.calm ?? 0) + CALM_STEP);
@@ -988,6 +1043,9 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
       if (!l || l.dead) return fail(ws, "no such lobby");
       unwatch(ws);
       ws.watching = l;
+      // The name a watcher's messages go out under; optional, "Watcher" when missing or not allowed.
+      const name = typeof m.name === "string" ? m.name.trim() : "";
+      ws.watchName = name.length >= 1 && name.length <= 24 && !unsafeName(name) ? name : "Watcher";
       l.watchers.add(ws);
       sendTo(ws, { type: "watching", code: l.code });
       sendLobby(l);
@@ -1096,9 +1154,15 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     return points === null ? null : { points, score: percentile(points, ruler.values) };
   }
   // job(deadline)'s answer, cached under key; it waits its turn in the strength queue, with the same
-  // cap and deadline. Busy, failed or timed out: null.
-  async function cachedNetJob(key, label, job) {
-    if (strengthCache.has(key)) return strengthCache.get(key);
+  // cap and deadline. Busy, failed or timed out: null. A key already being worked on shares that run, so
+  // every browser at a table (and the deal-time warm-up) asking for the same seat queues one job, not one each.
+  const netJobsRunning = new Map();
+  function cachedNetJob(key, label, job) {
+    if (strengthCache.has(key)) return Promise.resolve(strengthCache.get(key));
+    if (!netJobsRunning.has(key)) netJobsRunning.set(key, runNetJob(key, label, job).finally(() => netJobsRunning.delete(key)));
+    return netJobsRunning.get(key);
+  }
+  async function runNetJob(key, label, job) {
     if (strengthWaiting >= STRENGTH_QUEUE) return null;
     const deadline = Date.now() + STRENGTH_MS;
     strengthWaiting++;
@@ -1127,15 +1191,19 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     const hands = m.hands;
     const ok = Array.isArray(hands) && hands.length === 4 && hands.every((h) => Array.isArray(h) && h.length === 13) && Number.isInteger(m.seat) && m.seat >= 0 && m.seat < 4;
     if (!ok || new Set(hands.flat()).size !== 52 || !hands.flat().every((c) => deck.has(c))) return fail(ws, "bad deal");
-    const reply = (r) => sendTo(ws, { type: "control", id: m.id, prediction: r?.prediction ?? null, score: r?.score ?? null });
-    if (!controlModel) return reply(null);
-    const strength = await scoreHand(m.agent, 4, hands[m.seat]);
-    if (!strength) return reply(null);
+    const r = await controlScore(m.agent, hands, m.seat);
+    sendTo(ws, { type: "control", id: m.id, prediction: r?.prediction ?? null, score: r?.score ?? null });
+  }
+  // A valid 4-player, 1-deck deal's control for seat: { prediction, score }, or null (no model, busy, timed out).
+  async function controlScore(agentName, hands, seat) {
+    if (!controlModel) return null;
+    const strength = await scoreHand(agentName, 4, hands[seat]);
+    if (!strength) return null;
     const sorted = hands.map((h) => [...h].sort((a, b) => a - b));
-    const opp = await cachedNetJob(`control|${m.agent}|${m.seat}|${sorted.join("/")}`, `control ${m.agent}`, (deadline) => opponentQs(agents[m.agent], sorted, m.seat, { deadline }));
-    if (!opp) return reply(null);
-    const prediction = controlPrediction({ intercept: 1, strength_q: strength.points, ...handFacts(hands[m.seat]), ...opp }, controlModel);
-    reply({ prediction, score: percentile(prediction, controlModel.ruler) });
+    const opp = await cachedNetJob(`control|${agentName}|${seat}|${sorted.join("/")}`, `control ${agentName}`, (deadline) => opponentQs(agents[agentName], sorted, seat, { deadline }));
+    if (!opp) return null;
+    const prediction = controlPrediction({ intercept: 1, strength_q: strength.points, ...handFacts(hands[seat]), ...opp }, controlModel);
+    return { prediction, score: percentile(prediction, controlModel.ruler) };
   }
 
   // The oldest client (client/net.js CLIENT_VERSION) still let in. The iOS app carries its own copy of the client,
@@ -1179,21 +1247,32 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         if (m.type === "leaderboard") return sendTo(ws, { type: "leaderboard", ...seasonMsg(), rows: board.top(typeof m.pid === "string" ? m.pid : null, 100, m.all === true ? 0 : BOARD_MIN_MATCHES) });
         if (m.type === "player") return sendTo(ws, { type: "player", ask: m.name, ...((typeof m.name === "string" && board.player(m.name)) || { missing: true }) });
         if (m.type === "profile") return typeof m.pid === "string" ? sendTo(ws, profileMsg(m.pid)) : fail(ws, "bad pid");
-        // Locker (PROTOCOL.md, "Locker"): your crates and packs, unlocks and look; open one; wear a look.
-        if (m.type === "locker" || m.type === "openCrate" || m.type === "setLook") {
+        // Locker (PROTOCOL.md, "Locker"): your crates and card packs, unlocks, fragments, pass and look; open a crate or
+        // pack; craft a face card; claim a pass tier; wear a look.
+        if (m.type === "locker" || m.type === "openCrate" || m.type === "craft" || m.type === "claimTier" || m.type === "setLook") {
           if (typeof m.pid !== "string" || m.pid.length < 8 || m.pid.length > 64) return fail(ws, "bad pid");
+          const season = seasonOf(now());
+          const reply = (extra = {}) => sendTo(ws, { type: "locker", ...locker.get(m.pid, season), ...extra });
           if (m.type === "openCrate") {
             const r = locker.open(m.pid, m.tier, crateRandom, now());
             if (r.error) return fail(ws, r.error);
-            return sendTo(ws, { type: "locker", ...locker.get(m.pid), opened: { tier: m.tier, items: r.items } });
+            return reply({ opened: { tier: m.tier, items: r.items } });
+          }
+          if (m.type === "craft") {
+            const r = locker.craft(m.pid, m.item, now());
+            return r.error ? fail(ws, r.error) : reply({ crafted: r.item });
+          }
+          if (m.type === "claimTier") {
+            const r = locker.claim(m.pid, season, m.tier, now());
+            return r.error ? fail(ws, r.error) : reply({ claimed: { tier: m.tier, ...r } });
           }
           if (m.type === "setLook") {
-            if (!m.look || typeof m.look !== "object" || JSON.stringify(m.look).length > 2000 || (m.cards != null && (typeof m.cards !== "object" || JSON.stringify(m.cards).length > 2000))) return fail(ws, "bad look");
-            locker.setLook(m.pid, m.look, m.cards);
+            if ((m.look != null && (typeof m.look !== "object" || JSON.stringify(m.look).length > 2000)) || (m.cards != null && (typeof m.cards !== "object" || JSON.stringify(m.cards).length > 500)) || (m.bg != null && typeof m.bg !== "string")) return fail(ws, "bad look");
+            locker.setLook(m.pid, m.look, m.cards, m.bg);
             // Tables this person sits at show the new look now.
             for (const l of lobbies.values()) if (!l.dead && l.seats.some((s) => s.kind === "human" && s.pid === m.pid)) sendLobby(l);
           }
-          return sendTo(ws, { type: "locker", ...locker.get(m.pid) });
+          return reply();
         }
         // Profile edits: your season name (once a season) and your personal table code. Both answer with the fresh profile.
         if (m.type === "rename") {
@@ -1245,7 +1324,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         if (m.type === "leave" && ws.watching) return unwatch(ws);
         if (m.type === "create" || m.type === "join" || m.type === "rejoin" || m.type === "spectate") {
           if (ws.binding) return fail(ws, "already in a lobby");
-          if (typeof m.code === "string" && m.type === "spectate") return handlers.spectate(ws, { code: m.code.toUpperCase() });
+          if (typeof m.code === "string" && m.type === "spectate") return handlers.spectate(ws, { code: m.code.toUpperCase(), name: m.name });
           if (m.type === "spectate") return fail(ws, "code required");
           unwatch(ws);
           if (m.type !== "create" && (typeof m.code !== "string" || (m.type === "rejoin" && typeof m.token !== "string")))
@@ -1253,6 +1332,9 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
           if (m.type !== "create") m.code = m.code.toUpperCase();
           return handlers[m.type](ws, m);
         }
+        // A watcher may emote too (no seat: it goes out with seat null and its name). Typing isn't shown for watchers.
+        if (ws.watching && m.type === "emote") return watcherEmote(ws, m);
+        if (ws.watching && m.type === "typing") return;
         if (!ws.binding) return fail(ws, "not in a lobby");
         handlers[m.type](ws, m, ws.binding);
       } catch (e) {
