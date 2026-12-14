@@ -49,27 +49,41 @@ const BASES = [["plain", "Default", "free", true], ["plainlong", "Default (long 
   ["vampire", "Vampire", "legendary", true], ["robot", "Robot", "legendary", true], ["athena", "Athena", "legendary", false]];
 
 // Decks. Each themes the face cards (J Q K A 2) of all four suits; you unlock it a suit at a time.
-// { key, name, blurb, suits?, cards? }: suits names the deck's take on ♠ ♣ ♦ ♥ (default: the suit names);
-// cards names single cards by "<suit>:<rank>". The art is card-full.js; a card with no art yet draws the classic face.
+// { key, name, blurb, suits?, cards?, about? }: suits names the deck's take on ♠ ♣ ♦ ♥ (default: the suit names);
+// cards names single cards by "<suit>:<rank>"; about is a line or two on what a card's art shows, by the same key (every
+// 2 has one: it says what its landing animation does), shown when you inspect the card in the Locker. The art is
+// card-full.js; a card with no art yet draws the classic face.
 export const THEMES = [
   { key: "cms", name: "CMS Athletics", blurb: "Stags and Athenas: swim and dive, baseball, track, and the strangest intramurals",
     suits: ["Swim & Dive", "Baseball", "Track & Field", "Intramurals"],
     cards: { "0:J": "Freestyle", "0:Q": "Butterfly", "0:K": "Lifeguard", "0:A": "Anchor Leg", "0:2": "High Dive",
       "1:J": "Catcher", "1:Q": "Pitcher", "1:K": "Slugger", "1:A": "Grand Slam", "1:2": "Home Run",
       "2:J": "Hurdler", "2:Q": "Relay", "2:K": "Shot Put", "2:A": "Long Jump", "2:2": "Javelin",
-      "3:J": "Dodgeball", "3:Q": "Cornhole", "3:K": "Trivia Night", "3:A": "Bowling", "3:2": "Innertube Polo" } },
+      "3:J": "Dodgeball", "3:Q": "Cornhole", "3:K": "Trivia Night", "3:A": "Bowling", "3:2": "Innertube Polo" },
+    about: { "0:2": "Off the top board: a spring, a swan through the air, and in head first with a splash.",
+      "1:2": "The bat meets the pitch dead centre, and the ball is gone.",
+      "2:2": "Wind up, let it fly, and it comes down point first and sticks, still quivering.",
+      "3:2": "A lob from the inner tube, up over the water and down with a splash in the middle of the pool." } },
   { key: "animals", name: "Animals", blurb: "Birds, mammals, sea life and reptiles",
     suits: ["Birds", "Mammals", "Sea Life", "Reptiles"],
     cards: { "0:J": "Toucan", "0:Q": "Peacock", "0:K": "Eagle", "0:A": "Owl", "0:2": "Hummingbird",
       "1:J": "Fox", "1:Q": "Panda", "1:K": "Lion", "1:A": "Elephant", "1:2": "Wolf",
       "2:J": "Octopus", "2:Q": "Jellyfish", "2:K": "Shark", "2:A": "Sea Turtle", "2:2": "Whale",
-      "3:J": "Gecko", "3:Q": "Tortoise", "3:K": "Crocodile", "3:A": "Cobra", "3:2": "Chameleon" } },
+      "3:J": "Gecko", "3:Q": "Tortoise", "3:K": "Crocodile", "3:A": "Cobra", "3:2": "Chameleon" },
+    about: { "0:2": "A hummingbird darts in and hovers at the blossom for a sip.",
+      "1:2": "A wolf on the ridge howls as the full moon swells between the hills.",
+      "2:2": "A whale breaches over the waves and blows its spout sky high.",
+      "3:2": "A fly buzzes a little too close, and the chameleon's tongue is faster." } },
   { key: "places", name: "Places", blurb: "Mountains, rivers, islands and cities",
     suits: ["Mountains", "Rivers", "Islands", "Cities"],
     cards: { "0:J": "Matterhorn", "0:Q": "Fuji", "0:K": "Everest", "0:A": "Kilimanjaro", "0:2": "Vesuvius",
       "1:J": "Mississippi", "1:Q": "Nile", "1:K": "Amazon", "1:A": "Colorado", "1:2": "Niagara",
       "2:J": "Easter Island", "2:Q": "Santorini", "2:K": "Hawaii", "2:A": "Madagascar", "2:2": "Bermuda",
-      "3:J": "New York", "3:Q": "London", "3:K": "Rome", "3:A": "Sydney", "3:2": "Paris" } },
+      "3:J": "New York", "3:Q": "London", "3:K": "Rome", "3:A": "Sydney", "3:2": "Paris" },
+    about: { "0:2": "The mountain rumbles, then blows: smoke billows from the crater and lava bombs fly.",
+      "1:2": "The falls thunder down, the mist rolls up and a rainbow breaks through it.",
+      "2:2": "A ship and a plane lost in the Triangle, and the whirlpool spinning up between them.",
+      "3:2": "The Eiffel Tower over the tricolour, sparkling as the lights come on." } },
 ];
 export const SUIT_NAMES = ["Spades", "Clubs", "Diamonds", "Hearts"];
 export const SUIT_SYMS = ["♠", "♣", "♦", "♥"];
