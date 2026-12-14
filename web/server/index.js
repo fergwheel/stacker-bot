@@ -526,10 +526,20 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     if (!scenario && !l.tutorial) l.seats.forEach((s, seat) => {
       if (s.kind !== "bot") return;
       const g = l.game;
-      scoreHand(s.agent, l.numPlayers, state.hands[seat]).then((r) => {
+      scoreHand(s.agent, l.numPlayers, [...state.hands[seat]]).then((r) => {
         if (r && r.score !== null && r.score < CHOPPED_UNDER && !closed && !l.dead && l.game === g) broadcast(l, { type: "emote", seat, emoji: CHOPPED_SAYS });
       }, log);
     });
+    // Warm the end-of-hand Starting hands table: score every seat now, with the net the browsers ask
+    // (the first in hello's list), so the answers are cached by the time the hand ends.
+    if (!scenario && !l.tutorial) {
+      // A copy: state.hands loses cards as the hand is played, and these jobs run later.
+      const shown = Object.keys(agents)[0], dealt = clone(state.hands);
+      dealt.forEach((hand, seat) => {
+        scoreHand(shown, l.numPlayers, hand).catch(log);
+        if (l.numPlayers === 4 && state.numDecks === 1) controlScore(shown, dealt, seat).catch(log);
+      });
+    }
   }
 
   function play(l, action) {
@@ -1112,9 +1122,15 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     return points === null ? null : { points, score: percentile(points, ruler.values) };
   }
   // job(deadline)'s answer, cached under key; it waits its turn in the strength queue, with the same
-  // cap and deadline. Busy, failed or timed out: null.
-  async function cachedNetJob(key, label, job) {
-    if (strengthCache.has(key)) return strengthCache.get(key);
+  // cap and deadline. Busy, failed or timed out: null. A key already being worked on shares that run, so
+  // every browser at a table (and the deal-time warm-up) asking for the same seat queues one job, not one each.
+  const netJobsRunning = new Map();
+  function cachedNetJob(key, label, job) {
+    if (strengthCache.has(key)) return Promise.resolve(strengthCache.get(key));
+    if (!netJobsRunning.has(key)) netJobsRunning.set(key, runNetJob(key, label, job).finally(() => netJobsRunning.delete(key)));
+    return netJobsRunning.get(key);
+  }
+  async function runNetJob(key, label, job) {
     if (strengthWaiting >= STRENGTH_QUEUE) return null;
     const deadline = Date.now() + STRENGTH_MS;
     strengthWaiting++;
@@ -1143,15 +1159,19 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     const hands = m.hands;
     const ok = Array.isArray(hands) && hands.length === 4 && hands.every((h) => Array.isArray(h) && h.length === 13) && Number.isInteger(m.seat) && m.seat >= 0 && m.seat < 4;
     if (!ok || new Set(hands.flat()).size !== 52 || !hands.flat().every((c) => deck.has(c))) return fail(ws, "bad deal");
-    const reply = (r) => sendTo(ws, { type: "control", id: m.id, prediction: r?.prediction ?? null, score: r?.score ?? null });
-    if (!controlModel) return reply(null);
-    const strength = await scoreHand(m.agent, 4, hands[m.seat]);
-    if (!strength) return reply(null);
+    const r = await controlScore(m.agent, hands, m.seat);
+    sendTo(ws, { type: "control", id: m.id, prediction: r?.prediction ?? null, score: r?.score ?? null });
+  }
+  // A valid 4-player, 1-deck deal's control for seat: { prediction, score }, or null (no model, busy, timed out).
+  async function controlScore(agentName, hands, seat) {
+    if (!controlModel) return null;
+    const strength = await scoreHand(agentName, 4, hands[seat]);
+    if (!strength) return null;
     const sorted = hands.map((h) => [...h].sort((a, b) => a - b));
-    const opp = await cachedNetJob(`control|${m.agent}|${m.seat}|${sorted.join("/")}`, `control ${m.agent}`, (deadline) => opponentQs(agents[m.agent], sorted, m.seat, { deadline }));
-    if (!opp) return reply(null);
-    const prediction = controlPrediction({ intercept: 1, strength_q: strength.points, ...handFacts(hands[m.seat]), ...opp }, controlModel);
-    reply({ prediction, score: percentile(prediction, controlModel.ruler) });
+    const opp = await cachedNetJob(`control|${agentName}|${seat}|${sorted.join("/")}`, `control ${agentName}`, (deadline) => opponentQs(agents[agentName], sorted, seat, { deadline }));
+    if (!opp) return null;
+    const prediction = controlPrediction({ intercept: 1, strength_q: strength.points, ...handFacts(hands[seat]), ...opp }, controlModel);
+    return { prediction, score: percentile(prediction, controlModel.ruler) };
   }
 
   // The oldest client (client/net.js CLIENT_VERSION) still let in. The iOS app carries its own copy of the client,
