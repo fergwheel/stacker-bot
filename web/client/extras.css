@@ -462,4 +462,6 @@ body::before { content: ""; position: fixed; z-index: 1000; top: 0; left: 0; rig
   background: var(--field); box-shadow: inset 0 0 0 2px var(--amber); transition: transform .12s; }
 .pbadge:hover { transform: scale(1.06); }
 .pbadge svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }
+/* Home Profile tab: the Locker link, top right across from your name. */
+.pname .plocker { margin-left: auto; min-height: 0; padding: .55rem 1.1rem; font-size: .95rem; letter-spacing: .1em; box-shadow: 0 0 0 2px rgba(255, 190, 90, .25), 0 4px 14px rgba(255, 170, 60, .35); }
 .pbadge.small { width: 40px; height: 40px; padding: 3px; margin-right: .5rem; }

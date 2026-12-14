@@ -325,9 +325,9 @@ function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait
         : `<p class="empty">No ranked matches yet.</p>`}
 <div class="actions start"><a class="btn ghost" href="#leaderboard">Full leaderboard</a></div>`,
     profile: profile === undefined ? `<p class="aside">Loading…</p>`
-      : `<p class="pname">${badge(look, "small")}${esc(profile.name ?? name ?? "") || "You"}${profile.rating === null ? ' <span class="tag">unranked</span>' : ""}</p>${statsHtml(profile)}
+      : `<p class="pname">${badge(look, "small")}${esc(profile.name ?? name ?? "") || "You"}${profile.rating === null ? ' <span class="tag">unranked</span>' : ""}<a class="btn plocker" href="#locker">Locker</a></p>${statsHtml(profile)}
 ${profile.recent.length ? `<ol class="recent">${profile.recent.slice(0, 2).map(recentLi).join("")}</ol>` : ""}
-<div class="actions start"><a class="btn ghost" href="#profile">Full profile</a><a class="btn ghost" href="#locker">Locker</a><a class="btn ghost" href="#games">Past games</a></div>`,
+<div class="actions start"><a class="btn ghost" href="#profile">Full profile</a><a class="btn ghost" href="#games">Past games</a></div>`,
     learn: `<div class="learn"><a href="#howto"><b>How to play</b><span>The rules in seven short steps, with real cards.</span></a>
 ${banner ? "" : `<a href="#scenario="><b>Practice</b><span>Set up any position and see what the bot would play.</span></a>`}</div>`,
   };
