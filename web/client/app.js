@@ -796,7 +796,7 @@ const seatMenu = (mySeat) => {
     kind: s.kind, name: s.name, lb: s.lb, ask, player: ask && S.player?.ask === ask ? S.player : null, friends: S.friends, newTab: !inApp() };
 };
 // Whose leaderboard stats the seat card shows: a person's leaderboard name, a bot's own name (bots have board rows); null for a guest.
-const seatAsk = (s) => s.lb ?? (s.kind === "bot" ? s.name : null);
+const seatAsk = (s) => s.lb ?? (s.kind === "bot" ? s.name.replace(/ #\d+$/, "") : null); // a bot seat is "Greedo #3"; its board row is "Greedo"
 
 function drawScreen() {
   bar();
