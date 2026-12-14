@@ -124,14 +124,19 @@ export const cleanBg = (bg, owned = new Set()) => (typeof bg === "string" && ITE
 export const hatAllowed = (look) => ITEMS.get(`base:${look.base}`)?.hat !== false;
 
 // ---- crates ----
-// Four qualities. Winning a match gives a Common crate; better ones come from the season pass. Weights by rarity, in
-// percent, shown to players as is.
+// Four qualities. Winning a match, and the first Locker visit each day, give a crate of a quality rolled by DROP_ODDS;
+// the season pass gives more. Weights
+// by rarity, in percent, shown to players as is.
 export const CRATES = {
   common: { name: "Common crate", odds: { common: 70, rare: 24, epic: 5, legendary: 1 } },
   rare: { name: "Rare crate", odds: { common: 40, rare: 42, epic: 15, legendary: 3 } },
   epic: { name: "Epic crate", odds: { common: 15, rare: 45, epic: 32, legendary: 8 } },
   legendary: { name: "Legendary crate", odds: { common: 0, rare: 30, epic: 45, legendary: 25 } },
 };
+// An earned crate's quality (match win, daily crate), in percent.
+export const DROP_ODDS = { common: 80, rare: 15, epic: 4, legendary: 1 };
+const pick = (odds, rand) => { let x = rand() * 100; for (const r of RARITIES) { if (x < odds[r]) return r; x -= odds[r]; } return "common"; };
+export const rollDrop = (rand = Math.random) => pick(DROP_ODDS, rand);
 // Crate tiers from before the four qualities (PR 6): replayed as Common crates.
 export const OLD_TIERS = { win: "common", second: "common" };
 // Everything a crate can hold: every item that isn't free or a season-pass exclusive.
@@ -148,8 +153,7 @@ export const CRAFT_COST = { common: 20, rare: 40, epic: 100, legendary: 240 };
 export function rollCrate(tier, owned, rand = Math.random) {
   const odds = CRATES[tier]?.odds;
   if (!odds) return null;
-  let x = rand() * 100, rarity = "common";
-  for (const r of RARITIES) { if (x < odds[r]) { rarity = r; break; } x -= odds[r]; }
+  const rarity = pick(odds, rand);
   const i = RARITIES.indexOf(rarity);
   const order = [...RARITIES.slice(0, i + 1).reverse(), ...RARITIES.slice(i + 1)];
   for (const r of order) {
@@ -162,8 +166,7 @@ export function rollCrate(tier, owned, rand = Math.random) {
 export function reelItems(tier, n, rand = Math.random) {
   const odds = CRATES[tier].odds;
   return Array.from({ length: n }, () => {
-    let x = rand() * 100, rarity = "common";
-    for (const r of RARITIES) { if (x < odds[r]) { rarity = r; break; } x -= odds[r]; }
+    const rarity = pick(odds, rand);
     const pool = LOOT.filter((it) => it.rarity === rarity);
     return pool[Math.floor(rand() * pool.length)].id;
   });
@@ -193,7 +196,7 @@ export const PASSES = {
   "2026-12": { name: "December", tiers: [
     { crate: "common" }, { item: "hat:party" }, { item: "mouth:smirk" }, { crate: "rare" }, { item: "base:ghost" },
     { item: "outfit:hawaiian" }, { crate: "common" }, { item: "hat:tophat" }, { crate: "rare" }, { item: "base:alien" },
-    { item: "eyes:hearts" }, { crate: "epic" }, { item: "glasses:monocle" }, { crate: "rare" }, { item: "hat:frostcrown" },
+    { item: "eyes:hearts" }, { crate: "epic" }, { item: "glasses:monocle" }, { crate: "legendary" }, { item: "hat:frostcrown" },
   ] },
 };
 const PLAIN_TRACK = Array.from({ length: 30 }, (_, i) => ({ crate: (i + 1) % 10 === 0 ? "epic" : (i + 1) % 3 === 0 ? "rare" : "common" }));

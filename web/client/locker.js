@@ -97,7 +97,7 @@ function emotesPane() {
 }
 function cratesPane() {
   const c = L.data.crates;
-  const how = { common: "Win a match to earn one.", rare: "From the season pass.", epic: "From the season pass.", legendary: "From the season pass." };
+  const how = { common: "Win a match or come back tomorrow for one.", rare: "From wins and daily crates (15%) and the season pass.", epic: "From wins and daily crates (4%) and the season pass.", legendary: "From wins and daily crates (1%) and the season pass." };
   const box = (tier) => `<div class="lkcrate t-${tier}"><button type="button" class="lkbox" data-act="lkOpen" data-tier="${tier}" aria-label="Open a ${CRATES[tier].name}"${c[tier] ? "" : " disabled"}>${crateArt(tier)}</button><div><b>${CRATES[tier].name}</b> <span class="lkcount">×${c[tier]}</span>
 <p class="aside">${how[tier]}</p>
 <p class="lkodds">${RARITIES.map((r) => `<span class="r-${r}">${RARITY_NAME[r]} ${CRATES[tier].odds[r]}%</span>`).join("")}</p>
@@ -127,6 +127,7 @@ export function onLocker(m) {
   pref.set("cardThemes", JSON.stringify(m.cards));
   if (m.opened) reveal(m.opened);
   if (m.claimed) claimed(m.claimed);
+  if (m.daily) crateNote(m.daily, "Your daily crate. Tap to open it in your Locker.");
   redraw();
 }
 // Every change saves after a short pause (the server drops anything you don't own).
