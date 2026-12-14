@@ -4,6 +4,8 @@
 // when it lands on the pile (CARD_ART_CSS; it runs off the pile's --el, so a re-render resumes it, never restarts it).
 // Pure: theme, rank, suit in, SVG markup out.
 import { lookInner } from "./avatars.js";
+import { FULL_CSS, fullFace, isFullArt } from "./card-full.js";
+export { isFullArt };
 
 const INK = "#2e2c33";
 const O = `stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
@@ -100,7 +102,9 @@ function backdrop(t, s) {
 }
 
 // The middle of a themed card: rank 8-12 (J Q K A 2), suit 0-3. Returns "" when the theme is unknown.
+// A full-art theme (card-full.js) returns the whole face instead, which cards-svg.js draws under the corner indexes.
 export function themedCenter(theme, rank, suit) {
+  if (isFullArt(theme)) return rank >= 8 ? fullFace(theme, rank, suit) : "";
   const t = ART[theme];
   if (!t || rank < 8) return "";
   let inner = backdrop(t, suit);
@@ -147,4 +151,4 @@ ${on("royal")} .coin { animation: ca-coin 1s cubic-bezier(.5,0,.8,.6) calc(450ms
 @keyframes ca-glow { 0%, 100% { stroke-width: 1.4; } 30%, 70% { stroke-width: 2.6; } 50% { stroke-width: 1.6; } }
 @keyframes ca-coin { from { transform: translateY(0); opacity: 1; } 85% { opacity: 1; } to { transform: translateY(78px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .card .fx2 *, .card.themed { animation: none !important; } }
-`;
+${FULL_CSS}`;

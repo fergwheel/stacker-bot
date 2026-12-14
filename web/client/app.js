@@ -38,7 +38,7 @@ const S = {
   pmLen: 0, pmAt: -1e9, // premove count at the last draw, and when the newest one was queued (its chip pops in once)
   sound: pref.get("sound") !== "0", // the your-turn chime
   holdAt: null, // when a hold on Pass (off your turn) started
-  joined: null, lobby: null, st: null, over: null, selected: new Set(), pile: [], trick: [], landAt: -1e9,
+  joined: null, lobby: null, st: null, over: null, selected: new Set(), pile: [], trick: [], milk: [], landAt: -1e9, // milk: this trick's milk bombs, [{ seat, at }]
   autoPass: pref.get("autopass") !== "0", combos: new Map([["1", "runs"], ["runs", "runs"], ["sets", "sets"]]).get(pref.get("combos")) ?? false, autoKey: null, howto: 0,
   error: "", errAt: null, lastAct: null, pending: false, status: "", reviewing: false, rejoining: isLive(),
   seated: null, // public lobby of the seat saved in localStorage, when this tab is not in it
@@ -129,9 +129,29 @@ function setCam(k) {
 // Bomb animations (bombfx.js), in every view, top-down too. A real bomb picks one at random from BOMB_FX: a nuke with
 // the bomb's rank in the cloud, or the table cracking under the bomb and falling apart ("flip", the player who was
 // winning the trick flipping the table, is benched; a bomb that leads a trick beat nobody, so it never flips).
+// Easter eggs: now and then an ordinary play lands some other way (extras.css, "Rare landings"). Each browser rolls its
+// own, once per play, so other players mostly see the plain slide. Odds per play; ?playfx=ufo (or spin, boomerang, or a list: ufo,spin) forces one (from the list at random).
+const RARE_FX = [["spin", 0.015], ["boomerang", 0.01], ["ufo", 0.005]];
+const FORCE_FX = (new URLSearchParams(location.search).get("playfx") ?? "").split(",").filter((k) => RARE_FX.some(([n]) => n === k));
+function rareFx() {
+  if (FORCE_FX.length) return FORCE_FX[Math.floor(Math.random() * FORCE_FX.length)];
+  let r = Math.random();
+  for (const [k, p] of RARE_FX) if ((r -= p) < 0) return k;
+  return "";
+}
+
 const podOf = (seat) => (seat === null ? null : document.querySelector(`.pod[data-pod="${seat}"]`));
-function playBomb(bomb, winning) {
-  const kinds = winning === null ? BOMB_FX.filter((k) => k !== "flip") : BOMB_FX, kind = kinds[Math.floor(Math.random() * kinds.length)];
+// ?bombfx=milk (or nuke, crack) forces one. "milk" is drawn by the table (render.js milkHtml): the bomber hops, then a puddle splashes under the cards.
+const FORCE_BOMB = new URLSearchParams(location.search).get("bombfx");
+function playBomb(bomb, winning, seat) {
+  const kinds = winning === null ? BOMB_FX.filter((k) => k !== "flip") : BOMB_FX;
+  const kind = kinds.includes(FORCE_BOMB) ? FORCE_BOMB : kinds[Math.floor(Math.random() * kinds.length)];
+  if (kind === "milk") { // no bomb drop, blast or "Bomb" on the pile: the cards slide in plain, the puddle is the show
+    const at = performance.now();
+    S.milk = [...S.milk, { seat, at }]; S.seatFx.set(seat, { kind: "hop", at });
+    S.pile = S.pile.map((p, k) => (k === S.pile.length - 1 ? { ...p, fx: "" } : p));
+    return;
+  }
   const trick = S.trick;
   requestAnimationFrame(() => bombFx(kind, { ring: document.querySelector(".ring"), seatEl: podOf(winning), cards: kind === "flip" ? trick : bomb }));
 }
@@ -402,7 +422,7 @@ const net = createNet({
       S.thinkTotal = m.thinkMs?.[1] ?? null;
       // The pile is this trick's plays, oldest first; the server only sends the top one.
       const key = (c) => [...c].sort((a, b) => a - b).join(",");
-      const fx = (cards, kind) => cards.includes(TOP_CARD) ? "crown" : kind === BOMB ? "bomb" : "";
+      const fx = (cards, kind) => cards.includes(TOP_CARD) ? "crown" : kind === BOMB ? "bomb" : rareFx();
       const last = m.history.at(-1);
       // S.trick: every card played this trick (the pile keeps only the last 6 plays), for the table flip.
       if (!m.table) {
@@ -412,14 +432,14 @@ const net = createNet({
         if (prev && m.history.length === prev.history.length + 1 && last.action !== "pass") {
           S.pile = [...(prev.table ? S.pile : []), { seat: last.seat, cards: last.action, fx: fx(last.action, null) }].slice(-6);
           S.landAt = performance.now(); S.holdUntil = S.landAt + HOLD_MS; setTimeout(render, HOLD_MS + 20);
-        } else if (!(performance.now() < S.holdUntil)) S.pile = [];
+        } else if (!(performance.now() < S.holdUntil)) (S.pile = []), (S.milk = []);
       } else {
-        if (!prev?.table) (S.pile = []), (S.trick = []), (S.holdUntil = 0); // a new trick: drop a held one
+        if (!prev?.table) (S.pile = []), (S.trick = []), (S.milk = []), (S.holdUntil = 0); // a new trick: drop a held one
         if (key(S.pile.at(-1)?.cards ?? []) !== key(m.table.cards)) {
           const winning = S.pile.at(-1)?.seat ?? null; // who held the trick before this play
           S.pile = [...S.pile, { seat: m.tableSeat, cards: m.table.cards, fx: fx(m.table.cards, m.table.pattern.kind) }].slice(-6); S.landAt = performance.now();
           S.trick = [...S.trick, ...m.table.cards];
-          if (m.table.pattern.kind === BOMB) playBomb(m.table.cards, winning); // full screen, after this render
+          if (m.table.pattern.kind === BOMB) playBomb(m.table.cards, winning, m.tableSeat); // full screen, after this render
         }
       }
       S.selected = new Set([...S.selected].filter((c) => m.hand?.includes(c)));
@@ -872,6 +892,7 @@ function drawScreen() {
         pile: ending ? [...S.pile, { seat: S.final.tableSeat, cards: S.final.table.cards }].slice(-6) : st.table || performance.now() < S.holdUntil ? S.pile : [], autoPass: S.autoPass, combos: S.combos, order: S.order, passAll: S.passAll,
         sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: SKINS, skin: root.dataset.skin ?? "", cam: root.dataset.cam ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, thinkLeft: S.thinkEnds == null ? null : Math.max(0, S.thinkEnds - performance.now()), thinkTotal: S.thinkTotal, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
         land: performance.now() - S.landAt < PILE_FX_MS ? performance.now() - S.landAt : null,
+        milk: ending || !(st.table || performance.now() < S.holdUntil) ? [] : S.milk.map((m) => ({ seat: m.seat, el: performance.now() - m.at })),
         dealt: !ending && dealt < 2500 ? dealt : null, ending: ending ? sinceReveal : null,
         watch: S.view !== null && st.hands ? { view: S.view, you: joined.seat } : null,
       })));
@@ -947,10 +968,16 @@ addEventListener("pointermove", (e) => {
   // Pulling up out of the hand throws: from a picked card, the picked cards; from an unpicked one, the card the press
   // just picked joins them. (A sweep that has already crossed other cards stays a sweep.)
   const up = dy < -14 && -dy > Math.abs(dx) && drag.el.closest(".hand");
-  if (up && (drag.wait || drag.seen.size <= 1) && S.selected.size) return startThrow(e);
+  if (up && (drag.wait || drag.seen.size <= 1) && (S.selected.size || drag.unpicked != null)) {
+    // A press on a picked card that wobbled sideways first unpicked it as a sweep; the pull up means it was a throw.
+    if (drag.unpicked != null && drag.seen.size <= 1) S.selected.add(drag.unpicked), render();
+    return startThrow(e);
+  }
   if (drag.wait) {
-    if (Math.hypot(dx, dy) <= 6) return;
+    // From a picked card only a clearly sideways move is a sweep: a finger heading up is still deciding to throw.
+    if (Math.abs(dx) <= 10 || Math.abs(dx) < Math.abs(dy)) return;
     drag.wait = false;
+    drag.unpicked = Number(drag.el.dataset.card);
     dragTo(drag.el);
   }
   const el = cardAt(e.clientX, e.clientY);

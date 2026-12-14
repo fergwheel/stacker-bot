@@ -3,12 +3,17 @@
 // (so a fanned or overlapped card still shows its rank), center pip or face letter.
 
 import { BAD_DECK, RANK_NAMES, SUIT_SYMBOLS, cardText, deckOf, rankOf, suitOf } from "/engine/cards.js";
-import { CARD_ART_CSS, themedCenter } from "./card-art.js";
+import { CARD_ART_CSS, isFullArt, themedCenter } from "./card-art.js";
 
-// The face-card sets this player has equipped, one theme (or null) per suit (cosmetics.js). Your own sets draw
-// every card you see, whoever holds it. setCardThemes() is called when your locker loads or changes.
-let THEMED = { 0: null, 1: null, 2: null, 3: null };
-export const setCardThemes = (t) => { THEMED = { ...THEMED, ...t }; };
+// The face cards this player has equipped: a map { "<suit>:<rank>": theme | null } (cosmetics.js cleanCards), e.g.
+// { "3:J": "substances" } draws the J♥ in the substances art. Your own map draws your hand and your plays; other people's
+// plays use theirs (render.js passes seat.deck). setCardThemes() is called when your locker loads or changes.
+let THEMED = {};
+export const setCardThemes = (t) => { THEMED = t && typeof t === "object" ? { ...t } : {}; };
+// The key a card has in a cards map: "0:J" for J♠.
+export const themeKey = (id) => `${suitOf(id)}:${RANK_NAMES[rankOf(id)]}`;
+// Whether a theme has art for this card yet (a theme can ship before its art: its cards draw the classic face).
+export const hasArt = (theme, id) => themedCenter(theme, rankOf(id), suitOf(id)) !== "";
 
 const rankName = (c) => RANK_NAMES[rankOf(c)];
 
@@ -31,7 +36,7 @@ export const cardName = (id) => cardText(id).replace("'", "") + (deckOf(id) === 
 
 // One card face as an <svg> string. The element carries data-card="<id>" for click handling.
 // options: selected (outlined), dim (greyed, e.g. placed elsewhere), small (log rows: bigger index, no pip).
-// themes: override the equipped sets (the locker's previews).
+// themes: a cards map to draw with instead of yours (another player's, or the locker's previews).
 export function cardSvg(id, { selected = false, dim = false, small = false, themes = THEMED } = {}) {
   const r = rankOf(id);
   const rank = RANK_NAMES[r];
@@ -52,9 +57,14 @@ export function cardSvg(id, { selected = false, dim = false, small = false, them
   const ix = (extra = "") =>
     `<g ${extra}><text class="rk" x="5" y="${17 * big}" font-size="${(rank === "10" ? 14 : 16) * big}">${rank}</text>` +
     `<text class="su" x="5.5" y="${30 * big + (small ? 3 : 0)}" font-size="${12 * big}">${suit}</text></g>`;
-  const theme = !small && r >= 8 ? themes[suitOf(id)] : null;
-  if (theme) classes.push("themed", `r${rank}`);
-  const center = small ? "" : theme ? themedCenter(theme, r, suitOf(id)) : FACES.has(r)
+  const theme = !small && r >= 8 ? themes?.[`${suitOf(id)}:${rank}`] : null;
+  const art = theme ? themedCenter(theme, r, suitOf(id)) : ""; // "" when the theme has no art for it yet
+  if (art) classes.push("themed", `r${rank}`);
+  // A full-art theme's face covers the whole card (its own tint, bands and outline), so it goes under the indexes.
+  if (art && isFullArt(theme))
+    return `<svg class="${classes.join(" ")}" data-card="${id}" viewBox="0 0 60 84" role="img" aria-label="${cardName(id)}">` +
+      `<rect class="cf" x=".6" y=".6" width="58.8" height="82.8" rx="5"/>${art}${tint}${ix()}${ix('transform="rotate(180 30 42)"')}${rim}</svg>`;
+  const center = small ? "" : art ? art : FACES.has(r)
     ? `<text class="face" x="31" y="55" text-anchor="middle" font-size="30">${rank}</text>`
     : `<text class="pip" x="31" y="57" text-anchor="middle" font-size="${rank === "A" ? 34 : 26}">${suit}</text>`;
   return (

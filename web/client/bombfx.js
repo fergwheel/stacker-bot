@@ -2,6 +2,8 @@
 // mushroom cloud. "flip": whoever was winning the trick flips the table away and its cards rain onto the ground.
 // "crack": the bomb slams down, the table cracks from the middle (and the BOMB! over it splits along a crack of its own),
 // hangs there a beat, then falls apart out of frame.
+// "milk": the bomber hops, a puddle of milk splashes out under the cards (no bomb drop or "Bomb"), and it stays on the
+// table until the trick clears. It lives in the table itself (render.js milkHtml, app.js playBomb), not this overlay.
 // They run in an overlay outside #screen with the Web Animations API, so a re-render of the table mid-way can't cut
 // them short; the real table is only hidden (html.fx-table-gone) while its stand-in is in the air.
 import { cardSvg } from "./cards-svg.js";
@@ -9,7 +11,7 @@ import { RANK_NAMES, rankOf } from "/engine/cards.js";
 
 // In rotation (a real bomb picks one at random). "flip" is benched, not deleted:
 // bombFx("flip", …) still works, and putting it back in this list brings it back.
-export const BOMB_FX = ["nuke", "crack"];
+export const BOMB_FX = ["nuke", "crack", "milk"];
 const INK = "#2e2c33";
 const NUKE = `<svg viewBox="0 0 40 80" aria-hidden="true"><g stroke="${INK}" stroke-width="2" stroke-linejoin="round">
   <path d="M8 52L1 70L11 64ZM32 52L39 70L29 64ZM16 64L20 78L24 64Z" fill="#c9392f"/>
@@ -113,7 +115,7 @@ function crackedBang(layer, top) { // top: px, the word's top edge (on the table
 // and cards, every card played this trick.
 export function bombFx(kind, { ring, seatEl = null, cards = [] }) {
   const disc = ring?.querySelector(".disc");
-  if (!disc || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (kind === "milk" || !disc || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const r = disc.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   const layer = make(document.body, `bombfx ${kind}`, "", { perspectiveOrigin: `${cx}px ${cy}px` });
   const later = (ms, f) => setTimeout(f, ms);

@@ -127,6 +127,21 @@ function pileHtml(pile, land, me = 0, n = 4, decks = [], you = null) {
   }).join("");
 }
 
+// Milk bomb (app.js playBomb): the bomber hops, then a puddle of milk splashes out under the pile and stays until the
+// trick clears. spills: [{ seat, el: ms since the bomb }]. Drawn first in the pile, so under the plays; it rests where
+// it ends up, so a redraw after it's done (or reduced motion) just shows the puddle. extras.css "Milk bomb".
+const PUDDLE = `<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M60 9C77 6 95 13 103 25C116 29 118 44 108 51C113 63 97 74 81 69C70 78 51 77 41 70C25 75 7 66 12 54C1 46 5 30 20 25C28 14 44 10 60 9Z"
+  fill="#fbfaf4" stroke="rgba(46,44,51,.3)" stroke-width="1.5"/><ellipse cx="45" cy="29" rx="15" ry="5.5" fill="#fff"/><ellipse cx="82" cy="52" rx="6" ry="2.5" fill="#fff"/></svg>`;
+function milkHtml(spills, me, n) {
+  return spills.map(({ seat, el }, k) => {
+    const [x, y] = flat((seat - me + n) % n, n), th = (Math.atan2(y - 48, x - 50) * 180) / Math.PI; // turned toward the bomber
+    const r = jitter(seat * 7 + k * 13 + 1);
+    const drops = Array.from({ length: 6 }, (_, j) => `<b class="drop" style="--a:${Math.round(j * 60 + r() * 40)}deg;--r:${(15 + r() * 5).toFixed(1)}cqw"></b>`).join("");
+    const off = k ? `left:${Math.round((r() - 0.5) * 40)}px;top:${Math.round((r() - 0.5) * 26)}px;` : ""; // a second spill beside the first
+    return `<div class="milk" aria-hidden="true" style="${off}--el:${Math.round(el)}ms;--th:${th.toFixed(1)}deg"><i class="puddle">${PUDDLE}</i>${drops}</div>`;
+  }).join("");
+}
+
 // Patio-table clutter (bottle caps, stray cards, cup stains) near the rim. Seeded once per page load, so it is
 // different every visit but stays put across re-renders. The bottom wedge stays clear for your seat.
 const LOAD_SEED = (Math.random() * 2 ** 31) | 0;
@@ -532,7 +547,7 @@ export function roundStarts(history, cardsLeft) {
 
 // pile: [{ seat, cards }] plays of the current trick, oldest first (tracked by app.js); land: animate the top play.
 // ending: ms since the hand ended (its last play is on the table), else null.
-export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, thinkLeft = null, thinkTotal = null, sheetEl = 0, pmEl = null, pile = [], land = null, history = 24, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
+export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, thinkLeft = null, thinkTotal = null, sheetEl = 0, pmEl = null, pile = [], land = null, milk = [], history = 24, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
   // watch (spectate): { view: the seat drawn at the bottom with its hand open, you: your own seat or null }.
   const n = lobby.seats.length;
   const me = watch ? watch.view : st.seat;
@@ -568,7 +583,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     return [0, 1, 2].map((k) => `<span class="fly" style="--tx:${(x - 50).toFixed(1)}cqw;--ty:${(y - 50).toFixed(1)}cqw;--d:${(k * n + i) * 40}ms">${cardBackSvg()}</span>`).join("");
   }).join("");
   const deck = dealt === null ? "" : `<div class="deck" style="${el}" aria-hidden="true">${cardBackSvg()}${cardBackSvg()}${cardBackSvg()}${flies}</div>`;
-  const center = `${messHtml(seedOf(lobby.code), 11)}${deck}<div class="pile">${pileHtml(plays, land, me, n, lobby.seats.map((s) => s.deck), you)}</div>`;
+  const center = `${messHtml(seedOf(lobby.code), 11)}${deck}<div class="pile">${milkHtml(milk, me, n)}${pileHtml(plays, land, me, n, lobby.seats.map((s) => s.deck), you)}</div>`;
 
   const hist = st.history.slice(-history);
   const start = st.history.length - hist.length;

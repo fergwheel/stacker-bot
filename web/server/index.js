@@ -582,13 +582,13 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     const lost = matchWinner === null ? [] : l.seats.flatMap((s, i) => (dq(s) ? [i] : []));
     if (lost.length) l.lastOver.lost = lost;
     if (matchWinner !== null) for (const s of l.seats) (s.dq = false), (s.awayFrom = 0); // the next match counts afresh
-    // Crates: first place gets a winner's crate, second a runner-up crate (ties share), for people with a pid, in a
-    // finished normal match. A disqualified seat gets none. lastOver.crates tells the table who got what.
+    // Crates: first place gets a winner's crate (avatar items), second a card pack (ties share), for people with a pid,
+    // in a finished normal match. A disqualified seat gets none. lastOver.crates tells the table who got what.
     if (matchWinner !== null && !l.scenario && !l.tutorial) {
       const crates = l.seats.flatMap((s, i) => {
         if (s.kind !== "human" || !s.pid || lost.includes(i)) return [];
         const above = l.scores.filter((_, j) => ahead(l.scores, lost, j, i)).length;
-        const tier = above === 0 ? "win" : above === 1 ? "second" : null;
+        const tier = above === 0 ? "win" : above === 1 ? "pack" : null;
         if (!tier) return [];
         locker.grant(s.pid, tier, now());
         return [{ seat: i, tier }];
@@ -1179,16 +1179,16 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         if (m.type === "leaderboard") return sendTo(ws, { type: "leaderboard", ...seasonMsg(), rows: board.top(typeof m.pid === "string" ? m.pid : null, 100, m.all === true ? 0 : BOARD_MIN_MATCHES) });
         if (m.type === "player") return sendTo(ws, { type: "player", ask: m.name, ...((typeof m.name === "string" && board.player(m.name)) || { missing: true }) });
         if (m.type === "profile") return typeof m.pid === "string" ? sendTo(ws, profileMsg(m.pid)) : fail(ws, "bad pid");
-        // Locker (PROTOCOL.md, "Locker"): your crates, unlocks and look; open a crate; wear a look.
+        // Locker (PROTOCOL.md, "Locker"): your crates and packs, unlocks and look; open one; wear a look.
         if (m.type === "locker" || m.type === "openCrate" || m.type === "setLook") {
           if (typeof m.pid !== "string" || m.pid.length < 8 || m.pid.length > 64) return fail(ws, "bad pid");
           if (m.type === "openCrate") {
             const r = locker.open(m.pid, m.tier, crateRandom, now());
             if (r.error) return fail(ws, r.error);
-            return sendTo(ws, { type: "locker", ...locker.get(m.pid), opened: { tier: m.tier, item: r.item } });
+            return sendTo(ws, { type: "locker", ...locker.get(m.pid), opened: { tier: m.tier, items: r.items } });
           }
           if (m.type === "setLook") {
-            if (!m.look || typeof m.look !== "object" || JSON.stringify(m.look).length > 2000 || (m.cards != null && (typeof m.cards !== "object" || JSON.stringify(m.cards).length > 500))) return fail(ws, "bad look");
+            if (!m.look || typeof m.look !== "object" || JSON.stringify(m.look).length > 2000 || (m.cards != null && (typeof m.cards !== "object" || JSON.stringify(m.cards).length > 2000))) return fail(ws, "bad look");
             locker.setLook(m.pid, m.look, m.cards);
             // Tables this person sits at show the new look now.
             for (const l of lobbies.values()) if (!l.dead && l.seats.some((s) => s.kind === "human" && s.pid === m.pid)) sendLobby(l);
