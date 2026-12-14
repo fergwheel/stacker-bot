@@ -234,6 +234,14 @@ function showTableStrength(el, { askStrength, askControl, agents = [], numPlayer
       });
 }
 
+// The hand-over screen's starting-hands table: every seat's strength, when the record starts at a fresh deal
+// (not a practice position). names[s]: seat s's name; me: your seat (its row comes first, marked "you").
+export function mountStartingHands(el, { record, names = [], agents = [], askStrength, askControl, me = null }) {
+  const n = record.numPlayers, start = record.start ?? {};
+  const fresh = start.table == null && !(start.finishOrder ?? []).length && record.hands.every((h) => h.length === CONFIGS[n].handSize);
+  showTableStrength(el, { askStrength, askControl, agents, numPlayers: n, hands: fresh ? record.hands : null, label: (s) => names[s] || `Seat ${s}`, me });
+}
+
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 // Stepper button: icon + label (label hides on narrow screens; aria-label keeps it named).
 const STEP = (go, label, d, after = false) => {
@@ -271,7 +279,7 @@ export async function mountReview(container, { record, names = [], agents = [], 
     `<div class="rv-opts">${minePos.length ? `<label class="rv-mine"><input type="checkbox" checked> Only my moves</label>` : ""}<p class="rv-hint">← → keys step through the hand</p></div></div>` +
     // .rv-side (controls, seat to act, bot's moves) pins on the right on wide screens; .rv-main (the position) scrolls
     // on the left. Narrow screens show one column: controls, the bot's view, then the position (extras.css).
-    `<div class="rv-net"></div></div><div class="rv-main"><div class="rv-str"></div><div class="rv-body"></div></div></div>`;
+    `<div class="rv-net"></div></div><div class="rv-main"><div class="rv-body"></div></div></div>`;
   container.classList.toggle("decks2", (record.numDecks ?? CONFIGS[n].numDecks) === 2);
   const body = container.querySelector(".rv-body");
   const countEl = container.querySelector(".rv-count");
@@ -287,11 +295,6 @@ export async function mountReview(container, { record, names = [], agents = [], 
     getHistory: () => (positions.length ? positions[at].history : []),
     getTaken: () => (positions.length ? { action: positions[at].action, who: seatName(positions[at].seat) } : null),
   });
-
-  // Every seat's starting-hand strength, when the record starts at a fresh deal (not a practice position).
-  const start = record.start;
-  const fresh = start.table == null && !(start.finishOrder ?? []).length && record.hands.every((h) => h.length === CONFIGS[n].handSize);
-  showTableStrength(container.querySelector(".rv-str"), { askStrength, askControl, agents, numPlayers: n, hands: fresh ? record.hands : null, label: seatName, me });
 
   function render() {
     countEl.textContent = !positions.length ? "No moves" : view === all ? `Move ${at + 1} of ${positions.length}` : `Your move ${k + 1} of ${view.length} (move ${at + 1})`;

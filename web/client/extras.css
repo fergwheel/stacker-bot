@@ -420,10 +420,19 @@ body::before { content: ""; position: fixed; z-index: 1000; top: 0; left: 0; rig
 /* ---------- profile / player page: whole screen on laptops, columns scroll on their own; phones keep the narrow stack ---------- */
 .pside, .pside > .panel + .panel { margin-top: 16px; } /* the side column keeps the .narrow stack gap */
 @media (min-width: 861px) {
-  .narrow.profilepage { max-width: none; margin: 8px 0 0; display: grid; gap: 16px; height: calc(100svh - 110px); }
+  .narrow.profilepage { max-width: none; margin: 8px 0 0; display: grid; gap: 16px; align-items: stretch; }
   .profilepage.you { grid-template-columns: minmax(0, 2.2fr) minmax(320px, 1fr); }
-  .profilepage > .pmain, .profilepage > .pside { min-height: 0; overflow-y: auto; margin: 0; }
-  .profilepage .pgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
-  .profilepage .pmain > .actions { max-width: calc(50% - 16px); }
+  /* both columns as tall as the taller one, capped at the screen; past that each scrolls on its own */
+  .profilepage > .pmain, .profilepage > .pside { max-height: calc(100svh - 110px); overflow-y: auto; margin: 0; }
+  .profilepage > .pside { display: flex; flex-direction: column; gap: 16px; } .profilepage > .pside > .panel { margin: 0; }
+  .profilepage > .pside > .panel:last-of-type { flex: 1; }
+  /* the main panel fills its height: stats stretch, nav buttons sit along the bottom edge */
+  .profilepage > .pmain { display: flex; flex-direction: column; }
+  .profilepage .pgrid { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: stretch; }
+  .profilepage .pgrid > .pcol:first-child { display: flex; flex-direction: column; }
+  .profilepage .pgrid > .pcol:first-child > .pstats:not(.vstats) { flex: 1; grid-auto-rows: 1fr; }
+  .profilepage .pstats div { align-content: center; }
+  .profilepage .pgrid > .pcol:last-child:has(> .aside:only-child) { display: grid; place-items: center; border: 1px dashed var(--line); border-radius: 12px; }
+  .profilepage .pmain > .actions { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 20px; }
 }
 @media (min-width: 861px) { body:has(.profilepage) #screen { max-width: min(100vw, 94rem); padding-left: clamp(16px, 3vw, 48px); padding-right: clamp(16px, 3vw, 48px); } }

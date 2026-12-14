@@ -74,7 +74,7 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
 .mstat { position: absolute; left: 50%; top: calc(50px + env(safe-area-inset-top)); translate: -50% 0; font-size: .75rem; color: var(--amber); white-space: nowrap; }
 .mright { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; min-width: 0; }
 .mlast { display: none; }
-.handtop { display: flex; align-items: flex-end; gap: 8px; min-height: 42px; margin-bottom: -16px; position: relative; z-index: 2; }
+.handtop { display: flex; align-items: center; gap: 8px; min-height: 42px; margin-bottom: -16px; position: relative; z-index: 2; }
 .handtop .premoves { flex: 1 1 auto; min-width: 0; margin: 0; }
 .mchat { display: inline-flex; align-items: center; justify-content: center; flex: none; margin-left: auto; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%;
   background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ghost-line), 0 3px 8px rgba(0, 0, 0, .18); }
@@ -86,16 +86,24 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
 .tablecol { display: flex; flex-direction: column; min-height: calc(100svh - 64px - env(safe-area-inset-top)); }
 /* the table takes the height left over above the hand: ring height = width / --ar, so width = that height × --ar */
 .tablecol .ring { width: min(100%, 860px, max(320px, calc((100svh - 318px) * var(--ar, 1)))); } /* 318: the bars, the clock, the hand and the buttons */
-@media (min-width: 1300px) { body:has(.tablegrid) #screen { max-width: min(100vw, 88rem); } } /* big screens: room for a bigger table */
+/* desktop: the same column widths and table size as before the top bar (main's 72rem screen, table at most 560px); the
+   wordmark keeps its top-left corner with Exit just right of it, settings on the far right */
+@media (min-width: 961px) and (min-height: 501px) {
+  .tablecol .ring { width: min(100%, 560px, max(320px, calc(100svh - 380px))); }
+  /* the bar spans the window like the site header (same side padding), not just the centered column */
+  .mbar { justify-content: flex-start; align-items: center; gap: 14px; margin-inline: calc(50% - 50vw + clamp(16px, 2.5vw, 40px)); padding-top: 9px; }
+  .mbrand { position: static; translate: none; order: -1; height: auto; }
+  .mbrand svg { width: 40px; height: 40px; } .mbrand .wordmark { font-size: 2.4rem; }
+  .mright { margin-left: auto; }
+}
 /* the status line under the table is for screen readers only now; the turn clock is the bar on the left */
 .tablecol > .note { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tablecol > .handtop { margin-top: auto; }
-/* The move clock: a bar across the table column, between your seat and the premove row, that drains to the left. It
-   floats in the free space there (auto margins); the clear border keeps room for the seconds pill when there's none. */
-.tablecol > .turnbar { position: relative; flex: none; box-sizing: content-box; height: 18px; margin: auto 8px; border: 8px solid transparent;
+/* The move clock: a bar in the row just above your cards, beside the chat button, that drains to the left. The clear
+   border keeps room for the seconds pill. */
+.handtop > .turnbar { position: relative; flex: 1 1 auto; min-width: 0; box-sizing: content-box; height: 18px; margin: 0; border: 8px solid transparent;
   border-inline-width: 0; border-radius: 9px; pointer-events: none;
   background: linear-gradient(rgba(0, 0, 0, .34), rgba(0, 0, 0, .16)) content-box; box-shadow: inset 0 0 0 1px var(--field-line); }
-.tablecol:has(> .turnbar) > .handtop { margin-top: 0; }
 /* the fill: a rounded rectangle with diagonal stripes, shrinking toward the left (by width, so the corners keep their shape).
    Amber, glowing, stripes sliding; red when time is low. Gray and full when auto-pass is about to pass for you. */
 .turnbar i { position: absolute; left: 0; top: 0; bottom: 0; width: max(18px, calc(var(--left, 1) * 100%)); border-radius: 7px;
@@ -183,7 +191,6 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   .tablecol .ring { grid-column: 1; grid-row: 1 / -1; align-self: center; margin: 0 0 0 34px;
     width: min(44vw, calc((100svh - 82px - env(safe-area-inset-top)) * var(--ar, 1))); }
   html:not([data-cam]) .tablecol .ring { width: min(44vw, calc(100svh - 116px - env(safe-area-inset-top))); } /* top-down's seats stand off every side */
-  .tablecol > .turnbar { grid-column: 2; grid-row: 1; align-self: end; margin: 0 6px 4px; } /* the clock: over your cards, under the free space */
   .tablecol > .handtop { grid-column: 2; grid-row: 2; margin: 0 0 -14px; align-self: end; }
   .tablecol .hand { grid-column: 2; grid-row: 3; align-self: end; padding-top: 18px; min-height: 0; container-type: inline-size; } /* cards fan to fit this column, not the screen */
   .tablecol .actions { grid-column: 2; grid-row: 4; flex-wrap: nowrap; gap: 8px; padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); }
@@ -195,7 +202,7 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
    tab bar, and only a long list inside a tab (ranks, friends, profile) scrolls, inside the panel. */
 @media (max-width: 860px) {
   body:has(.home) { overflow: hidden; padding-bottom: 0; }
-  html:root .home { display: flex; flex-direction: column; height: calc(100svh - 22px); padding-bottom: calc(66px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+  html:root .home { display: flex; flex-direction: column; height: calc(100svh - 22px - env(safe-area-inset-top)); padding-bottom: calc(66px + max(0px, env(safe-area-inset-bottom) - 18px)); /* the tab bar, slimmed (style.css), plus a gap above it */ box-sizing: border-box; }
   html:root .home .panel.tabbed { flex: 1 1 auto; min-height: 0; margin-top: 8px; padding-top: 12px; padding-bottom: 12px; }
   html:root .home .panel.tabbed::before { -webkit-mask: none; mask: none; }
   .home .panes { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
@@ -222,7 +229,7 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   html:root .hero { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto; column-gap: 10px; align-self: stretch; }
   html:root .hero .kick { grid-column: 1; grid-row: 2; align-self: end; margin: 0 0 2px; }
   html:root .hero h1 { grid-column: 1; grid-row: 3; align-self: end; margin: 0 0 6px; font-size: clamp(2.8rem, 12.5vw, 5rem); }
-  html:root .home .demo { grid-column: 2; grid-row: 1 / 4; justify-self: end; align-self: start; width: min(100% - 20px, 36vw, 200px); margin: 6px 10px 8px 0; }
+  html:root .home .demo { grid-column: 2; grid-row: 1 / 4; justify-self: end; align-self: start; width: min(100% - 20px, 32vw, 150px); margin: 6px 10px 8px 0; }
 }
 @media (max-width: 860px) and (orientation: portrait) and (max-height: 760px) {
   html:root .hero h1 { font-size: clamp(2.5rem, 11vw, 4rem); }
@@ -238,7 +245,7 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
 @media (orientation: landscape) and (max-height: 500px) {
   body:has(.home) { overflow: hidden; padding-bottom: 0; }
   html:root .home { display: grid; grid-template-columns: minmax(150px, 30%) minmax(0, 1fr); column-gap: 20px; align-items: stretch; margin-top: -36px;
-    height: calc(100svh - 22px); padding: 0 0 calc(64px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+    height: calc(100svh - 22px - env(safe-area-inset-top)); padding: 0 0 calc(64px + env(safe-area-inset-bottom)); box-sizing: border-box; }
   .home .hero { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
   .home .hero h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); }
   .home .demo { width: min(100%, calc(100svh - 200px)); margin: 6px 0 0; }
@@ -305,8 +312,8 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
 /* Hand review: its own screen over the hand summary, sliding in from the right. A bar on top (Back · title · Ready);
    only the review under it scrolls. --swel: ms since it opened or closed, so a redraw resumes the slide. */
 body:has(.rvscreen) { overflow: hidden; }
-/* the review is its own screen: no camera / bomb / theme buttons, no table code chip */
-body:has(.rvscreen) header.top, #screen:has(.rvscreen) > .topmeta { display: none; }
+/* the review is its own screen: no camera / bomb / theme buttons, no table code chip (phones and small windows only) */
+@media (max-width: 1099px) { body:has(.rvscreen) header.top, #screen:has(.rvscreen) > .topmeta { display: none; } }
 .rvscreen { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); }
 .rvbar { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
   background: var(--panel); box-shadow: 0 1px 0 var(--line), 0 6px 16px rgba(0, 0, 0, .18); }
@@ -324,6 +331,16 @@ body:has(.rvscreen) header.top, #screen:has(.rvscreen) > .topmeta { display: non
 @keyframes rvout { to { transform: translateX(-30%); opacity: .4; } }
 @keyframes rvback { from { transform: translateX(-30%); opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { .overgrid.swing > .rvscreen, .overgrid.swing > .panel { animation: none; } }
+/* laptops: no popup. The review sits under the hand summary across the whole width, two columns (extras.css), and the
+   summary's own Review / Ready buttons drive it, as before */
+@media (min-width: 1100px) {
+  body:has(.rvscreen) { overflow: visible; }
+  .rvscreen { position: static; z-index: auto; display: block; background: none; }
+  .rvbar { display: none; }
+  .rvbody { overflow: visible; padding: 0; }
+  .rvbody #review { max-width: none; }
+  html:root .overgrid.swing > .rvscreen, html:root .overgrid.swing > .panel { animation: none; }
+}
 
 /* Hand summary on a phone: one screen. Tighter rows (a bot's "(bot)" tag stays on the name's line); on its side, the
    result and buttons on the left and the standings on the right. */

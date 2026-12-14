@@ -78,9 +78,12 @@ function avatarHtml({ i, avatar, fan, typing, count }) {
   const k = Math.min(fan ?? 0, FAN_MAX);
   const cards = k ? `<span class="fan" aria-hidden="true">${Array.from({ length: k }, (_, j) => `<i style="--j:${(j - (k - 1) / 2).toFixed(1)}"></i>`).join("")}</span>` : "";
   const dots = typing ? `<span class="typing" aria-label="typing"><i></i><i></i><i></i></span>` : "";
-  const chip = count ? `<span class="cnt" title="${count} card${count === 1 ? "" : "s"} left">${count}</span>` : "";
+  const chip = count ? `<span class="cnt${count <= 2 ? " low" : ""}" title="${count} card${count === 1 ? "" : "s"} left">${count}</span>` : "";
   return `${face}${cards}${dots}${chip}`;
 }
+// Wide screens show the review inline under the hand-over summary (mobile.css, >= 1100px), so the summary's buttons stay live there.
+const inlineReview = () => typeof matchMedia === "function" && matchMedia("(min-width: 1100px)").matches;
+
 function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap = false, menu = null, avatar, fan = null, fx = null, typing = false, count = null, out = false }) {
   const away = out && camOn() ? 7 : 0;
   const [x, y, sc] = pos(d, n, away);
@@ -608,8 +611,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const pmRow = premoves.length && !watch ? `<div class="premoves" aria-label="Premoves, in order">${premoves.map((p, k) => p === "pass"
     ? `<span class="pm pass${pmNew(k)}"><small>${k + 1}</small><em>Pass</em></span>`
     : `<span class="pm${pmNew(k)}"><small>${k + 1}</small><span class="mini">${cardsHtml(p, { small: true })}</span></span>`).join("")}<button type="button" class="pmx" data-act="unpremove" aria-label="Cancel ${premoves.length > 1 ? "all premoves" : "the premove"}">✕</button></div>` : "";
-  // The move clock, on your turn only (a timed table): a bar across the table column, between your seat and your
-  // premoves, that drains to the left as the turn runs out, amber (red near the end). When auto-pass (or "pass every
+  // The move clock, on your turn only (a timed table): a bar just above your cards, beside the chat button, that drains to the left as the turn runs out, amber (red near the end). When auto-pass (or "pass every
   // turn") is about to pass for you, your clock never starts: the bar stands full and gray. The bar starts at the share
   // left and a CSS animation drains it from there over the ms left (--l0, --rem), so a redraw restarts it in the same
   // place; app.js keeps your seconds counting.
@@ -634,8 +636,8 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
 <button type="button" class="sheetx" data-act="sheet" data-sheet="" aria-label="Close">✕</button>${sheetBody}</section></div>` : "";
   return `${mbar}${chips([`Table ${esc(lobby.code)}`, `first to ${lobby.target}`, clockChip(lobby)], watch && you !== null ? btn("watchAll", "Back to my seat", { cls: "ghost chipbtn" }) : btn("leave", watch ? "Stop watching" : "Leave match", { cls: "ghost chipbtn" }))}<div class="tablegrid${ending !== null ? " ending" : ""}"${ending !== null ? ` style="--el:${Math.round(ending)}ms"` : ""}>
 <div class="tablecol">${ring(center + pods, st.turn === null ? null : (st.turn - me + n) % n, n, you !== null)}
-<p class="note" role="status">${esc(note)}</p>${turnbar}
-${watchbar}<div class="handtop">${pmRow}${you !== null ? `<button type="button" data-act="emote" class="mchat" aria-label="Chat: send an emoji or a message">${CHAT}</button>` : ""}</div><div class="hand${rows.length > 1 ? " split" : ""}${dealt === null ? "" : " dealing"}" style="--k:${myHand.length};--g:${gs.size};${el}">${hand}</div>
+<p class="note" role="status">${esc(note)}</p>
+${watchbar}<div class="handtop">${turnbar}${pmRow}${you !== null ? `<button type="button" data-act="emote" class="mchat" aria-label="Chat: send an emoji or a message">${CHAT}</button>` : ""}</div><div class="hand${rows.length > 1 ? " split" : ""}${dealt === null ? "" : " dealing"}" style="--k:${myHand.length};--g:${gs.size};${el}">${hand}</div>
 ${actions}</div>
 <aside class="panel"><h3>Table ${esc(lobby.code)}</h3><ul class="rules">${rules.slice(1).map((r) => `<li>${r}</li>`).join("")}</ul><h3>Scores</h3>${scoresHtml(lobby, you)}
 <h3>Recent plays</h3>${log ? `<ol class="log">${log}</ol>` : `<p class="aside">No plays yet.</p>`}</aside></div>${sheetHtml}`;
@@ -697,9 +699,10 @@ export function handOverHtml({ lobby, over, seat, handScores = [], reviewing, pe
   const sw = swing && swing.el < 600 ? ` swing${swing.back ? " back" : ""}" style="--el:${Math.round(el)}ms;--swel:${Math.round(swing.el)}ms` : `" style="--el:${Math.round(el)}ms`;
   const review = reviewing ? `<section class="rvscreen" aria-label="Hand review"><div class="rvbar"><button type="button" class="btn ghost rvback" data-act="review"><span aria-hidden="true">‹</span> Back</button><b>Hand review</b>${barNext}</div>
 <div class="rvbody"><div id="review"></div></div></section>` : "";
-  return `${chips([`Table ${esc(lobby.code)}`])}<div class="overgrid reveal${reviewing ? " reviewing" : ""}${sw}"><section class="panel"${reviewing ? " inert" : ""}>
+  return `${chips([`Table ${esc(lobby.code)}`])}<div class="overgrid reveal${reviewing ? " reviewing" : ""}${sw}"><section class="panel"${reviewing && !inlineReview() ? " inert" : ""}>
 ${stamp}<span class="kick">${won ? "Match over" : "Hand over"}</span><p class="winner">${esc(title)}</p>${sub ? `<p>${sub}</p>` : ""}${avg}${how}
 <table class="standings"><thead><tr><th class="num">#</th><th>Player</th><th class="num">Hand</th><th>To ${lobby.target}</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
+<div id="hostr" class="hostr"></div>
 <div class="actions start">${next}${btn("review", "Review hand", { cls: "ghost" })}</div></section>
 ${review}</div>`;
 }

@@ -78,7 +78,10 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 /* Desktop: the panel never outgrows the window (header 58 + home padding 48 + body padding 16), so the page doesn't scroll;
    a long tab (friends, ranks, profile) scrolls inside itself. Play is left out: its dropdowns must not be clipped. */
 @media (min-width: 861px) { .home .panel.tabbed { max-height: calc(100svh - 122px); } .home .panes { min-height: 0; grid-template-rows: minmax(0, 1fr); }
-  .home .pane:not(#pane-play) { overflow-y: auto; } .home .pane:not(#pane-play) > * { flex-shrink: 0; } }
+  .home .pane:not(#pane-play) { overflow-y: auto; } .home .pane:not(#pane-play) > * { flex-shrink: 0; }
+  /* the panel is as tall as the title and table beside it, and Play spreads its groups evenly down that height */
+  .home .panel.tabbed { align-self: stretch; padding-bottom: 36px; } .home .panel.tabbed::before { -webkit-mask: none; mask: none; }
+  #pane-play { justify-content: space-between; } #pane-play > * { margin-bottom: 0; } }
 body:has(.home) #screen { max-width: min(100vw, 94rem); padding-left: clamp(16px, 3vw, 48px); padding-right: clamp(16px, 3vw, 48px); }
 body:has(.home) .brand { visibility: hidden; } /* the big wordmark is right there */
 @media (max-width: 860px) { .home { grid-template-columns: 1fr; padding: 0; } .home .demo { width: min(78vw, 320px); margin: 10px auto 0; }
@@ -498,13 +501,13 @@ html[data-skin] .home .tabs button { min-width: 0; font-size: clamp(.68rem, 1.15
      and the panel sits above its neighbours so the bar is on top of the page. */
   html:root .home { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   html:root .home .panel.tabbed { z-index: 60; padding-top: 18px; padding-bottom: 20px; }
-  html:root .home .tabs { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; margin: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border-radius: 0; box-shadow: none;
+  html:root .home .tabs { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; margin: 0; padding: 4px 4px max(6px, calc(env(safe-area-inset-bottom) - 12px)); border-radius: 0; box-shadow: none;
     background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border-top: 1px solid var(--line); }
   html:not([data-skin]) .home .tabs { background: rgba(22, 22, 28, .82); border-top-color: rgba(255, 255, 255, .08); }
   html:root .tabs .thumb { display: none; }
-  html:root .home .tabs button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 50px; font-size: .68rem; }
+  html:root .home .tabs button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 44px; font-size: .66rem; }
   html:root .home .tabs button[aria-selected="true"] { color: var(--amber); }
-  html:root .tabs .ti { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  html:root .tabs .ti { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   html:root .tabs button[aria-selected="true"] .ti { stroke-width: 2.2; }
   html:root .tabs .badge { position: absolute; top: 2px; left: 55%; }
   html:root body:has(.home) #error { z-index: 70; bottom: calc(84px + env(safe-area-inset-bottom)); } /* the error toast clears the bar */
