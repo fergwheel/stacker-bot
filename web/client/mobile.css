@@ -98,7 +98,7 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   /* desktop only: a bigger wordmark and buttons, and the table a little lower and left so the space round it evens out */
   .mbrand svg { width: 50px; height: 50px; } .mbrand .wordmark { font-size: 3rem; }
   .mexit, .mgear { min-height: 48px; font-size: 1.05rem; } .mexit { padding: 0 1.1rem 0 .85rem; } .mgear { width: 48px; } .mgear svg { width: 26px; height: 26px; }
-  .tablecol .ring { width: min(100%, 680px, max(320px, calc(100svh - 420px))); margin-top: clamp(12px, 3svh, 40px); translate: -4% 0; }
+  .tablecol .ring { width: min(100%, 680px, max(320px, calc(100svh - 420px))); margin-top: clamp(24px, 9svh - 20px, 90px); translate: calc(-4% - clamp(0px, 14vw - 120px, 110px)) 0; }
   .tablecol .actions .btn { min-height: 56px; padding-inline: 1.7rem; font-size: 1.2rem; }
   .tablecol { min-height: calc(100svh - 74px - env(safe-area-inset-top)); } /* the taller bar, so the page still fits the window */
 }
