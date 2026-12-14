@@ -193,17 +193,18 @@ test("openLocker: a repeated suit gives fragments, and fragments unlock a missin
 
 // catches: no crate for the winner, crates for bots or for losing seats, crates in a scenario, or seats not
 // showing the look their player picked.
-test("server: match winner gets a Common crate, the look shows on the seat, openCrate unlocks", async () => {
-  const s = await boot({ resultsFile: tmp(), rankedBots: { greedy: "stackerbot v0.1" } });
+test("server: daily crate on the day's first locker ask; match winner gets a crate, the look shows on the seat, openCrate unlocks", async () => {
+  const s = await boot({ resultsFile: tmp(), rankedBots: { greedy: "stackerbot v0.1" }, crateRandom: () => 0 }); // every drop rolls Common
   const h = await client(s);
   h.autoplay();
   await h.ask({ type: "rename", pid: PID, name: "Locky" }, "profile");
   const empty = await h.ask({ type: "locker", pid: PID }, "locker");
-  assert.deepEqual(empty.crates, { common: 0, rare: 0, epic: 0, legendary: 0 });
+  assert.equal(empty.daily, "common", "the day's first ask brings the daily crate");
+  assert.deepEqual(empty.crates, { common: 1, rare: 0, epic: 0, legendary: 0 });
   assert.deepEqual(empty.cards, { 0: null, 1: null, 2: null, 3: null });
   assert.equal(empty.picked, false);
-  await h.ask({ type: "setLook", pid: PID, look: { base: "custom", eyes: "happy", outfit: "redtee" } }, "locker");
-  h.send({ type: "create", name: "Locky", pid: PID, numPlayers: 3, target: 1 });
+  assert.equal((await h.ask({ type: "setLook", pid: PID, look: { base: "custom", eyes: "happy", outfit: "redtee" } }, "locker")).daily, undefined);
+  h.send({ type: "create", name: "Locky", pid: PID, numPlayers: 3, target: 3 }); // 2+ hands: the popup total covers them all
   for (let i = 0; i < 300 && !h.msgs.some((m) => m.type === "joined"); i++) await new Promise((r) => setTimeout(r, 10));
   h.send({ type: "setSeat", seat: 1, agent: "greedy" });
   h.send({ type: "setSeat", seat: 2, agent: "greedy" });
@@ -221,12 +222,14 @@ test("server: match winner gets a Common crate, the look shows on the seat, open
   const tier = better === 0 ? "common" : null;
   assert.deepEqual(over.crates ?? [], tier ? [{ seat: 0, tier }] : []);
   const after = await h.ask({ type: "locker", pid: PID }, "locker");
-  assert.equal(after.crates.common, tier ? 1 : 0);
+  assert.equal(after.daily, undefined, "one daily crate a day");
+  assert.equal(after.crates.common, tier ? 2 : 1);
   // XP: every hand, a placing bonus at match end, and the day's first win.
   const hands = h.msgs.filter((m) => m.type === "handOver").length, place = better;
   const bonus = XP.place[place] + (place === 0 ? XP.firstWin : 0);
   assert.equal(after.pass.xp, hands * XP.hand + bonus, `${hands} hands, place ${place}`);
-  assert.deepEqual(over.xp, [{ seat: 0, xp: XP.hand + bonus, ...(place === 0 ? { firstWin: true } : {}) }]);
+  assert.deepEqual(over.xp, [{ seat: 0, xp: XP.hand + bonus, matchXp: hands * XP.hand + bonus, ...(place === 0 ? { firstWin: true } : {}) }]);
+  assert.ok(h.msgs.filter((m) => m.type === "handOver" && m.matchWinner === null).every((m) => !("matchXp" in m.xp[0])), "matchXp only at match end");
   if (tier) {
     const opened = await h.ask({ type: "openCrate", pid: PID, tier }, "locker");
     assert.equal(opened.opened.tier, tier);
@@ -235,7 +238,7 @@ test("server: match winner gets a Common crate, the look shows on the seat, open
     assert.equal(opened.opened.frags, 0);
     assert.deepEqual(opened.owned.filter((id) => !KEPT.has(id)).sort(), [...opened.opened.items].sort()); // a Season 1 account also keeps KEPT
   }
-  assert.equal((await h.ask({ type: "openCrate", pid: PID, tier: "common" }, "locker")).message, "no crate to open");
+  assert.equal((await h.ask({ type: "openCrate", pid: PID, tier: "rare" }, "locker")).message, "no crate to open");
   assert.equal((await h.ask({ type: "openCrate", pid: PID, tier: "constructor" }, "locker")).message, "no such crate");
   assert.equal((await h.ask({ type: "claimTier", pid: PID, tier: 1 }, "locker")).message, "not reached yet");
   const held = (await h.ask({ type: "locker", pid: PID }, "locker")).owned, missing = deckPieces("cms").find((id) => !held.includes(id));
@@ -251,7 +254,7 @@ test("server: three people at one table, only first gets a crate; everyone plays
   // The host holds all of Animals; a guest holds all of Places and plays with it.
   writeFileSync(lockerFile, [{ type: "open", id: pids[0], tier: "common", items: deckPieces("animals") }, { type: "open", id: pids[1], tier: "common", items: deckPieces("places") },
     { type: "look", id: pids[1], look: DEFAULT_LOOK, cards: deckCards("places"), bg: "patio" }].map((l) => JSON.stringify(l)).join("\n") + "\n");
-  const s = await boot({ resultsFile: tmp(), lockerFile });
+  const s = await boot({ resultsFile: tmp(), lockerFile, crateRandom: () => 0 }); // every drop rolls Common
   const cs = [];
   for (const [i, pid] of pids.entries()) {
     const c = await client(s);
@@ -276,7 +279,7 @@ test("server: three people at one table, only first gets a crate; everyone plays
   assert.ok(over.scores[order[0]] > over.scores[order[1]] && over.scores[order[1]] > over.scores[order[2]], `no ties: ${over.scores}`);
   assert.deepEqual(over.crates, [{ seat: order[0], tier: "common" }]);
   const lk = await cs[order[1]].ask({ type: "locker", pid: pids[order[1]] }, "locker");
-  assert.deepEqual(lk.crates, { common: 0, rare: 0, epic: 0, legendary: 0 });
+  assert.deepEqual(lk.crates, { common: 1, rare: 0, epic: 0, legendary: 0 }, "only the daily crate");
   for (const c of cs) c.close();
 });
 

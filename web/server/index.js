@@ -19,7 +19,7 @@ import { isEmote, isPhrase, isCustom, isText, NUTS, RENAMED } from "../client/em
 import { openGames } from "./games.js";
 import { ahead, openLeaderboard } from "./leaderboard.js";
 import { openLocker } from "./locker.js";
-import { KEEP_SEASON, XP, dayOf, seasonOf } from "../client/cosmetics.js";
+import { KEEP_SEASON, XP, dayOf, rollDrop, seasonOf } from "../client/cosmetics.js";
 import { makePusher } from "./push.js";
 import { unsafeName, maskText } from "./names.js";
 import { netAgentsFromManifest } from "./netBot.js";
@@ -612,21 +612,23 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     const lost = matchWinner === null ? [] : l.seats.flatMap((s, i) => (dq(s) ? [i] : []));
     if (lost.length) l.lastOver.lost = lost;
     if (matchWinner !== null) for (const s of l.seats) (s.dq = false), (s.awayFrom = 0); // the next match counts afresh
-    // Crates: first place gets a Common crate (avatar items, scenes, emotes, deck suits); ties share, for people with a
-    // pid, in a finished normal match. A disqualified seat gets none. lastOver.crates tells the table who got what.
+    // Crates: first place gets a crate of a rolled quality (cosmetics.js DROP_ODDS; ties each roll) holding avatar items,
+    // scenes, emotes or deck suits, for people with a pid, in a finished normal match. A disqualified seat gets none.
+    // lastOver.crates tells the table who got what.
     if (matchWinner !== null && !l.scenario && !l.tutorial) {
       const crates = l.seats.flatMap((s, i) => {
         if (s.kind !== "human" || !s.pid || lost.includes(i)) return [];
         const above = l.scores.filter((_, j) => ahead(l.scores, lost, j, i)).length;
         if (above > 0) return [];
-        const tier = "common";
+        const tier = rollDrop(crateRandom);
         locker.grant(s.pid, tier, now());
         return [{ seat: i, tier }];
       });
       if (crates.length) l.lastOver.crates = crates;
     }
     // Season-pass XP (cosmetics.js XP), for people with a pid at a normal table, bots included: every hand played,
-    // then at match end a placing bonus and, for first place, the day's first-win bonus. lastOver.xp tells the table.
+    // then at match end a placing bonus and, for first place, the day's first-win bonus. lastOver.xp tells the table;
+    // on a match end, matchXp is the whole match's XP (the popup shows it).
     if (!l.scenario && !l.tutorial) {
       const t = now(), season = seasonOf(t), day = dayOf(t);
       const xp = l.seats.flatMap((s, i) => {
@@ -638,7 +640,8 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
           if (place === 0 && !locker.firstWinDone(s.pid, day)) (got += XP.firstWin), (firstWin = day);
         }
         locker.addXp(s.pid, season, got, { firstWin, t });
-        return [{ seat: i, xp: got, ...(firstWin ? { firstWin: true } : {}) }];
+        const total = ((l.xpEarned ??= {})[s.pid] = (l.xpEarned[s.pid] ?? 0) + got); // a lobby plays one match
+        return [{ seat: i, xp: got, ...(matchWinner !== null ? { matchXp: total } : {}), ...(firstWin ? { firstWin: true } : {}) }];
       });
       if (xp.length) l.lastOver.xp = xp;
     }
@@ -1270,6 +1273,12 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
             locker.setLook(m.pid, m.look, m.cards, m.bg);
             // Tables this person sits at show the new look now.
             for (const l of lobbies.values()) if (!l.dead && l.seats.some((s) => s.kind === "human" && s.pid === m.pid)) sendLobby(l);
+          }
+          // The day's first locker ask (any page load does one) brings that day's daily crate, quality by DROP_ODDS.
+          if (m.type === "locker" && !locker.dailyDone(m.pid, dayOf(now()))) {
+            const daily = rollDrop(crateRandom);
+            locker.grant(m.pid, daily, now(), dayOf(now()));
+            return reply({ daily });
           }
           return reply();
         }

@@ -31,7 +31,7 @@ const PARTS = {
   face: [["none", "None", "free"], ["blush", "Blush", "free"],
     ["freckles", "Freckles", "common"], ["bandaid", "Band-aid", "common"], ["mustache", "Mustache", "rare"], ["beard", "Beard", "rare"], ["scar", "Scar", "rare"], ["paint", "War paint", "epic"]],
   hair: [["none", "None", "free"], ["short", "Short", "free"], ["part", "Side part", "free"],
-    ["long", "Long", "common"], ["buzz", "Buzz", "common"], ["bun", "Bun", "rare"], ["mohawk", "Mohawk", "rare"], ["afro", "Afro", "rare"], ["pigtails", "Pigtails", "rare"], ["spiky", "Spiky", "epic"], ["flame", "Flame", "legendary"]],
+    ["long", "Long", "free"], ["buzz", "Buzz", "common"], ["bun", "Bun", "rare"], ["mohawk", "Mohawk", "rare"], ["afro", "Afro", "rare"], ["pigtails", "Pigtails", "rare"], ["spiky", "Spiky", "epic"], ["flame", "Flame", "legendary"]],
   hairColor: [["black", "Black", "free"], ["brown", "Brown", "free"], ["blonde", "Blonde", "free"], ["ginger", "Ginger", "free"], ["grey", "Grey", "free"],
     ["pink", "Pink", "rare"], ["blue", "Blue", "rare"], ["green", "Green", "rare"], ["violet", "Violet", "epic"]],
   outfit: [["plain", "Plain", "free"], ["redtee", "Red tee", "free"], ["bluetee", "Blue tee", "free"], ["hoodie", "Hoodie", "free"],
@@ -43,10 +43,10 @@ const PARTS = {
 };
 
 // Premade skins: [key, name, rarity, hat?]. hat false: it already wears one, so the hat slot is off.
-const BASES = [["plain", "Default", "free", true], ["custom", "Your own", "free", true],
+const BASES = [["plain", "Default", "free", true], ["plainlong", "Default (long hair)", "free", true], ["custom", "Your own", "free", true],
   ["frog", "Frog", "rare", true], ["cat", "Cat", "rare", true], ["duck", "Duck", "rare", true], ["ghost", "Ghost", "rare", true], ["doctor", "Doctor", "rare", true],
-  ["zombie", "Zombie", "epic", true], ["skeleton", "Skeleton", "epic", true], ["alien", "Alien", "epic", true], ["shark", "Shark", "epic", true], ["cowboy", "Cowboy", "epic", false], ["wizard", "Wizard", "epic", false],
-  ["vampire", "Vampire", "legendary", true], ["robot", "Robot", "legendary", true]];
+  ["zombie", "Zombie", "epic", true], ["skeleton", "Skeleton", "epic", true], ["alien", "Alien", "epic", true], ["shark", "Shark", "epic", true], ["cowboy", "Cowboy", "epic", false], ["wizard", "Wizard", "epic", false], ["princess", "Princess", "epic", false], ["witch", "Witch", "epic", false],
+  ["vampire", "Vampire", "legendary", true], ["robot", "Robot", "legendary", true], ["athena", "Athena", "legendary", false]];
 
 // Decks. Each themes the face cards (J Q K A 2) of all four suits; you unlock it a suit at a time.
 // { key, name, blurb, suits?, cards? }: suits names the deck's take on ♠ ♣ ♦ ♥ (default: the suit names);
@@ -160,16 +160,18 @@ export const cleanBg = (bg, owned = new Set()) => (typeof bg === "string" && ITE
 // Whether a look shows a hat: not on a premade skin that already wears one.
 export const hatAllowed = (look) => ITEMS.get(`base:${look.base}`)?.hat !== false;
 // ---- crates ----
-// Crates come in four qualities and hold avatar items (parts, skins), scenes, picture emotes and deck suits: winning
-// a match gives a Common crate, better ones come from the season pass. Opening one picks a rarity by the odds
-// (percent, shown to players as is), then an item of it: a deck suit can come again (a repeat gives fragments),
-// anything else only if you don't have it.
+// Crates come in four qualities and hold avatar items (parts, skins), scenes, picture emotes and deck suits. Winning
+// a match, and the first Locker visit each day, give a crate of a quality rolled by DROP_ODDS; the season pass gives
+// more. Opening one picks a rarity by the crate's odds (percent, shown to players as is), then an item of it: a deck
+// suit can come again (a repeat gives fragments), anything else only if you don't have it.
 export const CRATES = {
   common: { name: "Common crate", odds: { common: 70, rare: 24, epic: 5, legendary: 1 } },
   rare: { name: "Rare crate", odds: { common: 40, rare: 42, epic: 15, legendary: 3 } },
   epic: { name: "Epic crate", odds: { common: 15, rare: 45, epic: 32, legendary: 8 } },
   legendary: { name: "Legendary crate", odds: { common: 0, rare: 30, epic: 45, legendary: 25 } },
 };
+// An earned crate's quality (match win, daily crate), in percent.
+export const DROP_ODDS = { common: 80, rare: 15, epic: 4, legendary: 1 };
 // Crate tiers from before the four qualities (PR 6), and the card pack of a build that never shipped: replayed as
 // Common crates.
 export const OLD_TIERS = { win: "common", second: "common", pack: "common" };
@@ -189,6 +191,7 @@ const pickRarity = (odds, rand) => {
   for (const r of RARITIES) { if (x < odds[r]) return r; x -= odds[r]; }
   return "common";
 };
+export const rollDrop = (rand = Math.random) => pickRarity(DROP_ODDS, rand);
 // Open one crate: a list of item ids, one long (a list so a bigger crate could hold more). A rarity with nothing left
 // for you moves to the next one down, then up; with suits in every rarity, there is always something.
 export function rollCrate(tier, owned, rand = Math.random) {
@@ -236,7 +239,7 @@ export const PASSES = {
   "2026-12": { name: "December", tiers: [
     { crate: "common" }, { item: "hat:party" }, { item: "mouth:smirk" }, { crate: "rare" }, { item: "base:ghost" },
     { item: "outfit:hawaiian" }, { crate: "common" }, { item: "hat:tophat" }, { crate: "rare" }, { item: "base:alien" },
-    { item: "eyes:hearts" }, { crate: "epic" }, { item: "glasses:monocle" }, { crate: "rare" }, { item: "hat:frostcrown" },
+    { item: "eyes:hearts" }, { crate: "epic" }, { item: "glasses:monocle" }, { crate: "legendary" }, { item: "hat:frostcrown" },
   ] },
 };
 const PLAIN_TRACK = Array.from({ length: 30 }, (_, i) => ({ crate: (i + 1) % 10 === 0 ? "epic" : (i + 1) % 3 === 0 ? "rare" : "common" }));

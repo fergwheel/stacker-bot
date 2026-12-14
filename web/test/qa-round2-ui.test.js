@@ -171,16 +171,14 @@ test("keepReview: same key keeps the mounted node (no re-ask), a new key remount
   assert.equal(mounts, 2);
 });
 
-// ---- review inline (>=1100) vs popup (phone) ----
-test("css: popup rules hide the site header only below 1100px; >=1100 review is static, no bar, not fixed", () => {
-  assert.match(mobile, /@media \(max-width: 1099px\) \{ body:has\(\.rvscreen\) header\.top, #screen:has\(\.rvscreen\) > \.topmeta \{ display: none; \} \}/);
+// ---- review: its own screen at every width (the laptop uses the width) ----
+test("css: the review screen is fixed and hides the site header at every width; >=1100 only widens it", () => {
+  assert.match(mobile, /\nbody:has\(\.rvscreen\) header\.top, #screen:has\(\.rvscreen\) > \.topmeta \{ display: none; \}/);
   const m = mobile.match(/@media \(min-width: 1100px\) \{(.*?)\n\}/s);
   assert.ok(m);
-  assert.match(m[1], /\.rvscreen \{ position: static;/);
-  assert.match(m[1], /\.rvbar \{ display: none; \}/);
-  assert.match(m[1], /body:has\(\.rvscreen\) \{ overflow: visible; \}/);
-  assert.match(m[1], /animation: none/);
-  assert.match(mobile, /\.rvscreen \{ position: fixed; inset: 0;/, "phone popup rule kept");
+  assert.doesNotMatch(m[1], /position: static|\.rvbar \{ display: none|overflow: visible|animation: none/);
+  assert.match(m[1], /\.rvbody #review \{ max-width: 110rem; \}/);
+  assert.match(mobile, /\.rvscreen \{ position: fixed; inset: 0;/, "popup rule kept");
 });
 
 test("css: profile main panel stretches stats and puts nav buttons on the bottom row (>=861px only)", () => {
@@ -191,17 +189,7 @@ test("css: profile main panel stretches stats and puts nav buttons on the bottom
   assert.doesNotMatch(m, /height: calc\(100svh - 110px\); \}/, "fixed height removed (max-height instead)");
 });
 
-// FINDING (browser-confirmed at 1440x900): at >=1100px the review is inline and the .rvbar is hidden, but the hand-over
-// panel keeps the HTML `inert` attribute while reviewing, so its "Review hand" (toggle) and "Ready" buttons cannot be
-// clicked (Escape is the only way back). CSS cannot undo `inert`; the client must drop it on wide screens.
-test("hand over while reviewing: the panel is inert only when the review is a popup (narrow screens)", () => {
-  const saved = globalThis.matchMedia;
-  try {
-    globalThis.matchMedia = () => ({ matches: true });
-    assert.doesNotMatch(handOver({ reviewing: true }), /<section class="panel" inert>/);
-    globalThis.matchMedia = () => ({ matches: false });
-    assert.match(handOver({ reviewing: true }), /<section class="panel" inert>/);
-  } finally {
-    globalThis.matchMedia = saved;
-  }
+// catches: the summary under the review screen staying clickable at some width (the review covers it everywhere now).
+test("hand over while reviewing: the panel is inert at every width", () => {
+  assert.match(handOver({ reviewing: true }), /<section class="panel" inert>/);
 });

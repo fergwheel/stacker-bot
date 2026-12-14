@@ -124,6 +124,10 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 
 @media (max-width: 560px) {
   .lkhead { gap: 12px; } .lkstage { width: 96px; height: 96px; } .lkbig { width: 82px; height: 82px; }
+  /* the three header buttons get the panel's full width, under the avatar and title, so Home stays on screen */
+  .lkhead { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 0; }
+  .lkmeta { display: contents; } .lkmeta > * { grid-column: 2; } .lkstage { grid-row: 1 / span 2; }
+  .lkmeta .actions { grid-column: 1 / -1; }
   .lktabs { margin: 0 -14px 12px; } .lktabs button { font-size: .9rem; }
   .lkgrid { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
   .lkranks { gap: 5px; } .lkrank { padding: 6px 2px 5px; } .lkrank .lkname { font-size: .66rem; }

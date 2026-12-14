@@ -55,24 +55,9 @@ for (const [n, d, want] of [[6, 2, [3, 2, 1]], [5, 2, [3, 2, 1]], [5, 1, [2, 1]]
 const lobby = (numDecks) => ({ code: "ABCD", target: 50, numDecks, seats: ["A", "B", "C", "D", "E", "F"].map((name) => ({ kind: "human", name })), ready: [], readyNeeded: 1, scores: [0, 0, 0, 0, 0, 0] });
 const text = (html) => html.replace(/<[^>]+>/g, "");
 
-test("hand-over text: 2 decks names three finishers +3/+2/+1 and 'three'; 1 deck names two and 'two'", () => {
-  const over2 = { record: { numDecks: 2 }, points: [0, 3, 0, 1, 2, 0], scores: [0, 3, 0, 1, 2, 0], matchWinner: null };
-  const t2 = text(handOverHtml({ lobby: lobby(2), over: over2, seat: 0 }));
-  assert.match(t2, /B went out first \(\+3\), E second \(\+2\), D third \(\+1\)\. Everyone else scores 0\. The hand ends as soon as three players are out\./);
-  const over1 = { record: { numDecks: 1 }, points: [0, 2, 0, 1, 0, 0], scores: [0, 2, 0, 1, 0, 0], matchWinner: null };
-  const t1 = text(handOverHtml({ lobby: lobby(1), over: over1, seat: 1 }));
-  assert.match(t1, /You went out first \(\+2\), D second \(\+1\)\. Everyone else scores 0\. The hand ends as soon as two players are out\./);
-  assert.doesNotMatch(t1, /third|\+3/);
-});
-
-test("hand-over text: record.numDecks wins over lobby.numDecks; missing both falls back to the 2-1 text; match over hides it", () => {
-  const over = { record: { numDecks: 2 }, points: [3, 2, 1, 0], scores: [3, 2, 1, 0], matchWinner: null };
-  const lb = { ...lobby(1), seats: lobby(1).seats.slice(0, 4) };
-  assert.match(text(handOverHtml({ lobby: lb, over, seat: 0 })), /\(\+3\).*\(\+2\).*\(\+1\).*three players/);
-  const none = { record: {}, points: [2, 1, 0, 0], scores: [2, 1, 0, 0], matchWinner: null };
-  const lb2 = { ...lb }; delete lb2.numDecks;
-  assert.match(text(handOverHtml({ lobby: lb2, over: none, seat: 0 })), /\(\+2\).*\(\+1\).*two players/);
-  assert.doesNotMatch(text(handOverHtml({ lobby: lb, over: { ...over, matchWinner: 0 }, seat: 0 })), /went out first/);
+test("hand-over text: no scoring sentence (cut to fit a phone screen)", () => {
+  const over = { record: { numDecks: 2 }, points: [0, 3, 0, 1, 2, 0], scores: [0, 3, 0, 1, 2, 0], matchWinner: null };
+  assert.doesNotMatch(text(handOverHtml({ lobby: lobby(2), over, seat: 0 })), /went out first|hand ends as soon/);
 });
 
 test("learn tab: mentions 3-2-1 / +3 +2 +1 and the deck-colour border", () => {

@@ -29,14 +29,12 @@ test("rated stamp wins over casual; +0 still stamps; negative shows its sign", (
   assert.match(rated(0, 1000), /elostamp "[^>]*><b>[+±]?0<\/b>/);
 });
 
-// catches: the filler lines surviving on a match end, or the hand-end sentence losing its explainer / one-point case.
-test("filler lines: gone at match end, present at hand end (with and without a second place)", () => {
+// catches: the filler lines surviving on a match or hand end (the scoring sentence was cut to fit a phone screen).
+test("filler lines: gone at match end and at hand end", () => {
   const m = handOverHtml({ lobby: lobby({ rated: false }), over: won, seat: 0, handScores: [60] });
   assert.doesNotMatch(m, /First to|Good game|went out first|hand ends as soon|scoring/);
   const hand = (points) => handOverHtml({ lobby: lobby(), over: { ...won, matchWinner: null, points, scores: [3, 2, 0, 0] }, seat: 3 });
-  assert.match(hand([2, 1, 0, 0]), /p0 went out first \(\+2\), p1 second \(\+1\)\. Everyone else scores 0\. The hand ends as soon as two players are out\./);
-  assert.match(hand([2, 0, 0, 0]), /went out first \(\+2\)\. Everyone else/);
-  assert.doesNotMatch(hand([2, 0, 0, 0]), /second \(\+1\)/);
+  assert.doesNotMatch(hand([2, 1, 0, 0]), /went out first|hand ends as soon|scoring/);
   assert.match(hand([2, 1, 0, 0]), /Nobody has reached 6 yet\./);
   // tied at the top keeps its hint on a hand end
   const tied = handOverHtml({ lobby: lobby(), over: { ...won, matchWinner: null, points: [2, 1, 0, 0], scores: [6, 6, 0, 0] }, seat: 3 });
