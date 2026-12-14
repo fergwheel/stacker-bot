@@ -253,9 +253,12 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 
 .pvplus { font: 900 1.4rem var(--display); color: var(--amber); padding-left: 8px; }
 
-/* After a match: the crate you earned, linking to the Locker. */
-.cratenote { border: 0; font: inherit; cursor: pointer; text-align: left; position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 55; transform: translateX(-50%); display: flex; gap: 10px; align-items: center;
-  padding: 8px 16px 8px 8px; border-radius: 10px; background: var(--panel); box-shadow: 0 0 0 2px var(--amber), 0 12px 30px rgba(0, 0, 0, .5); color: var(--ink); text-decoration: none;
+/* After a match, or your first visit of the day: the crate you earned, linking to the Locker. Over the home panel,
+   the tab bar and the sheets (but under the tutorial and the name gate); centred by translate, since its pop-in
+   animation owns transform. */
+.cratenote { border: 0; font: inherit; cursor: pointer; text-align: left; position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 90; translate: -50% 0; display: flex; gap: 10px; align-items: center;
+  width: max-content; max-width: calc(100vw - 24px);
+  padding: 8px 16px 8px 8px; border-radius: 10px; background: linear-gradient(var(--panel), var(--panel)), var(--bg); box-shadow: 0 0 0 2px var(--amber), 0 12px 30px rgba(0, 0, 0, .5); color: var(--ink); text-decoration: none;
   animation: cvpop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
 .cratenote[hidden] { display: none; }
 .cratenote .lkbox { width: 48px; }
