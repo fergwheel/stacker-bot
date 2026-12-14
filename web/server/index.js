@@ -493,6 +493,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     l.ready.clear();
     l.thinking = null;
     l.lastOver = null;
+    l.playedAt = Date.now(); // a staged table's cards count as just played: a forced first seat waits one hold
     // Someone already gone at the deal (dropped in the lobby) starts counting away now.
     for (const s of l.seats) if (s.kind === "human" && !s.ws && !s.awayFrom) s.awayFrom = Date.now();
     l.game = {
@@ -542,6 +543,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     g.history.push(entry);
     g.record.history.push(entry);
     l.turnAt = now();
+    if (action !== PASS) l.playedAt = Date.now(); // forced passes hold off until this play has been seen (drive)
     // Banter bookkeeping: this trick's moves, each person's passes in a row, each bot's tricks won in a row.
     l.trick.push({ seat, action });
     l.seats[seat].passRun = action === PASS ? (l.seats[seat].passRun ?? 0) + 1 : 0;
@@ -651,13 +653,15 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         const g = l.game;
         const seat = g.state.turn;
         // Card count alone rules out a beat: pass now, bot or person, auto-pass on or off (no tell, no wait).
-        // The play that forced it lands first (1.5 beats covers the bomb effect), then the whole chain passes at once.
+        // The play that forced it stays on the table 1.5 beats from when it landed (covers the bomb effect), however
+        // fast the passes before this one came (a premove or auto-pass), then the rest of the chain passes at once.
         // Likewise a seat with no bomb under the 2♥ (after a bomb holder passed on it): its only action is PASS.
         const stuckUnderTop = g.state.table !== null && isTopSingle(g.state.table.pattern) && legalActions(g.state).length === 1;
         if (stuckUnderTop || mustPass(g.state.hands[seat].length, g.state.table, g.state.numDecks)) {
           const n = g.history.length;
-          if (g.history[n - 1]?.action !== PASS) { // a staged table can start with no history
-            await sleep(1.5 * botDelayMs);
+          const wait = l.playedAt + 1.5 * botDelayMs - Date.now();
+          if (wait > 0) {
+            await sleep(wait);
             if (l.game !== g || g.history.length !== n) continue; // the person passed themselves meanwhile
           }
           play(l, PASS);

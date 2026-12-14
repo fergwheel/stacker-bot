@@ -405,6 +405,9 @@ const net = createNet({
         if (prev && m.history.length === prev.history.length + 1 && last.action !== "pass") {
           S.pile = [...(prev.table ? S.pile : []), { seat: last.seat, cards: last.action, fx: fx(last.action, null) }].slice(-6);
           S.landAt = performance.now(); S.holdUntil = S.landAt + HOLD_MS; setTimeout(render, HOLD_MS + 20);
+        } else if (prev?.table && m.history.length > prev.history.length) {
+          // The round ended on passes: the winning play stays HOLD_MS, so you see who took it before the lead.
+          S.holdUntil = performance.now() + HOLD_MS; setTimeout(render, HOLD_MS + 20);
         } else if (!(performance.now() < S.holdUntil)) S.pile = [];
       } else {
         if (!prev?.table) (S.pile = []), (S.trick = []), (S.holdUntil = 0); // a new trick: drop a held one
