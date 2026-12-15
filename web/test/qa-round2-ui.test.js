@@ -185,7 +185,7 @@ test("css: profile main panel stretches stats and puts nav buttons on the bottom
   const m = extras.match(/@media \(min-width: 861px\) \{\n  \.narrow\.profilepage.*?\n\}/s)[0];
   assert.match(m, /\.profilepage > \.pmain \{ display: flex; flex-direction: column; \}/);
   assert.match(m, /\.pgrid \{ flex: 1;/);
-  assert.match(m, /\.pmain > \.actions \{ display: grid; grid-template-columns: repeat\(4, 1fr\)/);
+  assert.match(m, /\.pmain > \.actions \{ display: grid; grid-template-columns: repeat\(3, 1fr\)/);
   assert.doesNotMatch(m, /height: calc\(100svh - 110px\); \}/, "fixed height removed (max-height instead)");
 });
 

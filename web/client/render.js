@@ -396,10 +396,10 @@ export function profileHtml(p, pid, codeErr = "", saved = null, look = null) {
     : `<div class="pcol"><p class="pname">${esc(p.name ?? "") || "You"}${p.bot ? ` <span class="tag">bot</span>` : ""}</p>${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}${statsHtml(p, you)}</div>
 <div class="pcol">${p.recent.length ? `<h3 class="kick">Last ${p.recent.length === 1 ? "match" : `${p.recent.length} matches`}</h3><ol class="recent">${p.recent.map(recentLi).join("")}</ol>` : `<p class="aside">No finished matches yet.</p>`}</div>`;
   const nav = you
-    ? `<a class="btn ghost" href="#">Home</a><a class="btn" href="#locker">Locker</a><a class="btn ghost" href="#games">Past games</a><a class="btn ghost" href="#leaderboard">Leaderboard</a>`
-    : `<a class="btn ghost" href="#">Home</a>${p?.locker ? `<a class="btn" href="#locker=${encodeURIComponent(p.name ?? p.ask)}">Locker</a>` : ""}<a class="btn ghost" href="#leaderboard">Leaderboard</a><a class="btn ghost" href="#profile">You</a>`;
+    ? `<a class="btn ghost" href="#">Home</a><a class="btn ghost" href="#games">Past games</a><a class="btn ghost" href="#leaderboard">Leaderboard</a>`
+    : `<a class="btn ghost" href="#">Home</a><a class="btn ghost" href="#leaderboard">Leaderboard</a><a class="btn ghost" href="#profile">You</a>`;
   // Laptop: the page spans the screen, the main panel splits stats | matches, your settings sit in a side column (extras.css).
-  const panel = `<div class="narrow profilepage${you ? " you" : ""}"><section class="panel pmain"><h2>${you ? `${badge(look)}Profile` : p?.locker ? `${badge(p.locker.look, "", p.name ?? p.ask)}Player` : "Player"}</h2><div class="pgrid">${body}</div><div class="actions start">${nav}</div></section>`;
+  const panel = `<div class="narrow profilepage${you ? " you" : ""}"><section class="panel pmain"><h2 class="phead">${you ? `${badge(look)}Profile<a class="btn plocker" href="#locker">Locker</a>` : p?.locker ? `${badge(p.locker.look, "", p.name ?? p.ask)}Player<a class="btn plocker" href="#locker=${encodeURIComponent(p.name ?? p.ask)}">Locker</a>` : "Player"}</h2><div class="pgrid">${body}</div><div class="actions start">${nav}</div></section>`;
   if (!you) return panel + `</div>`;
   const ok = (what) => (saved === what ? ` <span class="aside">Saved</span>` : "");
   const edit = `

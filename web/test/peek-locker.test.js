@@ -65,6 +65,6 @@ test("Player page: their avatar and a Locker button open #locker=NAME; no locker
   const base = { name: "Ada", ask: "Ada", rating: null, rated: { matches: 0, wins: 0 }, recent: [], picks: { moves: 0, best: 0 }, value: null, medals: [] };
   const h = profileHtml({ ...base, locker: { owned: [], look: { base: "custom" }, cards: {}, bomb: "normal", picked: true } }, null);
   assert.match(h, /class="pbadge" href="#locker=Ada"/);
-  assert.match(h, /class="btn" href="#locker=Ada">Locker/);
+  assert.match(h, /class="btn plocker" href="#locker=Ada">Locker/);
   assert.doesNotMatch(profileHtml({ ...base, locker: null }, null), /#locker/);
 });
