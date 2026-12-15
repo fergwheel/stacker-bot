@@ -21,7 +21,7 @@ test("the diagonal: drawn on most cards, gone where the art covers it, over the 
   assert.equal(diag("cms", 10, 0).length, 1); // Lifeguard: the line runs behind the ring
   assert.equal(diag("animals", 12, 2).length, 0); // Whale: the sea covers it
   assert.equal(diag("places", 9, 1).length, 0); // Nile: the river covers it
-  const jav = fullFace("cms", 12, 2);
+  const jav = fullFace("cms", 12, 1);
   assert.ok(jav.indexOf('class="dg"') > jav.indexOf("fx2-full"), "the Javelin's ground is drawn over the art");
   let kept = 0;
   for (const t of THEMES) for (let s = 0; s < 4; s++) for (let r = 8; r <= 12; r++) kept += diag(t.key, r, s).length;
