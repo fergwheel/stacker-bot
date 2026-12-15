@@ -790,6 +790,10 @@ export const updateHtml = (app) => `<section class="panel" role="alertdialog" ar
 <p>${app ? "This version of the app is too old for the tables. Get the new one from the App Store, then open Stacker again." : "Reload it to get the new version and keep playing."}</p>
 <div class="actions start">${app ? `<a class="btn" href="${APP_STORE}">Update</a>` : btn("reload", "Reload")}</div></section>`;
 // This season's leaderboard name, picked once before the first table. err: why the last try was refused.
+// The App Store has a newer app than this one: a popup, not a block (Later closes it).
+export const storeUpdateHtml = (version) => `<section class="panel" role="dialog" aria-label="Update available"><h2>Stacker ${esc(version)} is out</h2>
+<p>A new version of the app is on the App Store.</p>
+<div class="actions start"><a class="btn" href="${APP_STORE}" data-act="gateBack">Update</a>${btn("gateBack", "Later", { cls: "ghost" })}</div></section>`;
 export const seasonNameHtml = ({ season, seasonEnds, name = "", err = "", pending = false }) => `<section class="panel" role="dialog" aria-label="Pick your name"><h2>Pick your name for ${season ? `Season ${sn(season)}` : "this season"}</h2>
 <p>This is your name on the leaderboard. It is <b>locked until the season ends</b>${seasonEnds ? ` (${day(seasonEnds)})` : ""}, so pick one you like.</p>
 <label class="field" for="sname"><span>Leaderboard name</span></label><input id="sname" maxlength="24" autocomplete="nickname" value="${esc(name)}"${err ? ' aria-invalid="true"' : ""}>

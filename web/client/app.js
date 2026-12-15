@@ -11,8 +11,8 @@ import { crateNote, lockerHtml, peekHtml, showGift, lockerLook, lockerOpen, myBg
 import { BACKGROUNDS } from "./cosmetics.js";
 import { onCrateSpin, onCrateWatch, watchInit } from "./cratewatch.js";
 import { CUSTOM, DEFAULT_EMOJI, emoteMs, isCustom, isEmote, isPhrase, isSaid, isText, parseFavs, PHRASES, serializeFavs, toggleFav } from "./emote.js";
-import { clearSession, createNet, inApp, isLive, loadSession, saveSession, serverOrigin, unlive } from "./net.js";
-import { CAMS, GUIDES, TABS, esc, invitesHtml, isRankedSetup, boardHtml, gamesHtml, handOverHtml, homeHtml, profileHtml, howtoHtml, joinHtml, keepReview, lobbyHtml, seatBanner, seasonNameHtml, tableHtml, updateHtml } from "./render.js";
+import { clearSession, createNet, inApp, isLive, loadSession, newerVersion, saveSession, serverOrigin, unlive } from "./net.js";
+import { CAMS, GUIDES, TABS, esc, invitesHtml, isRankedSetup, boardHtml, gamesHtml, handOverHtml, homeHtml, profileHtml, howtoHtml, joinHtml, keepReview, lobbyHtml, seatBanner, seasonNameHtml, storeUpdateHtml, tableHtml, updateHtml } from "./render.js";
 
 document.head.insertAdjacentHTML("beforeend", `<style>${CARD_CSS}</style>`);
 
@@ -261,7 +261,7 @@ const gateEl = $("gate");
 let gateShown = "";
 function drawGate() {
   const g = S.gate;
-  const html = !g ? "" : g.kind === "update" ? updateHtml(inApp()) : seasonNameHtml({ season: S.profile?.season, seasonEnds: S.profile?.seasonEnds, name: g.name, err: g.err, pending: g.pending });
+  const html = !g ? "" : g.kind === "update" ? updateHtml(inApp()) : g.kind === "store" ? storeUpdateHtml(g.version) : seasonNameHtml({ season: S.profile?.season, seasonEnds: S.profile?.seasonEnds, name: g.name, err: g.err, pending: g.pending });
   if (html === gateShown) return;
   const typed = $("sname")?.value;
   gateShown = html; gateEl.hidden = !g; gateEl.innerHTML = html;
@@ -1449,3 +1449,8 @@ render();
 // the end of this module is that start.
 // The iOS app: html.ios lets CSS lay out for the phone app (e.g. the emote button by your seat).
 if (window.Capacitor?.isNativePlatform?.()) document.documentElement.classList.add("ios"), window.Capacitor.Plugins?.CapacitorUpdater?.notifyAppReady?.();
+// iOS app: a newer shell on the App Store gets a popup on launch (over-the-air updates cannot change the shell).
+if (window.Capacitor?.isNativePlatform?.()) Promise.all([
+  window.Capacitor.Plugins?.CapacitorUpdater?.getBuiltinVersion?.().then((r) => r?.version),
+  fetch("https://itunes.apple.com/lookup?bundleId=org.stackerbot.app&country=us").then((r) => r.json()).then((d) => d.results?.[0]?.version),
+]).then(([mine, store]) => { if (mine && store && newerVersion(store, mine) && !S.gate) { S.gate = { kind: "store", version: store }; render(); } }).catch(() => {});

@@ -6,6 +6,10 @@
 // (capacitor://localhost), so they talk to the live site. app/sync.sh rewrites SITE for a dev build.
 const SITE = "https://stackerbot.org";
 export const inApp = (loc = location) => !/^https?:$/.test(loc.protocol);
+// "1.10" is newer than "1.9": compares dotted numbers part by part.
+export const newerVersion = (a, b) => { const x = `${a}`.split(".").map(Number), y = `${b}`.split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false; };
 export const serverOrigin = (loc = location) => (inApp(loc) ? SITE : loc.origin);
 // Sent as /ws?v=N. Bump when an older client would break against the new server (a changed message, a
 // rules change). The server's MIN_CLIENT_VERSION follows once the new app is live (README, "Releasing the app").

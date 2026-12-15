@@ -134,7 +134,7 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 }
 
 /* Crate opening: a reel of tiles slows to a stop under the centre line. */
-.crateview { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(10, 10, 14, .88); }
+.crateview { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: rgba(10, 10, 14, .88); }
 .crateview[hidden] { display: none; }
 .cvbox { width: min(760px, 100%); min-width: 0; padding: 18px; text-align: center; background: linear-gradient(var(--panel), var(--panel)), var(--bg); border-top: 3px solid var(--amber); border-radius: 4px 4px 10px 10px; }
 .cvreel { position: relative; height: 148px; margin: 12px -6px; overflow: hidden; border-radius: 6px; background: rgba(0, 0, 0, .35);
@@ -173,8 +173,8 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 .ppcrest svg, .ppart svg, .pcart svg, .ppfart svg { display: block; width: 100%; height: 100%; }
 .pcart .card, .ppfart .card { --cw: 46px; margin: auto; }
 /* Season pass popup: header with a segmented XP bar, tiers hung on a chain, footer with the next exclusive. */
-.crateview:has(.pvbox) { padding: 8px; }
-.cvbox.pvbox { width: min(560px, 100%); height: min(94dvh, 920px); display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; border: 0; border-radius: 16px;
+.crateview:has(.pvbox) { padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); } /* clear the notch: the app draws edge to edge */
+.cvbox.pvbox { width: min(560px, 100%); height: min(94dvh, 920px, calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; border: 0; border-radius: 16px;
   background: #17161d; box-shadow: 0 20px 60px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(255, 255, 255, .08); }
 .pphead { padding: 14px 16px 10px; background: linear-gradient(180deg, #3a2a1c, #221b18); border-bottom: 2px solid color-mix(in srgb, var(--amber) 60%, #000); }
 .pptitle { display: flex; align-items: center; gap: 10px; }
