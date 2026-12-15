@@ -82,9 +82,11 @@ const REPORTS_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_D
 const SEASON = 2;
 // A one-time gift: every player code gets these crates on its next locker ask, once (PROTOCOL.md, "Locker"). Only the
 // live server hands it out (startServer's gift option). ponytail: one hard-coded gift; a new key for the next one.
-// A keepsake: items given outright to the one player code holding a season name, shown as a chest that opens to them
-// (PROTOCOL.md, "Locker"). Once ever, to the first pid named that; never listed or dropped for anyone else.
-const KEEPSAKE = { key: "w-bug", name: "w", items: ["base:bug"], tier: "legendary", title: "A chest for you", message: "a bug for my bug 😘" };
+// Keepsakes: items given outright to the one player code holding a season name, shown as a chest that opens to them
+// (PROTOCOL.md, "Locker"). Each once ever, to the first pid named that. A PERSONAL item (cosmetics.js) is never listed
+// or dropped for anyone else; a crate item (milk) is just given early.
+const KEEPSAKES = [{ key: "w-bug", name: "w", items: ["base:bug"], tier: "legendary", title: "A chest for you", message: "a bug for my bug 😘" },
+  { key: "burgerboy-milk", name: "burgerboy", items: ["bomb:milk"], tier: "legendary", title: "A gift for you", message: "milk on them" }];
 const GIFT = { key: "xmas-s1", crates: ["common", "rare", "epic"], title: "Season 1 early Christmas gift", message: "Grateful for those who stack." };
 
 const wire = (action) => (action === PASS ? PASS : action.cards);
@@ -1331,8 +1333,10 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
             for (const tier of gift.crates) locker.grant(m.pid, tier, now(), null, gift.key);
             extra.gift = { title: gift.title, message: gift.message, crates: gift.crates };
           }
-          if (m.type === "locker" && keepsake && board.nameOf(m.pid)?.trim().toLowerCase() === keepsake.name && locker.keepsake(m.pid, keepsake.key, keepsake.items, now()))
-            extra.chest = { title: keepsake.title, message: keepsake.message, tier: keepsake.tier, items: keepsake.items };
+          // keepsake: one or a list; a reply carries at most one chest, the next comes on the next ask.
+          const named = m.type === "locker" && board.nameOf(m.pid)?.trim().toLowerCase();
+          for (const k of [keepsake ?? []].flat())
+            if (named && !extra.chest && k.name === named && locker.keepsake(m.pid, k.key, k.items, now())) extra.chest = { title: k.title, message: k.message, tier: k.tier, items: k.items };
           return reply(extra);
         }
         // Profile edits: your season name (once a season) and your personal table code. Both answer with the fresh profile.
@@ -1427,6 +1431,6 @@ if (entry === fileURLToPath(import.meta.url) || entry === path.dirname(fileURLTo
   // The live site offers only the served nets; the scripted bots (engine/agents.js) stay for tests.
   const models = readModels();
   const agents = netAgentsFromManifest(models, path.resolve(WEB, ".."));
-  const { port } = await startServer({ port: Number(process.env.PORT) || 8080, agents, models, gift: GIFT, keepsake: KEEPSAKE });
+  const { port } = await startServer({ port: Number(process.env.PORT) || 8080, agents, models, gift: GIFT, keepsake: KEEPSAKES });
   console.log(`Big Two server listening on http://localhost:${port}`);
 }

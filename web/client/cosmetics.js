@@ -124,7 +124,7 @@ export const KEPT = new Set(["bg:notebook", "bg:beach", "bg:alpine", "bg:rooftop
 // Season-pass items: only from that season's pass, never from a crate. id → season ("YYYY-MM").
 export const EXCLUSIVE = { "hat:frostcrown": "2026-12" };
 
-// Given to one person, never dropped or listed for anyone else (server/index.js KEEPSAKE hands it out).
+// Given to one person, never dropped or listed for anyone else (server/index.js KEEPSAKES hands it out).
 export const PERSONAL = new Set(["base:bug"]);
 
 // id → { id, kind: "part" | "base" | "deck" | "bg" | "emote" | "bomb", slot?, key, name, rarity, exclusive? }; a deck piece also

@@ -54,3 +54,17 @@ test("keepsake: the bug is never crate loot", () => {
   assert.equal(LOOT.some((it) => it.id === "base:bug"), false);
   for (let i = 0; i < 200; i++) assert.notDeepEqual(rollCrate("legendary", new Set(), () => i / 200), ["base:bug"]);
 });
+
+test("keepsake: a list; burgerboy gets the milk bomb as a 'milk on them' chest, once", async () => {
+  const MILK = { key: "test-milk", name: "burgerboy", items: ["bomb:milk"], tier: "legendary", title: "A gift for you", message: "milk on them" };
+  const s = await startServer({ botDelayMs: 0, models: [], gamesFile: null, resultsFile: null, lockerFile: path.join(mkdtempSync(path.join(tmpdir(), "keep-")), "l.jsonl"), keepsake: [KEEP, MILK] });
+  servers.push(s);
+  const B = "keep-pid-b001";
+  await ask(s, { type: "rename", pid: B, name: "BurgerBoy" }, "profile");
+  const b = await ask(s, { type: "locker", pid: B });
+  assert.deepEqual(b.chest, { title: "A gift for you", message: "milk on them", tier: "legendary", items: ["bomb:milk"] });
+  assert.ok(b.owned.includes("bomb:milk"));
+  assert.equal("chest" in (await ask(s, { type: "locker", pid: B })), false, "only once");
+  await ask(s, { type: "setLook", pid: B, bomb: "milk" });
+  assert.equal((await ask(s, { type: "locker", pid: B })).bomb, "milk", "he can use it");
+});
