@@ -7,7 +7,7 @@ import { SCRIPTS, TIPS, TOUR } from "./tutorial.js";
 import { onTipAct, showTip } from "./coach.js";
 import { CARD_CSS, cardSvg } from "./cards-svg.js";
 import { BOMB_FX, bombFx } from "./bombfx.js";
-import { crateNote, lockerHtml, showGift, lockerLook, lockerOpen, myBg, onLocker, onLockerClick, ownedBgs, ownsEmote, passCard, setBg, xpNote } from "./locker.js";
+import { crateNote, lockerHtml, peekHtml, showGift, lockerLook, lockerOpen, myBg, onLocker, onLockerClick, ownedBgs, ownsEmote, passCard, setBg, xpNote } from "./locker.js";
 import { BACKGROUNDS } from "./cosmetics.js";
 import { onCrateSpin, onCrateWatch, watchInit } from "./cratewatch.js";
 import { CUSTOM, DEFAULT_EMOJI, emoteMs, isCustom, isEmote, isPhrase, isSaid, isText, parseFavs, PHRASES, serializeFavs, toggleFav } from "./emote.js";
@@ -581,7 +581,7 @@ function peekAll() {
   if (r.board || r.home) net.send({ type: "leaderboard", pid, all: S.boardAll });
   if (r.profile || r.home) net.send({ type: "profile", pid });
   if (r.games) net.send({ type: "games", pid });
-  if (r.player) net.send({ type: "player", name: r.player });
+  if (r.player || r.peek) net.send({ type: "player", name: r.player ?? r.peek });
 }
 
 const route = () => {
@@ -593,6 +593,7 @@ const route = () => {
   if (h === "#profile") return { profile: true };
   if (h === "#games") return { games: true };
   if (h === "#locker") return { locker: true };
+  if (h.startsWith("#locker=")) return { peek: decodeURIComponent(h.slice(8)) };
   if (h.startsWith("#player=")) return { player: decodeURIComponent(h.slice(8)) };
   const lobbyCode = h.startsWith("#lobby=") ? h.slice(7).toUpperCase() : null;
   return { lobbyCode, home: !lobbyCode };
@@ -704,7 +705,7 @@ function slideMarker(draw) {
 function formValues() {
   const v = (id) => $(id)?.value;
   const n = Number(screen.querySelector("[name=numPlayers]:checked")?.value ?? 4);
-  return { name: store.get(), code: v("code") ?? "", target: v("target") ?? "6", clock: v("clock") ?? S.clock ?? "30", botWait: v("botwait") ?? S.botWait ?? "3-5", numPlayers: n, numDecks: Number(screen.querySelector("[name=numDecks]:checked")?.value ?? CONFIGS[n].numDecks) };
+  return { name: store.get(), code: v("code") ?? "", target: v("target") ?? "6", clock: v("clock") ?? S.clock ?? "30", botWait: v("botwait") ?? S.botWait ?? "1", numPlayers: n, numDecks: Number(screen.querySelector("[name=numDecks]:checked")?.value ?? CONFIGS[n].numDecks) };
 }
 
 // Your-turn chime: two soft notes from Web Audio (no file to load). Browsers only allow sound after a click, which
@@ -754,7 +755,7 @@ function screenKind() {
   if (r.howto) return "howto";
   if (r.board) return "board";
   if (r.profile) return "profile";
-  if (r.locker) return "locker";
+  if (r.locker || r.peek) return "locker";
   if (r.player) return "player";
   if (r.games) return "games";
   const { lobby, joined } = S;
@@ -848,6 +849,11 @@ function drawScreen() {
   if (r.locker) {
     shown = null;
     screen.innerHTML = lockerHtml();
+    return;
+  }
+  if (r.peek) {
+    shown = null;
+    screen.innerHTML = peekHtml(r.peek, S.player?.ask === r.peek ? S.player : undefined);
     return;
   }
   if (r.player) {

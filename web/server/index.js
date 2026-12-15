@@ -755,7 +755,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
           await sleep(2 * botDelayMs); // the deal animation runs about 2s
           if (closed || l.dead || l.game !== g || g.state.turn !== seat) continue;
         }
-        const [lo, hi] = l.tutorial ? TUTOR_WAITS[scriptedAction(l) ? "scripted" : "free"] : BOT_WAITS[l.botWait] ?? BOT_WAITS["3-5"];
+        const [lo, hi] = l.tutorial ? TUTOR_WAITS[scriptedAction(l) ? "scripted" : "free"] : BOT_WAITS[l.botWait] ?? BOT_WAITS["1"];
         const wait = (lo + Math.random() * (hi - lo)) * botDelayMs; // Math.random, not random: that one feeds the deals
         l.thinking = seat;
         l.thinkEnds = Date.now() + wait;
@@ -842,7 +842,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     return code;
   };
   // want: the host's personal code. If a live table still holds it (their last one, not yet closed), a random one.
-  function newLobby(numPlayers, target, moveSecs = 0, numDecks = CONFIGS[numPlayers].numDecks, want = null, botWait = "3-5") {
+  function newLobby(numPlayers, target, moveSecs = 0, numDecks = CONFIGS[numPlayers].numDecks, want = null, botWait = "1") {
     const code = want && !lobbies.has(want) ? want : freeCode();
     const l = {
       code,
@@ -888,7 +888,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         attach(ws, l, 0);
         return startHand(l, TUTOR_DEALS[0]);
       }
-      let { numPlayers, target = 6, scenario, moveSecs = 0, botWait = "3-5" } = m;
+      let { numPlayers, target = 6, scenario, moveSecs = 0, botWait = "1" } = m;
       if (scenario !== undefined && scenario !== null) {
         if (numPlayers === undefined) numPlayers = scenario?.numPlayers;
         let problems;
@@ -1274,7 +1274,12 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
           if (m.pid !== undefined && (typeof m.pid !== "string" || m.pid.length < 8 || m.pid.length > 64)) return fail(ws, "bad pid");
         }
         if (m.type === "leaderboard") return sendTo(ws, { type: "leaderboard", ...seasonMsg(), rows: board.top(typeof m.pid === "string" ? m.pid : null, 100, m.all === true ? 0 : BOARD_MIN_MATCHES) });
-        if (m.type === "player") return sendTo(ws, { type: "player", ask: m.name, ...((typeof m.name === "string" && board.player(m.name)) || { missing: true }) });
+        if (m.type === "player") {
+          const id = typeof m.name === "string" && board.idOf(m.name), p = id && board.profile(id);
+          // Their Locker, read-only (Player page): what they own and wear; never crates, fragments, pass or scene.
+          const lk = p && !p.bot ? locker.get(id) : null;
+          return sendTo(ws, { type: "player", ask: m.name, ...(p ? { ...p, locker: lk && { owned: lk.owned, look: lk.look, cards: lk.cards, bomb: lk.bomb, picked: lk.picked } } : { missing: true }) });
+        }
         if (m.type === "profile") return typeof m.pid === "string" ? sendTo(ws, profileMsg(m.pid)) : fail(ws, "bad pid");
         // Locker (PROTOCOL.md, "Locker"): your crates, unlocks, fragments, pass and look; open a crate; unlock a deck suit
         // with fragments; claim a pass tier; wear a look.

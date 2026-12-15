@@ -331,3 +331,6 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 @keyframes cifade { from { opacity: 0; } }
 @keyframes cirise { from { transform: translateY(24px) scale(.85); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cardinspect, .cistage { animation: none; } .cicard { transition: none; } }
+
+/* Someone else's Locker (#locker=NAME): read-only, so the how-to lines about your own items go. */
+.lkpeek .lkpane p.aside:not(.lkbombnow) { display: none; }

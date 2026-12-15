@@ -330,11 +330,16 @@ export function openLeaderboard(file, reserved = [], botNames = {}, season = 1, 
     // Someone else's stats by leaderboard name, for clicking a row: same shape as profile(), id kept server-side.
     // ponytail: a renamed player's old row name can briefly match a newcomer's; the higher-rated row wins.
     player(name) {
+      const id = this.idOf(name);
+      return id ? this.profile(id) : null;
+    },
+    // The id behind a leaderboard name, or null (server-side only: never sent).
+    idOf(name) {
       const hit = [...rows].filter(([id, r]) => shown(id, r.name) === name).sort(([a], [b]) => ratings.get(b) - ratings.get(a))[0];
-      if (hit) return this.profile(hit[0]);
+      if (hit) return hit[0];
       // Named this season but no rated match yet (no board row): still a profile, unranked.
       const o = owner.get(key(name));
-      return o && nameOf.get(o) === name ? this.profile(o) : null;
+      return o && nameOf.get(o) === name ? o : null;
     },
     // One browser's stats. rating/best/rank are null until it finishes a rated match.
     profile(id) {

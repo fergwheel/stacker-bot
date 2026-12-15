@@ -1351,13 +1351,13 @@ test("personal code: a new table closes your own stale one at that code, never o
   [a.c, a2.c, a3.c, b.c, b2.c, guest, peek].forEach((c) => c.close());
 });
 
-test("bot thinking time: defaults to 3-5s, is picked per table, and unknown values are refused", async () => {
+test("bot thinking time: defaults to 1s, is picked per table, and unknown values are refused", async () => {
   const server = await boot();
   const c = await Client.make(server);
   c.send({ type: "create", name: "x", numPlayers: 3, botWait: "2-9" });
   assert.match((await c.type("error")).message, /botWait/);
   c.send({ type: "create", name: "x", numPlayers: 3 });
-  assert.equal((await c.type("lobby")).botWait, "3-5");
+  assert.equal((await c.type("lobby")).botWait, "1");
   const d = await Client.make(server);
   d.send({ type: "create", name: "y", numPlayers: 3, botWait: "6-8" });
   assert.equal((await d.type("lobby")).botWait, "6-8");
@@ -1459,17 +1459,17 @@ test("setTable: host changes play-to, clock, bot wait and decks in the lobby", a
   mark = guest.msgs.length;
   host.send({ type: "setTable", target: 9, moveSecs: null });
   let heard = await guest.waitFor((m) => m.type === "lobby", { from: mark });
-  assert.deepEqual([heard.target, heard.moveSecs, heard.botWait, heard.numDecks], [9, 0, "3-5", 1]); // 77 above never landed; null keeps
+  assert.deepEqual([heard.target, heard.moveSecs, heard.botWait, heard.numDecks], [9, 0, "1", 1]); // 77 above never landed; null keeps
   mark = guest.msgs.length;
-  host.send({ type: "setTable", moveSecs: 10, botWait: "1", numDecks: 2 });
+  host.send({ type: "setTable", moveSecs: 10, botWait: "6-8", numDecks: 2 });
   heard = await guest.waitFor((m) => m.type === "lobby" && m.numDecks === 2, { from: mark });
-  assert.deepEqual([heard.target, heard.moveSecs, heard.botWait], [9, 10, "1"]);
+  assert.deepEqual([heard.target, heard.moveSecs, heard.botWait], [9, 10, "6-8"]);
 
   // A 4-seat table has one deck: setSize still works after setTable and resets the deck count; 2 decks is refused there.
   mark = host.msgs.length;
   host.send({ type: "setSize", numPlayers: 4 });
   const four = await host.waitFor((m) => m.type === "lobby" && m.numPlayers === 4, { from: mark });
-  assert.deepEqual([four.numDecks, four.target, four.moveSecs, four.botWait], [1, 9, 10, "1"]);
+  assert.deepEqual([four.numDecks, four.target, four.moveSecs, four.botWait], [1, 9, 10, "6-8"]);
   assert.match((await errorAfter(host, { type: "setTable", numDecks: 2 })).message, /numDecks/);
   host.send({ type: "setSize", numPlayers: 5 });
   host.send({ type: "setTable", numDecks: 2 });
@@ -1482,7 +1482,7 @@ test("setTable: host changes play-to, clock, bot wait and decks in the lobby", a
   const st = await guest.waitFor((m) => m.type === "state");
   assert.equal(st.hand.length, TWO_DECK_HAND);
   const playing = await guest.waitFor((m) => m.type === "lobby" && m.phase !== "lobby");
-  assert.deepEqual([playing.target, playing.moveSecs, playing.botWait, playing.numDecks], [9, 10, "1", 2]);
+  assert.deepEqual([playing.target, playing.moveSecs, playing.botWait, playing.numDecks], [9, 10, "6-8", 2]);
   assert.match((await errorAfter(host, { type: "setTable", target: 2 })).message, /lobby/);
   host.close();
   guest.close();

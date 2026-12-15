@@ -332,7 +332,7 @@ function valueHtml(v) {
   const note = left > 0 ? `<p class="aside">Value score shows after ${left} more choice${left === 1 ? "" : "s"}.</p>` : "";
   return `<div class="pstats vstats"><div><b>${score}</b><span>Value score ${help}</span></div>${stat(lost, "Given up a choice")}${stat(moves, "Choices")}</div>${note}${pop}`;
 }
-function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait = "3-5", pending, banner, err, board, profile, look, friends, openRow, myTable }) {
+function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait = "1", pending, banner, err, board, profile, look, friends, openRow, myTable }) {
   const seg = [3, 4, 5, 6, 7, 8].map((n) => `<label><input type="radio" name="numPlayers" value="${n}"${n === numPlayers ? " checked" : ""}><span>${n}</span></label>`).join("");
   const decks = [1, 2].map((d) => `<label><input type="radio" name="numDecks" value="${d}"${d === numDecks ? " checked" : ""}><span>${d} deck${d > 1 ? "s" : ""}</span></label>`).join("");
   const top = (board ?? []).slice(0, 5);
@@ -387,8 +387,8 @@ export function homeHtml({ tab = "play", from, fresh = false, ...form }) {
 
 // Profile page: everything the Profile tab shortens, plus the player code (the only way to move between browsers).
 // pid null: someone else's page, opened from the leaderboard; no player code, and "they" instead of "you".
-// Your avatar as a round badge, linking to the Locker to change it (yours only: other players' looks aren't sent).
-const badge = (look, cls = "") => `<a class="pbadge${cls ? ` ${cls}` : ""}" href="#locker" aria-label="Your look: change it in the Locker">${avatarSvg(look)}</a>`;
+// An avatar as a round badge, linking to that Locker: yours to change it, someone else's (name) to look through it.
+const badge = (look, cls = "", name = null) => `<a class="pbadge${cls ? ` ${cls}` : ""}" href="${name === null ? "#locker" : `#locker=${encodeURIComponent(name)}`}" aria-label="${name === null ? "Your look: change it in the Locker" : `${esc(name)}'s look: see their Locker`}">${avatarSvg(look)}</a>`;
 export function profileHtml(p, pid, codeErr = "", saved = null, look = null) {
   const you = pid !== null;
   const body = p === undefined ? `<p class="aside">Loading…</p>`
@@ -397,9 +397,9 @@ export function profileHtml(p, pid, codeErr = "", saved = null, look = null) {
 <div class="pcol">${p.recent.length ? `<h3 class="kick">Last ${p.recent.length === 1 ? "match" : `${p.recent.length} matches`}</h3><ol class="recent">${p.recent.map(recentLi).join("")}</ol>` : `<p class="aside">No finished matches yet.</p>`}</div>`;
   const nav = you
     ? `<a class="btn ghost" href="#">Home</a><a class="btn" href="#locker">Locker</a><a class="btn ghost" href="#games">Past games</a><a class="btn ghost" href="#leaderboard">Leaderboard</a>`
-    : `<a class="btn ghost" href="#">Home</a><a class="btn ghost" href="#leaderboard">Leaderboard</a><a class="btn ghost" href="#profile">You</a>`;
+    : `<a class="btn ghost" href="#">Home</a>${p?.locker ? `<a class="btn" href="#locker=${encodeURIComponent(p.name ?? p.ask)}">Locker</a>` : ""}<a class="btn ghost" href="#leaderboard">Leaderboard</a><a class="btn ghost" href="#profile">You</a>`;
   // Laptop: the page spans the screen, the main panel splits stats | matches, your settings sit in a side column (extras.css).
-  const panel = `<div class="narrow profilepage${you ? " you" : ""}"><section class="panel pmain"><h2>${you ? `${badge(look)}Profile` : "Player"}</h2><div class="pgrid">${body}</div><div class="actions start">${nav}</div></section>`;
+  const panel = `<div class="narrow profilepage${you ? " you" : ""}"><section class="panel pmain"><h2>${you ? `${badge(look)}Profile` : p?.locker ? `${badge(p.locker.look, "", p.name ?? p.ask)}Player` : "Player"}</h2><div class="pgrid">${body}</div><div class="actions start">${nav}</div></section>`;
   if (!you) return panel + `</div>`;
   const ok = (what) => (saved === what ? ` <span class="aside">Saved</span>` : "");
   const edit = `
