@@ -77,7 +77,7 @@ export function lockerHtml(popup = false) {
   if (popup && L.tab === "crates") L.tab = "build";
   const bar = `<div class="lktabs" role="tablist">${tabs.map(([k, name]) => `<button type="button" role="tab" data-act="lkTab" data-tab="${k}" aria-selected="${L.tab === k}">${name}${k === "crates" && n ? ` <b class="lkbadge">${n}</b>` : ""}</button>`).join("")}</div>`;
   const body = { build: buildPane, skins: skinsPane, decks: decksPane, scenes: scenesPane, emotes: emotesPane, bombs: bombsPane, crates: cratesPane }[L.tab]?.() ?? "";
-  const have = L.data.owned.filter((id) => ITEMS.has(id)).length, all = LOOT.length;
+  const have = L.data.owned.filter((id) => ITEMS.has(id) && !ITEMS.get(id).personal).length, all = LOOT.length;
   const links = popup ? `<button type="button" class="btn" data-act="lkPopClose">Done</button>`
     : `<button type="button" class="btn" data-act="passPop">Season pass</button><a class="btn ghost" href="#profile">Profile</a><a class="btn ghost" href="#">Home</a>`;
   return `<div class="locker${popup ? " pop" : ""}"><section class="panel lkmain">${popup ? "" : nudgeHtml()}<div class="lkhead"><div class="lkstage">${avatarSvg(look, "lkbig")}</div>
@@ -95,7 +95,7 @@ function buildPane() {
 function skinsPane() {
   const look = L.draft;
   const row = (slot) => `<h3 class="kick">${SLOT_NAME[slot]}</h3><div class="lkgrid small">${partsOf(slot).map((it) => tile(it.id, { on: look[slot] === it.key, label: false })).join("")}</div>`;
-  return `<p class="aside">A premade skin instead of your own build. Hats and glasses still go on top.</p><div class="lkgrid">${bases().map((it) => tile(it.id, { on: look.base === it.key, act: "lkBase" })).join("")}</div>` +
+  return `<p class="aside">A premade skin instead of your own build. Hats and glasses still go on top.</p><div class="lkgrid">${bases().filter((it) => !it.personal || owned().has(it.id)).map((it) => tile(it.id, { on: look.base === it.key, act: "lkBase" })).join("")}</div>` +
     (hatAllowed(look) ? row("hat") : "") + row("glasses");
 }
 
@@ -200,6 +200,7 @@ export function onLocker(m) {
   if (m.claimed) claimed(m.claimed);
   if (m.daily) crateNote(m.daily, "Your daily crate. Tap to open it in your Locker.");
   if (m.gift) L.gift = m.gift; // shown by showGift once no tutorial or tour is on screen
+  if (m.chest) L.chest = m.chest; // a keepsake, shown the same way
   redraw();
 }
 // Every change saves after a short pause (the server drops anything you don't own).
@@ -296,7 +297,7 @@ function openLook() {
 // whenever the coach is idle; it shows a gift that is waiting, once.
 export function showGift() {
   const g = L.gift;
-  if (!g) return;
+  if (!g) return showChest();
   L.gift = null;
   giftView ??= layer("giftview", (e) => {
     const act = e.target.closest("[data-act]")?.dataset.act;
@@ -308,6 +309,24 @@ export function showGift() {
 <div class="gfcrates">${g.crates.filter((t) => CRATES[t]).map((t) => `<span class="r-${t}"><span class="lkbox" aria-hidden="true">${crateArt(t)}</span>${esc(CRATES[t].name)}</span>`).join("")}</div>
 <div class="actions"><button type="button" class="btn" data-act="gfOpen">Open them</button><button type="button" class="btn ghost" data-act="gfClose">Later</button></div>`;
   giftView.hidden = false;
+}
+
+// A keepsake (PROTOCOL.md, "Locker"): its note on a closed chest; "Open it" plays the crate reel onto what it holds,
+// which the server already gave.
+function showChest() {
+  const c = L.chest, item = c?.items?.find((id) => ITEMS.has(id));
+  if (!item || !isTier(c.tier)) return;
+  L.chest = null;
+  const v = layer("chestview", (e) => {
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "chClose" || act === "chOpen") v.remove();
+    if (act === "chOpen") spin(c.tier, { item, title: c.title });
+  });
+  v.firstChild.className = "cvbox gfbox";
+  v.firstChild.innerHTML = `<span class="kick">${esc(c.title)}</span><h2 class="gfmsg">${esc(c.message)}</h2>
+<div class="gfcrates"><span class="r-${c.tier}"><span class="lkbox" aria-hidden="true">${crateArt(c.tier)}</span></span></div>
+<div class="actions"><button type="button" class="btn" data-act="chOpen">Open it</button><button type="button" class="btn ghost" data-act="chClose">Later</button></div>`;
+  v.hidden = false;
 }
 
 // ---------- card inspect ----------
@@ -454,12 +473,14 @@ function overlay() {
   });
   return view;
 }
-function spin(tier) {
+// chest: a keepsake ({ item, title }) already yours, so a tap reveals it without asking the server.
+function spin(tier, chest = null) {
   const v = overlay();
   v.hidden = false;
   v.dataset.tier = tier;
   v.dataset.state = "closed";
-  v.firstChild.innerHTML = `<h2>${CRATES[tier].name}</h2><button type="button" class="cvcrate t-${tier}" data-act="cvTap" aria-label="Tap to open">${crateArt(tier)}</button>
+  v.dataset.chest = chest?.item ?? "";
+  v.firstChild.innerHTML = `<h2>${esc(chest?.title ?? CRATES[tier].name)}</h2><button type="button" class="cvcrate t-${tier}" data-act="cvTap" aria-label="Tap to open">${crateArt(tier)}</button>
 <div class="cvreel" hidden><div class="cvstrip"></div><i class="cvline"></i></div><p class="aside cvsub">Tap the crate to open it.</p><div class="actions cvwait"><button type="button" class="btn ghost" data-act="cvClose">Close</button></div>`;
 }
 function tapCrate() {
@@ -469,6 +490,7 @@ function tapCrate() {
   v.querySelector(".cvcrate").classList.add("shake");
   const sub = v.querySelector(".cvsub");
   sub.textContent = "Opening…";
+  if (v.dataset.chest) return void setTimeout(() => reveal({ tier: v.dataset.tier, items: [v.dataset.chest] }), 900);
   L.send({ type: "openCrate", tier: v.dataset.tier });
   // Epic and Legendary: everyone online gets WATCH_MS to tap Watch before the server sends the result.
   if (!WATCHED.has(v.dataset.tier)) return;

@@ -46,7 +46,8 @@ const PARTS = {
 const BASES = [["plain", "Default", "free", true], ["plainlong", "Default (long hair)", "free", true], ["custom", "Your own", "free", true],
   ["frog", "Frog", "rare", true], ["cat", "Cat", "rare", true], ["duck", "Duck", "rare", true], ["ghost", "Ghost", "rare", true], ["doctor", "Doctor", "rare", true],
   ["zombie", "Zombie", "epic", true], ["skeleton", "Skeleton", "epic", true], ["alien", "Alien", "epic", true], ["shark", "Shark", "epic", true], ["cowboy", "Cowboy", "epic", false], ["wizard", "Wizard", "epic", false], ["princess", "Princess", "epic", false], ["witch", "Witch", "epic", false],
-  ["vampire", "Vampire", "legendary", true], ["robot", "Robot", "legendary", true], ["athena", "Athena", "legendary", false]];
+  ["vampire", "Vampire", "legendary", true], ["robot", "Robot", "legendary", true], ["athena", "Athena", "legendary", false],
+  ["bug", "Bug", "legendary", true]];
 
 // Decks. Each themes the face cards (J Q K A 2) of all four suits; you unlock it a suit at a time.
 // { key, name, blurb, suits?, cards?, about? }: suits names the deck's take on ♠ ♣ ♦ ♥ (default: the suit names);
@@ -123,6 +124,9 @@ export const KEPT = new Set(["bg:notebook", "bg:beach", "bg:alpine", "bg:rooftop
 // Season-pass items: only from that season's pass, never from a crate. id → season ("YYYY-MM").
 export const EXCLUSIVE = { "hat:frostcrown": "2026-12" };
 
+// Given to one person, never dropped or listed for anyone else (server/index.js KEEPSAKE hands it out).
+export const PERSONAL = new Set(["base:bug"]);
+
 // id → { id, kind: "part" | "base" | "deck" | "bg" | "emote" | "bomb", slot?, key, name, rarity, exclusive? }; a deck piece also
 // has theme and suit.
 export const ITEMS = new Map();
@@ -137,6 +141,7 @@ for (const [key, name, rarity] of BACKGROUNDS) ITEMS.set(`bg:${key}`, { id: `bg:
 for (const [key, name, rarity] of EMOTES) ITEMS.set(`emote:${key}`, { id: `emote:${key}`, kind: "emote", key, name, rarity });
 for (const [key, name, rarity, blurb] of BOMBS) ITEMS.set(`bomb:${key}`, { id: `bomb:${key}`, kind: "bomb", key, name, rarity, blurb });
 for (const [id, season] of Object.entries(EXCLUSIVE)) ITEMS.get(id).exclusive = season;
+for (const id of PERSONAL) ITEMS.get(id).personal = true;
 export const deckId = (theme, suit) => `deck:${theme}:${suit}`;
 // A deck's four pieces, which of them you hold, and whether you hold them all (then you can play with it).
 export const deckPieces = (theme) => [0, 1, 2, 3].map((s) => deckId(theme, s));
@@ -202,8 +207,8 @@ export const DROP_ODDS = { common: 80, rare: 15, epic: 4, legendary: 1 };
 export const OLD_TIERS = { win: "common", second: "common", pack: "common" };
 // A real tier name (not "constructor" or anything else off Object.prototype).
 export const isTier = (tier) => typeof tier === "string" && Object.hasOwn(CRATES, tier);
-// What a crate can hold: every item that isn't free or a season-pass exclusive.
-export const LOOT = [...ITEMS.values()].filter((it) => it.rarity !== "free" && !it.exclusive);
+// What a crate can hold: every item that isn't free, a season-pass exclusive or personal.
+export const LOOT = [...ITEMS.values()].filter((it) => it.rarity !== "free" && !it.exclusive && !it.personal);
 export const DECK_LOOT = LOOT.filter((it) => it.kind === "deck");
 
 // Fragments: a deck suit (or pass item) you already hold gives FRAGMENTS[rarity]; unlocking a missing suit costs

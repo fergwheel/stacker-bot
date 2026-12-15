@@ -82,6 +82,9 @@ const REPORTS_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_D
 const SEASON = 2;
 // A one-time gift: every player code gets these crates on its next locker ask, once (PROTOCOL.md, "Locker"). Only the
 // live server hands it out (startServer's gift option). ponytail: one hard-coded gift; a new key for the next one.
+// A keepsake: items given outright to the one player code holding a season name, shown as a chest that opens to them
+// (PROTOCOL.md, "Locker"). Once ever, to the first pid named that; never listed or dropped for anyone else.
+const KEEPSAKE = { key: "w-bug", name: "w", items: ["base:bug"], tier: "legendary", title: "A chest for you", message: "a bug for my bug 😘" };
 const GIFT = { key: "xmas-s1", crates: ["common", "rare", "epic"], title: "Season 1 early Christmas gift", message: "Grateful for those who stack." };
 
 const wire = (action) => (action === PASS ? PASS : action.cards);
@@ -203,7 +206,7 @@ const withTimeout = (promise) => {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 };
 
-export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS, lockerFile, crateRandom = Math.random, crateWatchMs = WATCH_MS, gift = null } = {}) {
+export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS, lockerFile, crateRandom = Math.random, crateWatchMs = WATCH_MS, gift = null, keepsake = null } = {}) {
   const games = openGames(gamesFile);
   const board = openLeaderboard(resultsFile, [...Object.keys(agents), BOT_NAME, ...Object.values(rankedBots)],
     Object.fromEntries(Object.entries(rankedBots).map(([agent, name]) => ["bot:" + agent, name])), SEASON, now);
@@ -1323,6 +1326,8 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
             for (const tier of gift.crates) locker.grant(m.pid, tier, now(), null, gift.key);
             extra.gift = { title: gift.title, message: gift.message, crates: gift.crates };
           }
+          if (m.type === "locker" && keepsake && board.nameOf(m.pid)?.trim().toLowerCase() === keepsake.name && locker.keepsake(m.pid, keepsake.key, keepsake.items, now()))
+            extra.chest = { title: keepsake.title, message: keepsake.message, tier: keepsake.tier, items: keepsake.items };
           return reply(extra);
         }
         // Profile edits: your season name (once a season) and your personal table code. Both answer with the fresh profile.
@@ -1417,6 +1422,6 @@ if (entry === fileURLToPath(import.meta.url) || entry === path.dirname(fileURLTo
   // The live site offers only the served nets; the scripted bots (engine/agents.js) stay for tests.
   const models = readModels();
   const agents = netAgentsFromManifest(models, path.resolve(WEB, ".."));
-  const { port } = await startServer({ port: Number(process.env.PORT) || 8080, agents, models, gift: GIFT });
+  const { port } = await startServer({ port: Number(process.env.PORT) || 8080, agents, models, gift: GIFT, keepsake: KEEPSAKE });
   console.log(`Big Two server listening on http://localhost:${port}`);
 }
