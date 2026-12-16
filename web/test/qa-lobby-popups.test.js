@@ -1,4 +1,5 @@
-// Lobby popups: the host's gear popover (Bot thinking time only where bots exist) and the Friends sheet's own error line.
+// Lobby popups: the host's table settings in the settings sheet (Bot thinking time only where bots exist) and the Friends
+// sheet's own error line.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
@@ -13,15 +14,16 @@ const lobby = (n) => ({ code: "ABCD", phase: "lobby", host: 0, numPlayers: n, nu
 const friends = { name: "Me", friends: [], incoming: [], sent: [] };
 const render = (n, over = {}) => lobbyHtml({ lobby: lobby(n), seat: 0, agents: ["specialist-v0.1"], models, link: "x", pending: false, friends, ...over });
 
-test("gear popover: Bot thinking time shows at a 4-player table, is absent at 5 and up", () => {
-  assert.match(render(4), /id="stbot"/);
-  for (const n of [5, 6, 7, 8]) assert.doesNotMatch(render(n), /id="stbot"/, `${n} players`);
+test("settings sheet: Bot thinking time shows at a 4-player table, is absent at 5 and up", () => {
+  assert.match(render(4, { sheet: "settings" }), /id="stbot"/);
+  for (const n of [5, 6, 7, 8]) assert.doesNotMatch(render(n, { sheet: "settings" }), /id="stbot"/, `${n} players`);
 });
 
-test("gear popover: host only, and the Play to box carries the table's value with the 1-1000 bounds", () => {
-  const html = render(4);
+test("settings sheet: table settings for the host only, and the Play to box carries the table's value with the 1-1000 bounds", () => {
+  const html = render(4, { sheet: "settings" });
+  assert.doesNotMatch(render(4), /id="sttarget"/, "closed sheet: no settings on the page");
   assert.match(html, /<input id="sttarget" type="number" min="1" max="1000" value="6">/);
-  assert.doesNotMatch(lobbyHtml({ lobby: { ...lobby(4), host: 1, seats: [seat("human", "Me"), seat("human", "Host"), ...lobby(4).seats.slice(2)] }, seat: 0, agents: ["specialist-v0.1"], models, link: "x", pending: false, friends }), /class="gear"/);
+  assert.doesNotMatch(lobbyHtml({ lobby: { ...lobby(4), host: 1, seats: [seat("human", "Me"), seat("human", "Host"), ...lobby(4).seats.slice(2)] }, seat: 0, agents: ["specialist-v0.1"], models, link: "x", pending: false, friends, sheet: "settings" }), /id="sttarget"/);
 });
 
 test("friends sheet: a friend error renders inside .fsheet, none when there is no error", () => {

@@ -42,7 +42,7 @@ test("edge: the label ' · ' split is HTML-escaped in the status line", () => {
   assert.ok(st.includes("A&lt;b&gt;x&lt;/b&gt;"));
 });
 
-test("css: lobby ring has a top margin of 48px", () => {
+test("css: the lobby's options start clear of your seat under the table", () => {
   const css = readFileSync(new URL("../client/style.css", import.meta.url), "utf8");
-  assert.match(css, /\.lobbygrid \.ring \{[^}]*margin-top: 48px/);
+  assert.match(css, /\.lobbygrid \.tablecol > \.ring \{[^}]*margin-bottom: 36px/);
 });

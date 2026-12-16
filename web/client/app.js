@@ -254,7 +254,7 @@ emotePop.addEventListener("click", (e) => { const b = e.target.closest("[data-em
 addEventListener("keydown", (e) => e.key === "Escape" && !emotePop.hidden && emotePicker(false));
 // Seat menu: a click anywhere else, or Escape, closes it.
 const closeMenu = () => S.menu !== null && ((S.menu = null), render());
-// The lobby's two popups: table settings (host only, key "settings") and the Friends sheet ("fsheet"). Opened and
+// The lobby's Friends sheet ("fsheet"; the host's table settings are in the settings sheet, S.sheet). Opened and
 // closed in place, not by a re-render, so the CSS transition runs; S[key] keeps the state for the next render.
 function setPop(key, on) {
   S[key] = on;
@@ -264,11 +264,10 @@ function setPop(key, on) {
   for (const el of screen.querySelectorAll(`[data-pop="${key}"]`)) { el.classList.toggle("open", on); el.inert = !on; }
   for (const el of screen.querySelectorAll(`[data-act="${key}"][aria-expanded]`)) el.setAttribute("aria-expanded", on);
 }
-addEventListener("click", (e) => S.settings && !e.target.closest?.(".stwrap") && setPop("settings", false));
 // Escape closes an open dropdown list first (dropdown.js); only an Escape with no list open closes the popup.
 let ddOpenAtKey = false;
 addEventListener("keydown", () => (ddOpenAtKey = !!document.querySelector(".dd[data-open]")), true);
-addEventListener("keydown", (e) => e.key === "Escape" && !ddOpenAtKey && ["settings", "fsheet"].forEach((k) => S[k] && setPop(k, false)));
+addEventListener("keydown", (e) => e.key === "Escape" && !ddOpenAtKey && S.fsheet && setPop("fsheet", false));
 // A friend row's actions slide open under it; opening one closes the others.
 function toggleFriendRow(name) {
   S.openRow = S.openRow === name ? null : name;
@@ -803,9 +802,9 @@ function render() {
 function draw() {
   const f = document.activeElement?.dataset;
   const key = f?.act ? `[data-act="${f.act}"]${f.seat ? `[data-seat="${f.seat}"]` : ""}` : null;
-  // A field in the lobby's settings popover or Friends sheet keeps focus and its half-typed text when a push
+  // A field in the settings sheet (the host's table settings) or the Friends sheet keeps focus and its half-typed text when a push
   // (an emote, someone joining) redraws the lobby: without this the host's typed "Play to" is lost unsent.
-  const a = document.activeElement, field = a?.matches?.(".stpop input, .fsheet input") ? a : null;
+  const a = document.activeElement, field = a?.matches?.(".sheet input, .fsheet input") ? a : null;
   const fieldSel = field && (field.id ? `#${field.id}` : `input[name="${field.name}"]:checked`), typed = field?.type === "radio" ? null : field?.value;
   applySkin();
   drawScreen();
@@ -1008,7 +1007,7 @@ function drawScreen() {
     const phase = lobby.phase;
     const sinceReveal = performance.now() - S.revealAt;
     if (phase === "lobby") {
-      screen.innerHTML = lobbyHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), typing: liveTyping(), lobby, seat: joined.seat, agents: S.agents, models: S.models, link: `${serverOrigin()}/#lobby=${lobby.code}`, pending: S.pending, fillAgent: S.fillAgent, friends: S.friends, invited: S.invited, settings: !!S.settings, fsheet: !!S.fsheet, openRow: S.openRow, err: S.errAt === "friend" ? { at: "friend", msg: S.error } : {} });
+      screen.innerHTML = lobbyHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), typing: liveTyping(), lobby, seat: joined.seat, agents: S.agents, models: S.models, link: `${serverOrigin()}/#lobby=${lobby.code}`, pending: S.pending, fillAgent: S.fillAgent, friends: S.friends, invited: S.invited, sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, prefs: { skins: ownedSkins(), skin: root.dataset.skin ?? "", sound: S.sound }, autoPass: S.autoPass, fsheet: !!S.fsheet, openRow: S.openRow, err: S.errAt === "friend" ? { at: "friend", msg: S.error } : {} });
     } else if ((phase === "handOver" || phase === "matchOver") && over && !(S.final && sinceReveal < HOLD_MS)) {
       const open = $("review"), openStr = $("hostr");
       screen.innerHTML = handOverHtml({ lobby, over, seat: joined.seat, handScores: [...S.handScores.values()].filter((x) => x !== null), reviewing: S.reviewing, swing: S.swingAt == null ? null : { el: performance.now() - S.swingAt, back: !S.reviewing }, pending: S.pending, friends: S.friends, el: Math.max(0, sinceReveal - (S.final ? HOLD_MS : 0)) });
@@ -1363,7 +1362,7 @@ screen.addEventListener("click", (e) => {
     Object.assign(S, { seated: null, error: "" });
     render();
   }
-  else if (act === "settings" || act === "fsheet") setPop(act, !S[act]);
+  else if (act === "fsheet") setPop(act, !S[act]);
   else if (act === "frow") toggleFriendRow(e.target.closest("[data-act]").dataset.name);
   else if (act === "copy") {
     const link = $(e.target.dataset.src || "sharelink");

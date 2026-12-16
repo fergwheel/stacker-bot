@@ -527,20 +527,19 @@ export function joinHtml({ code, name, pending, peek, mine, banner = "", err = {
   return `<div class="narrow">${banner}<section class="panel"><span class="kick">Table ${esc(code)}</span><h2>${mine ? "Your seat is waiting" : peek && peek.phase !== "lobby" ? `Watch table ${esc(code)}` : "Pull up a chair"}</h2>${status}${action}${tail}</section></div>`;
 }
 
-// The host's table settings, in a popover under the gear: every `create` choice, changeable until the deal.
+// The host's table settings, at the top of the lobby's settings sheet: every `create` choice, changeable until the deal.
 // Players sends setSize; the rest send setTable (app.js).
 function settingsHtml(lobby, bots) {
   const n = lobby.numPlayers, people = lobby.seats.filter((s) => s.kind === "human").length;
   const opts = (list, cur) => list.map(([v, t]) => `<option value="${v}"${String(v) === String(cur) ? " selected" : ""}>${t}</option>`).join("");
-  return `<div class="sthd">${(([b, pop]) => `<b>Table settings ${b}</b>${pop}`)(helpTip("help-tablesettings", "Table settings", ["Only the host can change these.", "Ranked needs 4 players, first to 6, 30 seconds."]))}<button type="button" class="xbtn" data-act="settings" aria-label="Close">✕</button></div>
+  return `<h3 class="sthd">${(([b, pop]) => `Table settings ${b}${pop}`)(helpTip("help-tablesettings", "Table settings", ["Only the host can change these.", "Ranked needs 4 players, first to 6, 30 seconds."]))}</h3>
 <fieldset class="field"><legend>Players</legend><div class="seg">${[3, 4, 5, 6, 7, 8].map((k) => `<label><input type="radio" name="tableSize" value="${k}"${k === n ? " checked" : ""}${k < people ? " disabled" : ""}><span>${k}</span></label>`).join("")}</div></fieldset>
 ${DECK_CHOICE.includes(n) ? `<fieldset class="field"><legend>Decks</legend><div class="seg seg2">${[1, 2].map((d) => `<label><input type="radio" name="tableDecks" value="${d}"${d === lobby.numDecks ? " checked" : ""}><span>${d} deck${d > 1 ? "s" : ""}</span></label>`).join("")}</div></fieldset>` : ""}
 <label class="field"><span>Play to</span><input id="sttarget" type="number" min="1" max="1000" value="${lobby.target}"></label>
 <label class="field"><span>Time per move</span><select id="stclock" class="stclock">${opts([0, 10, 15, 20, 30, 45, 60].map((v) => [v, v ? `${v} seconds` : "No limit"]), lobby.moveSecs)}</select></label>
 ${bots ? `<label class="field"><span>Bot thinking time</span><select id="stbot" class="stbot">${opts([["1", "1 second"], ["3-5", "3 to 5 seconds"], ["6-8", "6 to 8 seconds"]], lobby.botWait)}</select></label>` : ""}`;
 }
-const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
-export function lobbyHtml({ lobby, seat, agents, models = [], link, pending, fillAgent, friends, invited = new Set(), emotes = {}, menu = null, settings = false, fsheet = false, openRow = null, err = {}, typing = new Set() }) {
+export function lobbyHtml({ lobby, seat, agents, models = [], link, pending, fillAgent, friends, invited = new Set(), emotes = {}, menu = null, sheet = null, sheetEl = 0, prefs = {}, autoPass = true, fsheet = false, openRow = null, err = {}, typing = new Set() }) {
   const n = lobby.seats.length;
   const isHost = lobby.host === seat || (seat !== null && !lobby.seats[lobby.host].connected); // the host away: anyone runs the lobby
   const offered = offeredBots(agents, models, lobby.numPlayers);
@@ -568,15 +567,24 @@ export function lobbyHtml({ lobby, seat, agents, models = [], link, pending, fil
   const center = `<div class="center"><div class="code">${esc(lobby.code)}</div><small>${filled} of ${n} seats filled</small></div>`;
   // The host's deck is the table's: a chip names it, so everyone knows what they'll be playing with.
   const deck = themeOf(deckOf(lobby.deck));
-  return `${chips([`${n} players · ${lobby.numDecks} deck${lobby.numDecks > 1 ? "s" : ""} · first to ${lobby.target}`, clockChip(lobby), ...(deck ? [`${esc(deck.name)} cards`] : [])])}<div class="lobbygrid">
-<section class="panel"><div class="sthead"><h2>Your table</h2>${isHost && !lobby.scenario ? `<span class="stwrap"><button type="button" class="gear" data-act="settings" aria-label="Table settings" aria-expanded="${settings}">${GEAR}</button><div class="stpop${settings ? " open" : ""}" data-pop="settings"${settings ? "" : " inert"}>${settingsHtml(lobby, offered.length > 0)}</div></span>` : ""}</div><p>Send this to the group chat:</p>
-<div class="linkrow"><input id="sharelink" readonly value="${esc(link)}" class="link" aria-label="Share link" onfocus="this.select()"><button type="button" data-act="copy" class="btn ghost">Copy</button><button type="button" data-act="share" class="btn ghost">Text</button></div>
-<p class="aside">${!isHost ? "Waiting for the host to deal." : offered.length > 0 ? "Pick a bot for any open chair, or wait for someone to join." : `Bots for ${n}-player tables are coming soon. For now, fill every chair with people.`}</p>
+  const rank = rankChip(lobby, full);
+  const rules = [`${n} players · ${lobby.numDecks} deck${lobby.numDecks > 1 ? "s" : ""}`, `first to ${lobby.target}`, clockChip(lobby), ...(deck ? [`${esc(deck.name)} cards`] : [])];
+  // Laid out like the game (tableHtml): the same top bar (Exit, the logo, settings), the table in the same place, and
+  // under it what the hand and Play / Pass take in a game: the share link, bots for open chairs, then Deal. The host's
+  // table settings sit in the settings sheet, above the player's own settings.
+  const mbar = `<div class="mbar"><button type="button" class="mexit" data-act="leave" aria-label="${seat === null ? "Stop watching" : "Leave the table"}"><span aria-hidden="true">‹</span> Exit</button><span class="mbrand">${LOGO}<span class="wordmark">Stacker</span></span>
+<div class="mright"><button type="button" class="mgear" data-act="sheet" data-sheet="settings" aria-label="Settings">${TGEAR}</button><span class="mlast" aria-hidden="true" style="visibility: hidden"><span class="who">No plays yet</span></span></div></div>`; // the game's last-move chip's room, so the table sits where it will in the game
+  const opts = `<div class="panel lbopts"><div class="linkrow"><input id="sharelink" readonly value="${esc(link)}" class="link" aria-label="Share link" onfocus="this.select()"><button type="button" data-act="copy" class="btn ghost">Copy</button><button type="button" data-act="share" class="btn ghost">Text</button>${friendsBtn}</div>
 ${isHost && !full && offered.length ? `<div class="linkrow fillrow"><select id="fillagent" aria-label="Bot for open chairs">${offered.map((a) => `<option value="${esc(a)}"${a === fillAgent ? " selected" : ""}>${esc(botLabel(models, a, a))}</option>`).join("")}</select>${btn("fillSeats", "Fill open chairs", { cls: "ghost" })}</div>` : ""}
-<div class="actions start">${isHost ? btn("start", "Deal", { disabled: !full, pending }) : ""}${btn("leave", "Leave", { cls: "ghost" })}${seat !== null ? `<button type="button" class="btn ghost" data-act="lookPop">Your look</button><button type="button" class="btn ghost" data-act="passPop">Pass</button>` : ""}</div>
-${isHost && !full ? `<p class="aside">Fill every chair to deal.</p>` : ""}
-${rankChip(lobby, full)}${friendsBtn}</section>
-<div>${ring(center + pods, null, n, true, watchersHtml(lobby.watchers, emotes[null]))}</div></div>${friendsSheet}`;
+<p class="aside">${!isHost ? "Waiting for the host to deal." : offered.length > 0 ? (full ? "Every chair is filled." : "Fill every chair to deal: pick a bot for any open chair, or wait for someone to join.") : `Bots for ${n}-player tables are coming soon. For now, fill every chair with people.`}</p>
+${rank}</div>
+<div class="actions">${isHost ? btn("start", "Deal", { disabled: !full, pending }) : ""}${seat !== null ? `<button type="button" class="btn ghost" data-act="lookPop">Your look</button>` : ""}<button type="button" data-act="emote" class="mchat" aria-label="Chat: send an emoji or a message">${CHAT}</button></div>`;
+  const sheetBody = sheet === "settings" ? `${isHost && !lobby.scenario ? settingsHtml(lobby, offered.length > 0) : ""}${quickSettingsHtml({ prefs, autoPass, watch: seat === null })}` : "";
+  const sheetHtml = sheetBody ? `<div class="sheetwrap" data-act="sheet" data-sheet="" style="--shel:${Math.round(sheetEl)}ms"><section class="sheet settings" role="dialog" aria-modal="true" aria-label="Settings" data-act="noop">
+<button type="button" class="sheetx" data-act="sheet" data-sheet="" aria-label="Close">✕</button>${sheetBody}</section></div>` : "";
+  return `${mbar}${chips([`Table ${esc(lobby.code)}`, ...rules.slice(1)])}<div class="tablegrid lobbygrid">
+<div class="tablecol">${ring(center + pods, null, n, true, watchersHtml(lobby.watchers, emotes[null]))}${opts}</div>
+<aside class="panel"><h3>Table ${esc(lobby.code)}</h3><ul class="rules">${rules.map((r) => `<li>${r}</li>`).join("")}</ul><p class="aside">${filled} of ${n} seats filled.${isHost && !lobby.scenario ? " Change the table in settings (⚙)." : ""}</p></aside></div>${friendsSheet}${sheetHtml}`;
 }
 
 const pct = (v, t) => Math.min(100, Math.max(0, (v / t) * 100)).toFixed(1);

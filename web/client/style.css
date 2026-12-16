@@ -181,9 +181,14 @@ body:has(.home) .brand { visibility: hidden; } /* the big wordmark is right ther
 .scores li .bar { grid-column: 1 / -1; }
 
 /* lobby, hand over */
-.lobbygrid { display: grid; grid-template-columns: 22rem minmax(0, 1fr); gap: 28px; align-items: start; padding: 10px 0; }
-.lobbygrid .ring { width: min(100%, 560px, max(320px, calc(100svh - 290px))); margin-top: 48px; } /* room for the top seat's pod + dropdown */
-@media (max-width: 900px) { .lobbygrid { grid-template-columns: minmax(0, 1fr); } }
+/* the lobby is laid out as the game (.tablegrid / .tablecol): the table sits where it will be once dealt, and under it
+   (where your hand and Play / Pass go) the share link, bots for open chairs and Deal */
+.lobbygrid .lbopts { margin-top: auto; padding: 12px 14px; }
+.lobbygrid .tablecol > .ring { margin-bottom: 36px; } /* your seat hangs below the table's edge: the options start clear of it */
+.lobbygrid .lbopts > :is(.linkrow, .aside, .rankchip) { margin: 0 0 8px; }
+.lobbygrid .lbopts > :last-child { margin-bottom: 0; }
+.lobbygrid .lbopts .linkrow > .lfr { flex: none; margin: 0; padding: 0; } /* Friends, at the end of the share row */
+.lobbygrid .tablecol > .actions { align-items: center; }
 .overgrid { max-width: 46rem; margin: 0 auto; padding: 16px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; } /* minmax: the review never pushes the page wider than a phone */
 .winner { font-size: 3rem; line-height: .95; margin: 0 0 .3rem; color: var(--amber); }
 .standings { width: 100%; border-collapse: collapse; margin-top: 10px; }

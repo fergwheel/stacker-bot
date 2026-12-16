@@ -165,6 +165,9 @@
 /* UFO: a saucer swoops in over the pile, beams the cards down out of thin air, and zips off. The play itself stays
    put (the saucer and beam hang off it); the cards fade in down the beam. */
 .play.fx-ufo.land { animation: none; }
+/* the saucer flies in and out past the seats: while it does, lift the pile (z-index 2) over the pods (3) and their
+   emote/watcher badges (4), but under an open seat menu (6) */
+.pile:has(> .play.fx-ufo.land) { z-index: 5; }
 .pile .play.fx-ufo.land .card { animation: ufodrop 2.4s ease-out both; animation-delay: var(--d); }
 .play.fx-ufo.land::before, .play.fx-ufo.land::after { position: absolute; left: 50%; pointer-events: none; }
 .play.fx-ufo.land::before { content: ""; top: calc(50% - 92px); bottom: -8px; width: 130px; translate: -50% 0; z-index: -1;
@@ -239,9 +242,6 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(16px + 
   .home .tabs { margin-bottom: 14px; } .home .tabs button { min-height: 48px; }
   .home .pane > .field, .home .setrow { margin-bottom: 14px; }
 }
-/* Phone lobby: the ring shrinks with the screen height so the share panel and every seat fit together. */
-@media (max-width: 900px) { .lobbygrid { gap: 10px; padding: 4px 0; }
-  .lobbygrid .ring { width: min(100%, 560px, max(240px, calc(100svh - 570px))); margin-top: 40px; } }
 /* Phone table: both toggles on one line, scores side by side instead of one per row. */
 @media (max-width: 960px) { .tablegrid { gap: 12px; }
   .tablegrid aside .scores { grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: .45rem 1rem; } }
@@ -309,7 +309,6 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(16px + 
 @media (prefers-reduced-motion: reduce) { .pod .emote { animation-name: emote-calm; } @keyframes emote-calm { 0%, 85% { opacity: 1; transform: translate(var(--tx, -50%), 0); } 100% { opacity: 0; transform: translate(var(--tx, -50%), 0); } } }
 /* Watchers (spectate): a count in the ring's top-left corner, and a watcher's emote as a "name message" bubble under it. */
 .watchers { position: absolute; top: -8px; left: 0; z-index: 4; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 55%; pointer-events: none; font-size: 13px; }
-.lobbygrid .watchers { top: -42px; }
 .watchers .wcount { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); white-space: nowrap; }
 .watchers .wsay { padding: 6px 10px; border-radius: 14px; background: #fff; color: #111; font-weight: 600; overflow-wrap: anywhere; box-shadow: 0 4px 12px #0006; animation: wsay 2.5s ease-out both; }
 .watchers .wsay b { color: #555; margin-right: 4px; }
@@ -488,11 +487,10 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(16px + 
   background: color-mix(in srgb, var(--bg) 90%, var(--ink)); box-shadow: 0 0 0 1px var(--line), 0 20px 50px rgba(0,0,0,.55);
   transform-origin: top right; opacity: 0; scale: .95; translate: 0 -8px; pointer-events: none; transition: opacity .18s, scale .26s cubic-bezier(.3,.7,.2,1), translate .26s cubic-bezier(.3,.7,.2,1); }
 .stpop.open { opacity: 1; scale: 1; translate: 0 0; pointer-events: auto; }
-/* a skin's backdrop-filter on .panel makes the panel a stacking context, which traps .stpop's z-index inside it;
-   lift the whole panel above the lobby ring so the seats that come later in the page can't paint over the popup */
-.lobbygrid > .panel { position: relative; z-index: 5; }
-.stpop :is(input, select, .seg span) { min-height: 40px; }
-.stpop .seg span { font-size: 1rem; }
+.sheet :is(input, select, .seg span) { min-height: 40px; }
+.sheet .seg span { font-size: 1rem; }
+.sheet .field { margin-bottom: 10px; }
+.sheet .sthd ~ h3 { margin-top: 22px; }
 .sthd { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
 .xbtn { width: 32px; height: 32px; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--mute); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .gear, .stpop { transition: none; } }

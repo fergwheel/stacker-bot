@@ -313,51 +313,19 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   #screen:has(> .appnav) { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
 
-/* Lobby on a phone: one screen tall. The share panel tightens up on top and the table takes the height left below it
-   (the ring is sized by that height, seats included). On its side: the panel on the left, the table on the right. */
+/* Lobby on a phone: laid out as the game (render.js lobbyHtml), seats the game's size. A long bot name ellipsizes and
+   the picker is no wider than its seat, so the side seats' pickers stay on screen. */
 @media (max-width: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
-  body:has(.lobbygrid) { overflow: clip; padding-bottom: 0; } /* clip, not hidden: a focused dropdown near the edge can't scroll the page sideways */
-  /* no settings chips up top: the rules are under the gear */
-  #screen:has(.lobbygrid) > .topmeta { display: none; }
-  html:root .lobbygrid { display: flex; flex-direction: column; gap: 6px; height: calc(100svh - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 2px 0 0; }
-  .lobbygrid > .panel { flex: none; padding: 12px 14px; }
-  .lobbygrid > .panel > p, .lobbygrid > .panel > .linkrow, .lobbygrid > .panel > .rankchip { margin: 0 0 6px; }
-  .lobbygrid > .panel > p { display: none; } /* the "send this to the group chat" label and the two hints: the buttons say it */
-  .lobbygrid > .panel > .actions { margin: 0 0 6px; padding: 0; }
-  .lobbygrid > .panel > .actions.lfr { margin: 0; }
-  .lobbygrid > .panel .sthead h2 { margin: 0; font-size: 1.6rem; }
-  .lobbygrid > .panel .sthead { margin-bottom: 4px; }
-  .lobbygrid > div:not(.panel) { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
-  /* square ring, as big as the leftover box allows once the seats around it (≈48px each side) have room */
-  html:root .lobbygrid .ring { width: min(100% - 70px, 100cqh - 96px, 420px); margin: 0; }
-  .lobbygrid > div:not(.panel) { container-type: size; align-self: stretch; width: 100%; } /* size containment: it must be told its width */
-  /* the seat shifts below assume a one-line name and status: a long bot name ellipsizes instead of growing the seat into the panel */
-  .lobbygrid .pod { width: 84px; }
   .lobbygrid .pod :is(.nm, .st) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lobbygrid .pod .dd { max-width: 84px; } /* the side seats sit at the screen's edge: a seat-wide picker stays on screen */
+  .lobbygrid .pod .dd { max-width: 100%; }
+  .lobbygrid .lbopts { padding: 6px 10px; }
+  .lobbygrid .tablecol > .actions { padding-top: 4px; }
+  .lobbygrid .lbopts > :is(.linkrow, .rankchip) { margin-bottom: 6px; }
+  .lobbygrid .lbopts > :last-child { margin-bottom: 0; }
+  .lobbygrid .lbopts #sharelink { display: none; } /* Copy and Text carry the link: the row keeps room for Friends */
+  .lobbygrid .lbopts .linkrow > .btn { flex: 1 1 0; }
+  .lobbygrid .lbopts > .aside { display: none; } /* the hint: the buttons and the seats say it */
 }
-/* Standing up, the table runs the screen's width (the side seats sit at its edges, inside it). Your seat moves down
-   and the seat across moves up until both sit 8px clear of the table's edge: "You" below it, the across seat's bot
-   picker above it. A seat is a fixed size but the table scales, so each shift is a fixed part plus a share of the
-   table's width (a margin's % is that width). The table is also capped by height, so those seats fit above and below
-   it. Top-down draws a round table, taller than Seated's oval, so its seats go further out and the table is smaller. */
-@media (max-width: 700px) and (orientation: portrait) {
-  html:root .lobbygrid .ring { width: min(100% - 8px, (100cqh - 222px) * 2.15, 460px); }
-  html:root .lobbygrid :is(.ring[data-n="4"] .pod[data-pod="2"], .ring[data-n="2"] .pod[data-pod="1"]) { margin-top: calc(8.9% - 69px); }
-  html:root .lobbygrid .ring .pod.me { margin-top: calc(64px - 10.5%); }
-  html:root:not([data-cam]) .lobbygrid .ring { width: min(100% - 8px, (100cqh - 248px) / .7, 460px); }
-  html:root:not([data-cam]) .lobbygrid :is(.ring[data-n="4"] .pod[data-pod="2"], .ring[data-n="2"] .pod[data-pod="1"]) { margin-top: calc(-32px - 2%); }
-  html:root:not([data-cam]) .lobbygrid .ring .pod.me { margin-top: calc(59px - 2.75%); }
-}
-@media (orientation: landscape) and (max-height: 500px) {
-  html:root .lobbygrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 16px; height: calc(100svh - 92px - env(safe-area-inset-bottom)); }
-  .lobbygrid > .panel { align-self: start; max-height: 100%; padding: 10px 14px; }
-  .lobbygrid > .panel :is(.btn, input, .dd-btn, .fbtn) { min-height: 38px; }
-  .lobbygrid > .panel .sthead h2 { font-size: 1.35rem; }
-  .lobbygrid > .panel .gear { width: 36px; height: 36px; }
-  .lobbygrid > div:not(.panel) { height: 100%; }
-}
-
 /* Hand review: its own screen over the hand summary, sliding in from the right. A bar on top (Back · title · Ready);
    only the review under it scrolls. --swel: ms since it opened or closed, so a redraw resumes the slide. */
 body:has(.rvscreen) { overflow: hidden; }
