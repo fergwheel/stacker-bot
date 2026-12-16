@@ -407,10 +407,12 @@ function closeInspect() {
   inspectFrom = null;
 }
 // The swivel: while a pointer is down on the card, the face turns away from it (perspective on .cistage); the glare
-// follows the contact point. Pointer capture keeps a drag going past the card's edge.
+// follows the contact point. Pointer capture keeps a drag going past the card's edge. The touch is measured against
+// the stage (the card's flat, untilted box): the card's own box moves as it tilts, so measuring that fed each tilt back
+// into the next and the card jittered under a finger.
 function tilt(c) {
   let id = null;
-  const at = (e) => { const b = c.getBoundingClientRect(), cl = (v) => Math.max(-1, Math.min(1, v));
+  const at = (e) => { const b = c.parentElement.getBoundingClientRect(), cl = (v) => Math.max(-1, Math.min(1, v));
     const nx = cl((e.clientX - b.left) / b.width * 2 - 1), ny = cl((e.clientY - b.top) / b.height * 2 - 1);
     c.style.setProperty("--rx", `${(-ny * TILT).toFixed(2)}deg`); c.style.setProperty("--ry", `${(nx * TILT).toFixed(2)}deg`);
     c.style.setProperty("--gx", `${((nx + 1) * 50).toFixed(1)}%`); c.style.setProperty("--gy", `${((ny + 1) * 50).toFixed(1)}%`); };
