@@ -60,3 +60,13 @@ test("css: in phone landscape the lobby's table keeps the game's place (no room 
   const land = css("mobile.css").split("@media (orientation: landscape) and (max-height: 500px) {").slice(1).join("\n");
   assert.match(land, /\.lobbygrid \.tablecol > \.ring \{ margin-bottom: 0; \}/);
 });
+
+// catches: the phone avatars going back to 2x (92px at 3-5 seats), which ran the side seats past a 360-375px screen's
+// edges and the top seat's cards onto the table's rim. Measured in a browser: 72 / 66 / 56px keep every seat on a 360px screen.
+test("css: phone seat avatars sized to stay on a 360px screen", () => {
+  const phone = css("camera.css").split("@media (max-width: 600px) {")[1].split("\n}")[0];
+  const av = (sel) => Number(phone.match(new RegExp(`${sel}\\s*\\{ --av: (\\d+)px`))?.[1]);
+  assert.ok(av("\\.ring") <= 72, `3-5 seats: ${av("\\.ring")}`);
+  assert.ok(av('\\.ring\\[data-n="6"\\]') <= 66);
+  assert.ok(av('\\.ring:is\\(\\[data-n="7"\\], \\[data-n="8"\\]\\)') <= 56);
+});

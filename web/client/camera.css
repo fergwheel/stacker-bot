@@ -128,8 +128,8 @@ html.fx-table-back .ring > .disc, html.fx-table-back .ring .pile { animation: ta
 .fxbtn + .cambtn { margin-left: 6px; }
 
 @media (max-width: 600px) {
-  .ring { --av: 92px; }
-  .ring[data-n="6"] { --av: 76px; } .ring:is([data-n="7"], [data-n="8"]) { --av: 64px; } /* crowded tables: 2x would clip at the screen edge */
+  .ring { --av: 72px; } /* 92 ran the side seats past a 375px screen's edges and the top seat's cards onto the rim */
+  .ring[data-n="6"] { --av: 66px; } .ring:is([data-n="7"], [data-n="8"]) { --av: 56px; } /* crowded tables: 2x would clip at the screen edge */
   .pod .typing { right: -14px; padding: 4px 6px; }
 }
 @media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
