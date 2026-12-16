@@ -53,6 +53,13 @@ const SK = {
   alpine: { face: "#fbf7ee", red: "#b2392e", black: "#1f3a2d" },
   rooftop: { face: "#f7f3ff", red: "#e0217f", black: "#1a1238" },
   notebook: { face: "#fffdf7", red: "#d42f35", black: "#1d1b19" },
+  light: { face: "#ffffff", red: "#d43d33", black: "#26272c" },
+  dark: { face: "#f5f5f7", red: "#d23a35", black: "#24252b" },
+  casino: { face: "#fffdf6", red: "#c8102e", black: "#1c1a26" },
+  volcano: { face: "#fff6ea", red: "#c4310f", black: "#2a1a16" },
+  moon: { face: "#fbfcff", red: "#d1352b", black: "#1c2030" },
+  pool: { face: "#ffffff", red: "#e0335a", black: "#12324a" },
+  camp: { face: "#fbf3e2", red: "#b8321f", black: "#2b2118" },
 };
 test("tint: index text keeps its contrast vs the washed face in every skin (still >= 3:1; the table is printed)", () => {
   // The CSS the test relies on really holds these values.

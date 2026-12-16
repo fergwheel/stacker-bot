@@ -5,8 +5,8 @@
 // Item ids: "<slot>:<key>" for a part (e.g. "hat:crown"), "base:<key>" for a premade skin, "bg:<key>" for a
 // background, "emote:<token>" for a picture emote, and "deck:<theme>:<suit>" for one suit of a deck (suit 0-3 is
 // ♠ ♣ ♦ ♥, engine/cards.js order). A deck comes in four pieces, its suits, each with its suit's rarity (SUIT_RARITY:
-// ♠ common, ♣ rare, ♦ epic, ♥ legendary). Crates give suits like any other item, but a suit can come again: a repeat
-// turns into fragments, and fragments unlock a missing suit (CRAFT_COST by its rarity).
+// ♠ common, ♣ rare, ♦ epic, ♥ legendary). Crates give suits like any other item. Anything can come again: a repeat
+// turns into fragments, and fragments unlock anything missing that a crate holds (CRAFT_COST by its rarity).
 //
 // A look is { base, skin, eyes, mouth, face, hair, hairColor, outfit, hat, glasses }. base "custom" builds the bust
 // from the parts; any other base is a premade skin, and of the parts only hat and glasses apply (no hat on a skin
@@ -97,8 +97,10 @@ export const themeSuitName = (t, s) => t?.suits?.[s] ?? SUIT_NAMES[s];
 export const RANK_NAMES = ["3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A", "2"];
 
 // Backgrounds: whole scenes (client/skins.css). Yours alone: nobody else sees it, at a table either.
-// [key, name, rarity]; "patio" is the default (no data-skin attribute).
-export const BACKGROUNDS = [["patio", "Patio", "free"], ["notebook", "Notebook", "common"], ["beach", "Beach Sunset", "rare"], ["alpine", "Alpine", "rare"], ["rooftop", "Rooftop", "epic"]];
+// [key, name, rarity]; "patio" is the default (no data-skin attribute). Light and Dark are the plain ones: no scene, free to all.
+export const BACKGROUNDS = [["patio", "Patio", "free"], ["light", "Light", "free"], ["dark", "Dark", "free"], ["notebook", "Notebook", "common"],
+  ["beach", "Beach Sunset", "rare"], ["alpine", "Alpine", "rare"], ["volcano", "Volcano", "rare"], ["rooftop", "Rooftop", "epic"], ["moon", "Moon", "epic"], ["pool", "Pool Float", "epic"], ["camp", "Campfire", "epic"],
+  ["casino", "Casino", "legendary"]];
 // Emotes: [token, name, rarity]. The token is what goes on the wire: a picture (client/emote.js CUSTOM draws it) or
 // a phrase (client/emote.js PHRASES). Typed emoji and messages are not items: always free.
 export const EMOTES = [["Keep it calm", "Keep it calm", "free"], ["Lay it down", "Lay it down", "free"], ["not calm enough", "not calm enough", "free"],
@@ -187,8 +189,8 @@ export const hatAllowed = (look) => ITEMS.get(`base:${look.base}`)?.hat !== fals
 // ---- crates ----
 // Crates come in four qualities and hold avatar items (parts, skins), scenes, picture emotes and deck suits. Winning
 // a match, and the first Locker visit each day, give a crate of a quality rolled by DROP_ODDS; the season pass gives
-// more. Opening one picks a rarity by the crate's odds (percent, shown to players as is), then an item of it: a deck
-// suit can come again (a repeat gives fragments), anything else only if you don't have it.
+// more. Opening one picks a rarity by the crate's odds (percent, shown to players as is), then any item of it, owned or
+// not: a repeat gives fragments.
 export const CRATES = {
   common: { name: "Common crate", odds: { common: 70, rare: 24, epic: 5, legendary: 1 } },
   rare: { name: "Rare crate", odds: { common: 40, rare: 42, epic: 15, legendary: 3 } },
@@ -205,9 +207,12 @@ export const isTier = (tier) => typeof tier === "string" && Object.hasOwn(CRATES
 // What a crate can hold: every item that isn't free or a season-pass exclusive.
 export const LOOT = [...ITEMS.values()].filter((it) => it.rarity !== "free" && !it.exclusive);
 export const DECK_LOOT = LOOT.filter((it) => it.kind === "deck");
+// Whether fragments can unlock an item: anything a crate can hold.
+export const craftable = (id) => LOOT.includes(ITEMS.get(id));
 
-// Fragments: a deck suit (or pass item) you already hold gives FRAGMENTS[rarity]; unlocking a missing suit costs
-// CRAFT_COST[rarity], four repeats' worth.
+// Fragments: an item from a crate or the pass that you already hold gives FRAGMENTS[rarity]; unlocking a missing item
+// (anything a crate holds: suits, parts, skins, scenes, emotes, bombs) costs CRAFT_COST[rarity], four repeats' worth.
+// Season-pass exclusives can't be unlocked this way.
 export const FRAGMENTS = { common: 5, rare: 10, epic: 25, legendary: 60 };
 export const CRAFT_COST = { common: 20, rare: 40, epic: 100, legendary: 240 };
 
@@ -217,27 +222,34 @@ const pickRarity = (odds, rand) => {
   return "common";
 };
 export const rollDrop = (rand = Math.random) => pickRarity(DROP_ODDS, rand);
-// Open one crate: a list of item ids, one long (a list so a bigger crate could hold more). A rarity with nothing left
-// for you moves to the next one down, then up; with suits in every rarity, there is always something.
+// Open one crate: a list of item ids, one long (a list so a bigger crate could hold more). Any item of the rolled
+// rarity, owned or not (owned is kept for callers; a repeat is paid in fragments by the locker). A rarity with no loot
+// moves to the next one down, then up.
 export function rollCrate(tier, owned, rand = Math.random) {
   if (!isTier(tier)) return [];
   const i = RARITIES.indexOf(pickRarity(CRATES[tier].odds, rand));
   const order = [...RARITIES.slice(0, i + 1).reverse(), ...RARITIES.slice(i + 1)];
   for (const r of order) {
-    const pool = LOOT.filter((it) => it.rarity === r && (it.kind === "deck" || !owned.has(it.id)));
+    const pool = LOOT.filter((it) => it.rarity === r);
     if (pool.length) return [pool[Math.floor(rand() * pool.length)].id];
   }
   return [];
 }
 // Whether a crate would give you anything (false only with no loot at all).
-export const canGive = (tier, owned) => isTier(tier) && LOOT.some((it) => it.kind === "deck" || !owned.has(it.id));
-// Filler for the crate's opening reel: random items at the crate's odds (owned or not; it is only the show).
-export function reelItems(tier, n, rand = Math.random) {
-  return Array.from({ length: n }, () => {
-    const rarity = pickRarity(CRATES[tier].odds, rand);
-    const pool = LOOT.filter((it) => it.rarity === rarity);
-    return (pool.length ? pool : LOOT)[Math.floor(rand() * (pool.length || LOOT.length))].id;
-  });
+export const canGive = (tier, owned) => isTier(tier) && LOOT.length > 0;
+// Filler for the crate's opening reel: n items at the crate's odds (owned or not; it is only the show), no item twice
+// and never skip (the prize, placed by the caller). A rarity whose items are used up gives way to the nearest one left.
+export function reelItems(tier, n, rand = Math.random, skip = null) {
+  const left = new Map(RARITIES.map((r) => [r, LOOT.filter((it) => it.rarity === r && it.id !== skip)]));
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const i = RARITIES.indexOf(pickRarity(CRATES[tier].odds, rand));
+    const r = [...RARITIES.slice(0, i + 1).reverse(), ...RARITIES.slice(i + 1)].find((q) => left.get(q).length);
+    if (!r) break; // fewer items than tiles: the reel is shorter
+    const pool = left.get(r);
+    out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0].id);
+  }
+  return out;
 }
 
 // Watched openings: an Epic or Legendary crate is announced to everyone online, and its spin waits WATCH_MS so they

@@ -21,8 +21,8 @@ test("profile: your avatar shows as a badge linking to the Locker, on the page a
   const p = { name: "Me", rating: 1000, matches: 0, wins: 0, recent: [] };
   const look = { base: "frog", hat: "crown", glasses: "none" };
   const mine = profileHtml(p, "pid123", "", null, look);
-  assert.match(mine, /<h2><a class="pbadge" href="#locker"[^>]*><svg/);
+  assert.match(mine, /<div class="phead"><a class="pbadge" href="#locker"[^>]*><svg/);
   assert.match(mine, /#62b95c/); // the frog's skin: the look you wear, not the default
   assert.doesNotMatch(profileHtml(p, null), /pbadge/);
-  assert.match(homeHtml({ tab: "profile", profile: p, look, err: {} }), /class="pname"><a class="pbadge small" href="#locker"/);
+  assert.match(homeHtml({ tab: "profile", profile: p, look, err: {} }), /<div class="phead"><a class="pbadge" href="#locker"/);
 });

@@ -79,6 +79,18 @@ body:has(.tablegrid) header.top, #screen:has(.tablegrid) > .topmeta, .tablegrid 
 .mchat { display: inline-flex; align-items: center; justify-content: center; flex: none; margin-left: auto; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%;
   background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ghost-line), 0 3px 8px rgba(0, 0, 0, .18); }
 .mchat svg { width: 23px; height: 23px; }
+/* Phones, either way up: the chat picker opens across the whole screen, a little taller, its chips bigger to tap.
+   app.js placeEmotePop leaves left to this rule here and sets only top. */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  html:root .emotepop { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto; padding: 12px 12px 14px; border-radius: 16px; }
+  html:root .emotepop input { min-height: 44px; padding: 6px 14px; border-radius: 12px; }
+  html:root .emotepop .pk-hd { margin-top: 12px; font-size: 12px; }
+  html:root .emotepop .emoterecent { gap: 6px; margin-top: 8px; }
+  html:root .emotepop .emoterecent:not(.favs) { max-height: 126px; } /* 3 rows of chips, then scroll */
+  html:root .emotepop .emoterecent button { width: 38px; height: 38px; font-size: 24px; border-radius: 10px; }
+  html:root .emotepop .emoterecent button.phrase { width: auto; height: 38px; padding: 0 14px; font-size: 14px; white-space: nowrap; border-radius: 19px; }
+  html:root .emotepop .emoterecent button.pic img { width: 28px; height: 28px; }
+}
 /* the table's chat button (the lobby's, and the desktop table's) wears the same chat bubble, round and quiet */
 html:root .emotebtn { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 0;
   background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ghost-line), 0 3px 8px rgba(0, 0, 0, .18); }
@@ -174,11 +186,18 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
     --hcw: clamp(52px, min(52px + (100svh - var(--room) - var(--ringh) - 24px) / 1.4, (100vw - 44px) / 4.25), 104px); }
   /* (100vw - 44px) / 4.25: the widest card that still shows a whole "10" in its corner when 13 cards share the row (the
      index ends 27% of the way across a card; each card shows (row - card) / 12 of itself, plus 2px to spare) */
-  html:not([data-cam]) .tablecol { --ringh: calc(100vw - 84px + 24px); }
+  html:not([data-cam]) .tablecol { --ringh: calc(100vw - 64px + 24px); }
   /* full width, unless the screen is short: then the height left over sets it (a square top-down table is the tallest) */
   .tablecol .ring { width: min(100% - 44px, calc((100svh - var(--room)) * var(--ar, 1))); margin-top: 6px; } /* the side seats stand past the rim: room for them */
   html:not([data-cam]) .tablecol .ring { margin-top: 34px; } /* top-down: the top seat stands above the rim, clear of the bar and the last-move chip */
-  html:not([data-cam]) .tablecol .ring { width: min(100% - 64px, calc((100svh - var(--room)) * var(--ar, 1))); } /* top-down: the side seats stand off the rim, so the table leaves them room */
+  html:not([data-cam]) .tablecol .ring { width: min(100% - 44px, calc((100svh - var(--room)) * var(--ar, 1))); } /* top-down: the side seats stand off the rim, so the table leaves them room */
+  /* top-down: a side seat stands in the middle of the gap between the table's rim and the screen's edge, and a seat on the
+     upper half a little higher, its "Passed" clear of the rail, and yours a little lower, its "You" clear of it. render.js --ux/--uy: the way out from the table through
+     the seat. The seat sits 6% of the ring in from its edge, the rim 15%, the ring 22px in from the column and that 10px
+     in from the screen: the gap's middle is 16px - 1.5% of the ring further out than the seat (1cqw: 1% of the ring).
+     --seatout: a skin's own push back from the rail (Casino's chairs) */
+  html:root:not([data-cam]) .tablecol .ring .pod { margin-left: calc(var(--ux, 0) * (16px - 1.5cqw + var(--seatout, 0px)));
+    margin-top: calc(var(--uy, 0) * (10px + var(--seatout, 0px))); }
   .tablecol .hand { --cw: var(--hcw); padding-top: 22px; min-height: calc(var(--hcw) * 1.4 + 30px); } /* your cards: as big as the screen allows */
   .tablecol .actions { flex-wrap: nowrap; gap: 8px; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
   .tablecol .actions .btn { flex: 1 1 0; min-width: 0; min-height: var(--abh); padding-inline: .4rem; font-size: clamp(.95rem, 2.2svh, 1.2rem); }
@@ -203,6 +222,14 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   html:not([data-cam]) .tablecol .ring { width: min(44vw, calc(100svh - 116px - env(safe-area-inset-top))); } /* top-down's seats stand off every side */
   .tablecol > .handtop { grid-column: 2; grid-row: 2; margin: 0 0 -14px; align-self: end; }
   .tablecol .hand { grid-column: 2; grid-row: 3; align-self: end; padding-top: 18px; min-height: 0; container-type: inline-size; } /* cards fan to fit this column, not the screen */
+  /* A big hand (render.js splits 14 cards or more into two rows) stacks its rows here as on a phone held upright. The
+     hand is its own container, so style.css's split rules (a query on the column around it) never reach the hand
+     itself: its two rows wrap one under the other instead, each fanned to the column's width. */
+  .tablecol .hand.split { flex-wrap: wrap; }
+  .tablecol .hand.split .handrow { display: flex; justify-content: center; width: 100%; }
+  .tablecol .hand.split .handrow + .handrow { margin-top: calc(var(--cw) * -.8); }
+  .tablecol .hand.split .handrow + .handrow > .cbtn:first-child { margin-left: 0; }
+  .tablecol .hand.split .cbtn { --step: clamp(17px, (100cqw - var(--cw) - var(--rg, 0) * 14px) / (var(--rk) - 1), var(--cw) * .82); }
   .tablecol .actions { grid-column: 2; grid-row: 4; flex-wrap: nowrap; gap: 8px; padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); }
   .tablecol .actions .btn { flex: 1 1 0; min-width: 0; padding-inline: .4rem; font-size: .84rem; white-space: nowrap; }
 }
@@ -226,30 +253,39 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   .home .field > span, .home .field > legend { margin-bottom: 4px; }
   html:root .home .panel input, html:root .home .panel .btn, html:root .home .seg span, html:root .home .panel .dd-btn { min-height: 44px; }
 }
-/* Phone home, standing up: a header row. On the left the logo,
-   flush with the panel's left edge and big; on the right the demo table (cards dealt onto it), from the top of the
-   row, a little under the space left (its seat chips stand out past its rim). */
+/* Phone home, standing up: a header row. On the right the demo table (cards dealt onto it), from the top of the row,
+   at its full size on every theme; on the left, in the room it leaves, the pass strip over the logo, flush with the
+   panel's left edge. A theme whose display font runs wide gets a smaller logo (app.js fitLogo), never a smaller table. */
 @media (max-width: 860px) and (orientation: portrait) {
   html:root .home .panel.tabbed { align-self: stretch; } /* full width on every tab, not just tabs whose content fills it */
   /* the tab's scroll box leaves its buttons room for their shadows and focus rings (a full-width button's offset shadow
      was cut off at its right edge), without moving anything */
   html:root .home .panes { padding: 3px 6px 8px; margin: -3px -6px 0; }
-  html:root .hero { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto; column-gap: 10px; align-self: stretch; }
+  html:root .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr auto auto; column-gap: 10px; align-self: stretch; }
   html:root .hero .kick { grid-column: 1; grid-row: 2; align-self: end; margin: 0 0 2px; }
-  html:root .hero h1 { grid-column: 1; grid-row: 3; align-self: end; margin: 0 0 6px; font-size: clamp(2.8rem, 12.5vw, 5rem); }
-  html:root .home .demo { grid-column: 2; grid-row: 1 / 4; justify-self: end; align-self: start; width: min(100% - 20px, 32vw, 150px); margin: 6px 10px 8px 0; }
+  html:root .hero h1 { grid-column: 1; grid-row: 3; align-self: end; margin: 0 0 6px; font-size: clamp(2.8rem, 12.5vw, 5rem); white-space: nowrap; }
+  html:root .home .demo { grid-column: 2; grid-row: 1 / 4; justify-self: end; align-self: start; width: min(32vw, 150px); margin: 6px 10px 8px 0; }
+  /* the strip, and any notice docked over it, stops short of the table: its seat chips and fanned cards reach past
+     its box into the column gap */
+  html:root .hero .bpslot { width: calc(100% - 8px); }
+  /* in that narrower strip the reward's name keeps its room: no › (the whole strip is the button), a smaller icon */
+  html:root .hero .bpstrip { grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding-right: 12px; }
+  html:root .hero .bpgo { display: none; }
+  html:root .hero .bpart { width: 34px; height: 34px; }
 }
 @media (max-width: 860px) and (orientation: portrait) and (max-height: 760px) {
   html:root .hero h1 { font-size: clamp(2.5rem, 11vw, 4rem); }
-  html:root .home .demo { width: min(100% - 20px, 30vw, 120px); }
+  html:root .home .demo { width: min(30vw, 120px); }
 }
 @media (max-width: 860px) and (orientation: portrait) and (max-height: 700px) {
   html:root .hero h1 { font-size: clamp(2.4rem, 10.5vw, 3.4rem); }
-  html:root .home .demo { width: min(100% - 20px, 84px); margin-bottom: 4px; } /* the Play tab, Join box included, still fits */
+  html:root .home .demo { width: 84px; margin-bottom: 4px; } /* the Play tab, Join box included, still fits */
 }
+/* a narrow phone: the strip's reward name a size down, so a wide theme font still fits it */
+@media (max-width: 360px) and (orientation: portrait) { html:root .hero .bpnext b { font-size: .82rem; letter-spacing: .02em; } }
 /* notices (like "won't count toward ranked") clear the tab bar, as errors already do */
-@media (max-width: 860px), (orientation: landscape) and (max-height: 500px) { html:root body:has(.home) #notice { z-index: 70; bottom: calc(84px + env(safe-area-inset-bottom)); }
-  html:root body:has(.home) .cratenote { bottom: calc(84px + env(safe-area-inset-bottom)); } } /* the crate toast too */
+@media (max-width: 860px), (orientation: landscape) and (max-height: 500px) { html:root body:is(:has(.home), :has(.appnav)) #notice { z-index: 70; bottom: calc(84px + env(safe-area-inset-bottom)); }
+  html:root body:is(:has(.home), :has(.appnav)) .cratenote { bottom: calc(84px + env(safe-area-inset-bottom)); } } /* the crate toast too (on home it docks over the pass strip instead, locker.css) */
 /* phone on its side: the title and demo table stand to the left, the panel fills the right */
 @media (orientation: landscape) and (max-height: 500px) {
   body:has(.home) { overflow: hidden; padding-bottom: 0; }
@@ -257,6 +293,7 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
     height: calc(100svh - 22px - env(safe-area-inset-top)); padding: 0 0 calc(64px + env(safe-area-inset-bottom)); box-sizing: border-box; }
   .home .hero { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
   .home .hero h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); }
+  html:root .home .hero .kick { align-self: flex-start; margin: 10px 0 0; } /* over the title at the left, as upright (extras.css's end is the grid's, here a column's right edge) */
   .home .demo { width: min(100%, calc(100svh - 200px)); margin: 6px 0 0; }
   html:root .home .panel.tabbed { min-height: 0; margin: 0; padding: 10px 16px; max-height: none; }
   html:root .home .panel.tabbed::before { -webkit-mask: none; mask: none; }
@@ -265,12 +302,13 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   .home .pane > .field, .home .setrow { margin-bottom: 8px; }
   html:root .home .panel input, html:root .home .panel .btn, html:root .home .seg span, html:root .home .panel .dd-btn { min-height: 40px; font-size: .95rem; }
   /* the tab bar along the bottom, as on a phone held upright */
-  html:root .home .tabs { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; margin: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-radius: 0; box-shadow: none;
-    background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border-top: 1px solid var(--line); }
+  html:root :is(.home .tabs, .appnav) { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; width: auto; margin: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-radius: 0; box-shadow: none;
+    background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border-top: 1px solid var(--line); view-transition-name: tabbar; }
   html:root .tabs .thumb { display: none; }
-  html:root .home .tabs button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 48px; font-size: .68rem; }
-  html:root .home .tabs button[aria-selected="true"] { color: var(--amber); }
+  html:root :is(.home .tabs, .appnav) button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 48px; font-size: .68rem; }
+  html:root :is(.home .tabs, .appnav) button:is([aria-selected="true"], [aria-current="page"]) { color: var(--amber); }
   html:root .tabs .ti { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #screen:has(> .appnav) { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
 
 /* Lobby on a phone: one screen tall. The share panel tightens up on top and the table takes the height left below it
@@ -397,9 +435,9 @@ body:has(.rvscreen) header.top, #screen:has(.rvscreen) > .topmeta { display: non
 @media (orientation: landscape) and (max-height: 500px) { #pane-play > .field, #pane-play > fieldset, #pane-play > .setrow { margin-bottom: 8px; } }
 
 
-/* Beach, Alpine and Rooftop sit the button row on a frosted panel sized to its buttons (skins.css). At the table the
+/* The scene skins (Beach, Alpine, Rooftop, Casino, Volcano, Pool) sit the button row on a frosted panel sized to its buttons (skins.css). At the table the
    buttons share the row's width on a phone, so there the panel spans the column instead of shrinking around them. */
 @media (max-width: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
-  html:root[data-skin]:is([data-skin="beach"], [data-skin="alpine"], [data-skin="rooftop"]) .tablecol .actions:not(.start) {
+  html:root[data-skin]:is([data-skin="beach"], [data-skin="alpine"], [data-skin="rooftop"], [data-skin="volcano"], [data-skin="pool"], [data-skin="camp"]) .tablecol .actions:not(.start) {
     width: auto; margin-inline: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
 }

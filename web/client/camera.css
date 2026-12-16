@@ -127,9 +127,31 @@ html.fx-table-back .ring > .disc, html.fx-table-back .ring .pile { animation: ta
   html:root .ring .pod .av { width: 46px; height: 46px; }
   .pod .fan i { left: -4px; width: 9px; height: 13px; translate: calc(var(--j) * 1.2px) 0; }
   .pod .typing { right: -14px; padding: 4px 6px; }
-  /* phones: the chip goes on the inside, toward the table centre, so the edge seats keep it on screen */
+}
+@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  /* phones, upright or on their side: the top and bottom seats keep the chip beside the avatar (to its right). A side seat stands at the
+     table's rim, where a chip on its inner side sits on the table (and one on its outer side would need the table
+     narrower): its chip goes under the avatar instead, below the cards it holds, and the seat's status line moves
+     down to make room. An upper side seat (3, 5, 6, 7 and 8 players) stands inward from the screen's edge with its foot
+     near the rim, so its chip goes beside it on the side away from the table, where there is room. */
   .pod .cnt { height: 24px; padding: 0 7px 0 6px; gap: 4px; font-size: .95rem; right: auto; left: calc(100% + 3px); }
   .pod .cnt .cb { width: 7px; height: 11px; }
-  .pod.right .cnt { left: auto; right: calc(100% + 3px); }
+  .pod:is(.left, .right):not(.up, .tight) .cnt { top: calc(100% + 8px); left: 50%; right: auto; translate: -50% 0; height: 22px; font-size: .9rem; }
+  html:root .ring .pod:is(.left, .right):not(.up, .tight):has(.cnt) .av { margin-bottom: 33px; }
+  /* the seat grows 25px at its foot; shift it down half that so the avatar stays where it stood */
+  html:root .ring .pod:is(.left, .right):not(.up, .tight):has(.cnt) { translate: 0 12.5px; }
+  .pod.left.up .cnt { left: auto; right: calc(100% + 3px); }
+  /* A tight seat (render.js pod: the middle side seats at 7 and 8 players, the top seat at 6 and 8, the bottom at 7 and 8) has a
+     neighbour where the chip would go, so its chip sits on the seat's foot, over the cards it holds, inside its own
+     footprint. */
+  .pod.tight .cnt { top: calc(100% - 15px); left: 50%; right: auto; translate: -50% 0; height: 22px; font-size: .9rem; }
+  html:root .ring .pod.tight:has(.cnt) .av { margin-bottom: 11px; }
+  /* the top seat's foot reaches the rim: its chip sits a little higher, clear of the table */
+  .pod.up.tight:not(.left, .right) .cnt { top: calc(100% - 21px); }
+}
+/* on its side the ring is short and its seats stand closer, with bigger avatars: a tight chip sits higher on the foot */
+@media (orientation: landscape) and (max-height: 500px) {
+  .pod.tight .cnt { top: calc(100% - 22px); }
+  .pod.up.tight:not(.left, .right) .cnt { top: calc(100% - 28px); }
 }
 @media (prefers-reduced-motion: reduce) { .pod .face, .pod .fan, .pod .typing i, html:root .ring .pod.turn .av::after { animation: none !important; } }

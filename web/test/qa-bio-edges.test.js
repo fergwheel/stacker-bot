@@ -147,7 +147,7 @@ test("profileHtml escapes the bio, hides it when empty, and shows the Bio field 
     assert.ok(!html.includes("<img"), "no raw tag, pid=" + pid);
     assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"));
   }
-  assert.match(profileHtml(p, "pid-12345678"), /<h2>Name, bio and table<\/h2>/);
+  assert.match(profileHtml(p, "pid-12345678"), /<h3 class="kick">Name, bio and table<\/h3>/);
   assert.ok(profileHtml(p, "pid-12345678").includes('value="&lt;img'), "input value escaped");
   assert.ok(!profileHtml(p, null).includes('id="pbio"'));
   assert.ok(!profileHtml({ ...p, bio: "" }, null).includes('class="bio"'));

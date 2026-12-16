@@ -9,17 +9,25 @@
   background: radial-gradient(circle at 50% 40%, rgba(220, 164, 87, .22), transparent 70%), var(--field); box-shadow: inset 0 0 0 2px var(--field-line); }
 .lkbig { width: 112px; height: 112px; overflow: visible; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); }
 .lkmeta h2 { margin-bottom: .2rem; }
-.lkmeta .actions { margin-top: .6rem; }
+/* Two equal pill columns, so the season pass keeps its width when the crate pill is gone (on the Crates tab, or no crates). */
+.lkmeta .actions { margin-top: .6rem; gap: 8px; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 22rem; }
+.lkmeta .lkpill { min-height: 38px; padding: .35rem 1rem; font-size: .85rem; }
+/* the way back to Profile (extras.css .backlink), over the panel's top-left corner */
+.lkback { max-width: 860px; margin: 0 auto 8px; }
 
-.lktabs { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -18px 14px; padding: 0 6px; border-bottom: 1px solid var(--line); }
-.lktabs::-webkit-scrollbar { display: none; }
-.lktabs button { flex: 1 0 auto; min-height: 48px; padding: 0 12px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--mute); cursor: pointer;
-  font: 800 1rem var(--display); text-transform: uppercase; letter-spacing: .08em; }
-.lktabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--amber); }
+/* the seven tabs: equal columns, an icon over a short label, so every one shows on a phone */
+.lktabs { display: grid; grid-template-columns: repeat(var(--n, 7), minmax(0, 1fr)); margin: 0 -18px 14px; padding: 0 6px; border-bottom: 1px solid var(--line); }
+.lktabs button { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; min-height: 56px; padding: 6px 2px 4px; background: none; border: 0;
+  border-bottom: 3px solid transparent; margin-bottom: -1px; color: var(--mute); cursor: pointer; font: 800 .78rem var(--display); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+.lktabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.lktabs button:hover { color: var(--ink); }
+.lktabs button[aria-selected="true"] { color: var(--amber); border-bottom-color: var(--amber); }
+.lktabs button[aria-selected="true"] svg { stroke-width: 2.2; }
+.lktabs .lkbadge { position: absolute; top: 3px; left: calc(50% + 6px); }
 .lkbadge { display: inline-grid; place-items: center; min-width: 1.3em; height: 1.3em; padding: 0 .3em; border-radius: 1em; background: #d6453d; color: #fff; font-size: .75rem; letter-spacing: 0; }
 
 .lkslots { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.lkslots button { min-height: 36px; padding: .3rem .75rem; border-radius: 999px; border: 2px solid var(--field-line); background: var(--field); color: var(--mute); cursor: pointer; font: 600 .85rem inherit; }
+.lkslots button { min-height: 36px; padding: .3rem .75rem; border-radius: 999px; border: 2px solid var(--field-line); background: var(--field); color: var(--mute); cursor: pointer; font: 600 .85rem inherit; white-space: nowrap; }
 .lkslots button[aria-pressed="true"] { color: #fff; background: var(--door); border-color: var(--door-hi); }
 
 .lkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; margin-bottom: 14px; }
@@ -30,6 +38,17 @@
 .lktile.on { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber), 0 6px 16px rgba(0, 0, 0, .3); border-bottom-color: var(--rc, var(--amber)); }
 .lktile.locked .lkic { filter: grayscale(.9) brightness(.55); }
 .lktile.locked .lkname { color: var(--mute); }
+/* The locked item tapped last, and the bar over the tab that unlocks it with fragments (locker.js askBar). */
+.lktile.asked { border-color: var(--rc); box-shadow: 0 0 0 2px var(--rc); }
+.lkask { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 10px; background: var(--field); border: 2px solid var(--field-line);
+  border-left: 5px solid var(--rc); border-radius: 8px; animation: lkask .18s ease-out; }
+.lkask .lkic { flex: none; width: 52px; height: 52px; } .lkask .lkic > svg:not(.card) { width: 52px; height: 52px; } .lkask .lkic .card { --cw: 36px; }
+.lkasktxt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .lkasktxt .aside { margin: 0; font-size: .8rem; }
+.lkask .btn.chipbtn { flex: none; min-height: 34px; }
+.lkaskx { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--mute); font: inherit; cursor: pointer; }
+.lkaskx:hover { color: var(--ink); background: var(--field-line); }
+@keyframes lkask { from { opacity: 0; transform: translateY(-4px); } }
+@media (max-width: 480px) { .lkask { flex-wrap: wrap; } .lkasktxt { flex-basis: calc(100% - 100px); } }
 .lkic { display: grid; place-items: center; width: 100%; height: 64px; }
 .lkgrid.small .lkic { height: 44px; }
 .lkic > svg:not(.card) { width: 64px; height: 64px; overflow: hidden; border-radius: 4px; }
@@ -106,6 +125,15 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 .sc-beach { background-image: url(/skins/beach.svg); background-color: #1c1336; }
 .sc-alpine { background-image: url(/skins/alpine.svg); }
 .sc-rooftop { background-image: url(/skins/rooftop.svg); }
+.sc-light { background-image: radial-gradient(circle at 50% 58%, #e9e9e4 0 30%, #fff 30.5% 36%, rgba(38, 39, 44, .12) 36.5%, transparent 38%); background-color: #f4f4f1; }
+.sc-dark { background-image: radial-gradient(circle at 50% 58%, #1d1e23 0 30%, #2a2b31 30.5% 36%, transparent 37%); background-color: #15161a; }
+.sc-casino { background: radial-gradient(circle at 46% 54%, #26804b 0 13%, #3a2a22 13.5% 18%, transparent 18.5%) center / cover no-repeat,
+  url(/skins/casino-roulette.svg) right -14px center / auto 96% no-repeat, url(/skins/casino.svg) 0 0 / 34px repeat #7d1420; }
+.sc-volcano { background: url(/skins/slab.svg) center / auto 62% no-repeat, url(/skins/volcano.svg) center / cover no-repeat #8a1e05; }
+.sc-moon { background: url(/skins/moonpad.svg) center / auto 62% no-repeat, url(/skins/moon.svg) center / cover no-repeat #03040a; }
+.sc-camp { background: url(/skins/camp-pit.svg) center / auto 60% no-repeat, url(/skins/camp-edge-l.svg) left center / auto 100% no-repeat,
+  url(/skins/camp-edge-r.svg) right center / auto 100% no-repeat, url(/skins/camp.svg) 0 0 / 70px repeat #3b2a1f; }
+.sc-pool { background-image: url(/skins/pool.svg); background-color: #0f6f96; }
 .lkemote { width: 56px; height: 56px; }
 .lkphrase { display: grid; place-items: center; min-height: 56px; max-width: 76px; padding: 4px 8px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: .75rem; font-weight: 700; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
 .lkbox:is(button) { padding: 0; border: 0; background: none; cursor: pointer; }
@@ -123,14 +151,24 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 .face.frame-bronze { box-shadow: 0 0 0 3px #c07a45, 0 0 10px rgba(192, 122, 69, .5); border-radius: 50%; }
 
 @media (max-width: 560px) {
-  .lkhead { gap: 12px; } .lkstage { width: 96px; height: 96px; } .lkbig { width: 82px; height: 82px; }
-  /* the three header buttons get the panel's full width, under the avatar and title, so Home stays on screen */
-  .lkhead { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 0; }
-  .lkmeta { display: contents; } .lkmeta > * { grid-column: 2; } .lkstage { grid-row: 1 / span 2; }
-  .lkmeta .actions { grid-column: 1 / -1; }
-  .lktabs { margin: 0 -14px 12px; } .lktabs button { font-size: .9rem; }
+  .lkhead { gap: 14px; margin-bottom: 10px; } .lkstage { width: 88px; height: 88px; } .lkbig { width: 74px; height: 74px; }
+  .lkmeta { min-width: 0; } .lkmeta h2 { font-size: 1.9rem; } .lkmeta .aside { margin: 0; font-size: .8rem; }
+  .lkmeta .actions { margin-top: .5rem; flex-wrap: wrap; } .lkmeta .lkpill { min-height: 34px; padding: .3rem .8rem; font-size: .78rem; }
+  .lktabs { margin: 0 -14px 12px; padding: 0 2px; } .lktabs button { min-height: 52px; font-size: .62rem; letter-spacing: .04em; } .lktabs svg { width: 20px; height: 20px; }
+  /* the nine parts: three equal columns, three rows, instead of a ragged wrap */
+  .lkslots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lkslots button { min-height: 34px; padding: .2rem .3rem; font-size: .8rem; }
   .lkgrid { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
   .lkranks { gap: 5px; } .lkrank { padding: 6px 2px 5px; } .lkrank .lkname { font-size: .66rem; }
+}
+/* A narrow phone: the title and count stay beside the avatar, the two pills take a full-width row under both. */
+@media (max-width: 380px) {
+  .lkhead { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
+  .lkstage { grid-row: 1 / span 2; }
+  .lkmeta { display: contents; }
+  .lkmeta h2 { grid-column: 2; align-self: end; margin: 0; }
+  .lkmeta .aside { grid-column: 2; align-self: start; }
+  .lkmeta .actions { grid-column: 1 / -1; max-width: none; margin-top: 10px; padding: 0; }
 }
 
 /* Crate opening: a reel of tiles slows to a stop under the centre line. */
@@ -170,8 +208,8 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 .pkick { display: block; font: 800 .7rem var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
 .psub { font-size: .75rem; color: var(--mute); }
 .psub em { color: #7fd18b; font-style: normal; font-weight: 700; }
-.ppcrest svg, .ppart svg, .pcart svg, .ppfart svg { display: block; width: 100%; height: 100%; }
-.pcart .card, .ppfart .card { --cw: 46px; margin: auto; }
+.ppcrest svg, .ppart svg, .ppfart svg { display: block; width: 100%; height: 100%; }
+.ppfart .card { --cw: 46px; margin: auto; }
 /* Season pass popup: header with a segmented XP bar, tiers hung on a chain, footer with the next exclusive. */
 .crateview:has(.pvbox) { padding: 8px; }
 .cvbox.pvbox { width: min(560px, 100%); height: min(94dvh, 920px); display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; border: 0; border-radius: 16px;
@@ -264,20 +302,53 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 .cratenote .lkbox { width: 48px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .cvtile.won, .cvwon, .cratenote, .cvcrate, .lkcrate.flash { animation: none !important; }
+  .cvtile.won, .cvwon, .cratenote, .cvcrate, .lkcrate.flash, .lkask { animation: none !important; }
 }
 
-/* Home: the season pass card at the top of the Play pane: next reward, XP bar, how many tiers to claim. */
-.pcard { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 78px 1fr; grid-template-rows: auto auto; gap: 4px 12px; width: 100%; margin: 0 0 16px; padding: 10px 12px; border-radius: 14px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--rc, var(--amber)) 35%, #1b1a20), #16151b 70%); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rc, var(--amber)) 60%, transparent); }
-.pcart { grid-row: span 2; width: 78px; height: 78px; border-radius: 12px; background: radial-gradient(circle, rgba(255, 255, 255, .16), transparent 70%); }
-.pcmid { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.pcmid b { font: 800 1.25rem var(--display); text-transform: uppercase; letter-spacing: .03em; }
-.pcgo { font-size: .8rem; font-weight: 700; color: var(--amber); }
-
-.pcard:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
-.pcbar { display: block; height: 6px; border-radius: 3px; background: rgba(0, 0, 0, .45); overflow: hidden; }
-.pcbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--amber), #ffd27a); }
+/* Home: the season pass strip above the logo (locker.js passStrip): the next reward's art, its name and the XP left
+   (or how many tiers wait to be claimed), and the bar to it. Its slot keeps the same size while the Locker loads, and
+   home's notices (a crate to open, an invite, a crate to watch) dock over it at exactly its size (app.js dock). */
+/* Above the demo table beside it: on a narrow phone the demo's fanned hand reaches left under the strip's arrow. */
+.bpslot { --bph: 48px; position: relative; z-index: 2; width: min(100%, 300px); height: var(--bph); }
+.bpstrip { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; width: 100%; height: 100%;
+  padding: 0 10px 0 5px; border-radius: 12px; background: color-mix(in srgb, var(--panel) 88%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rc, var(--amber)) 55%, var(--line)), 0 4px 14px rgba(0, 0, 0, .25); -webkit-tap-highlight-color: transparent; }
+.bpstrip:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.bpstrip:hover { box-shadow: inset 0 0 0 1.5px var(--rc, var(--amber)), 0 4px 14px rgba(0, 0, 0, .25); }
+.bpart { width: 38px; height: 38px; border-radius: 9px; background: radial-gradient(circle, color-mix(in srgb, var(--rc, var(--amber)) 30%, transparent), transparent 72%); }
+.bpart svg { display: block; width: 100%; height: 100%; }
+.bpart .card { --cw: 26px; margin: auto; }
+/* the reward's name has the top line to itself; the XP to it (or "N to claim") sits at the end of the bar under it */
+.bpmid { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 7px; row-gap: 5px; min-width: 0; }
+.bpnext { display: contents; }
+.bpnext b { grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 .92rem/1.1 var(--display); text-transform: uppercase; letter-spacing: .04em; color: var(--ink); }
+.bpnext span, .bpnext em { grid-column: 2; grid-row: 2; font-size: .7rem; line-height: 1; font-weight: 700; font-style: normal; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bpbar { grid-column: 1; grid-row: 2; }
+.bpnext em { color: #7fd18b; }
+.bpbar { display: block; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 16%, transparent); overflow: hidden; } /* the track shows on a light or dark panel */
+.bpbar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--amber), #ffd27a); }
+.bpgo { font-size: 1.3rem; line-height: 1; color: var(--mute); }
+/* Docked (home: body.docked, app.js dock measures the slot): a notice covers the strip exactly, same place, size and
+   corners: the invites bar (a crate to watch, then friends' invites) and, when no invite is up, the crate toast. One
+   at a time: the next shows once the first is answered or dismissed. Each is cut to two lines of message, one button
+   and an ✕. */
+body.docked #invites { position: absolute; left: var(--dock-x); top: var(--dock-y); width: var(--dock-w); translate: none; gap: 0; }
+body.docked #invites .invite + .invite, body.docked #invites > div:has(.invite) ~ div .invite { display: none; }
+body.docked #invites .invite, body.docked:not(:has(#invites .invite)) .cratenote { box-sizing: border-box; height: var(--dock-h); border-radius: 12px; border: 0;
+  background: linear-gradient(var(--panel), var(--panel)), var(--bg); box-shadow: inset 0 0 0 1.5px var(--amber), 0 6px 18px rgba(0, 0, 0, .45); }
+body.docked #invites .invite { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 0 4px 0 10px; overflow: hidden; }
+body.docked #invites .watchinv { grid-template-columns: minmax(0, 1fr) auto; box-shadow: inset 0 0 0 1.5px var(--r-epic), 0 6px 18px rgba(0, 0, 0, .45); }
+body.docked #invites .watchinv:has(.t-legendary) { box-shadow: inset 0 0 0 1.5px var(--r-legendary), 0 6px 18px rgba(0, 0, 0, .45); }
+body.docked #invites .wiav { display: none; }
+body.docked #invites .ivmsg, body.docked .cratenote > span:last-child { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  font-size: .74rem; line-height: 1.25; overflow-wrap: anywhere; }
+body.docked #invites .actions { gap: 2px; }
+body.docked #invites .btn { min-height: 30px; padding: .15rem .65rem; font-size: .78rem; }
+body.docked #invites .ivx { width: 28px; min-height: 30px; padding: 0; font-size: 0; box-shadow: none; background: none; }
+body.docked #invites .ivx::before { content: "✕"; font-size: .85rem; color: var(--mute); }
+body.docked:not(:has(#invites .invite)) .cratenote { position: absolute; left: var(--dock-x); top: var(--dock-y); bottom: auto; width: var(--dock-w); max-width: none; translate: none; z-index: 60;
+  gap: 8px; padding: 0 10px 0 5px; }
+body.docked:not(:has(#invites .invite)) .cratenote .lkbox { width: 34px; flex: none; }
 @media (prefers-reduced-motion: reduce) { .pprew.claim, .ppgem.now::before { animation: none !important; } }
 /* The one-time gift popup. */
 .cvbox.gfbox { width: min(460px, 100%); padding: 22px 18px 16px; }

@@ -181,12 +181,11 @@ test("css: the review screen is fixed and hides the site header at every width; 
   assert.match(mobile, /\.rvscreen \{ position: fixed; inset: 0;/, "popup rule kept");
 });
 
-test("css: profile main panel stretches stats and puts nav buttons on the bottom row (>=861px only)", () => {
+// catches: a player's page losing its two columns on a laptop, or phones getting them.
+test("css: a player's page sets stats and matches side by side (>=861px only)", () => {
   const m = extras.match(/@media \(min-width: 861px\) \{\n  \.narrow\.profilepage.*?\n\}/s)[0];
-  assert.match(m, /\.profilepage > \.pmain \{ display: flex; flex-direction: column; \}/);
-  assert.match(m, /\.pgrid \{ flex: 1;/);
-  assert.match(m, /\.pmain > \.actions \{ display: grid; grid-template-columns: repeat\(4, 1fr\)/);
-  assert.doesNotMatch(m, /height: calc\(100svh - 110px\); \}/, "fixed height removed (max-height instead)");
+  assert.match(m, /\.profilepage \.pgrid \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
+  assert.doesNotMatch(extras.replace(m, ""), /\.pgrid \{[^}]*grid-template-columns/, "no columns outside the laptop rule");
 });
 
 // catches: the summary under the review screen staying clickable at some width (the review covers it everywhere now).

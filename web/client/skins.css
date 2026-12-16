@@ -18,7 +18,7 @@
 [data-skin] .pod .av::before { display: none; }
 [data-skin] .rimarc { background: conic-gradient(from calc(var(--a) - 22deg), var(--amber) 0 44deg, transparent 44deg 360deg); filter: drop-shadow(0 0 6px var(--amber)); }
 /* the scenes are busy at the bottom (sand, snow, rooftops): back the play controls so they stay readable */
-[data-skin]:is([data-skin="beach"], [data-skin="alpine"], [data-skin="rooftop"]) .actions:not(.start) { background: var(--panel); border-radius: 14px; padding: 6px 10px; backdrop-filter: blur(8px); width: fit-content; margin-inline: auto; }
+[data-skin]:is([data-skin="beach"], [data-skin="alpine"], [data-skin="rooftop"], [data-skin="volcano"], [data-skin="pool"], [data-skin="camp"]) .actions:not(.start) { background: var(--panel); border-radius: 14px; padding: 6px 10px; backdrop-filter: blur(8px); width: fit-content; margin-inline: auto; }
 /* sheets, pickers and toasts were drawn for Patio's near-black: in a skin they take its own ground, like the lobby sheets */
 [data-skin] :is(select option, .dd-list, .emotepop, .invite), [data-skin] #notice, [data-skin] #error { background: color-mix(in srgb, var(--bg) 90%, var(--ink)); }
 [data-skin] .rv-root { --panel: color-mix(in srgb, var(--bg) 90%, var(--ink)); }
@@ -178,3 +178,313 @@
 [data-skin="notebook"] .card.back .back-fill { fill: #2f5fb3; } [data-skin="notebook"] .card.back { --back-ink: #fffdf7; }
 [data-skin="notebook"] .card.selected .cf { stroke: var(--amber); }
 [data-skin="notebook"] .cbtn[aria-pressed="true"] .card { filter: none; }
+
+/* ============ Light and Dark: a clean page with nothing behind it. Flat panels, a plain table, Outfit throughout ============ */
+[data-skin="light"] { --bg: #f4f4f1; --ink: #26272c; --mute: #6d6e76; --amber: #2f6bd8; --door: #2f6bd8; --door-hi: #4b82e6;
+  --panel: #ffffff; --line: rgba(38, 39, 44, .12); --field: #f7f7f4; --field-line: rgba(38, 39, 44, .2); --ghost-line: rgba(38, 39, 44, .32);
+  --focus: #2f6bd8; --error: #c4362b; color-scheme: light; }
+[data-skin="dark"] { --bg: #15161a; --ink: #e9eaee; --mute: #9b9ca6; --amber: #7aa7ff; --door: #3f73de; --door-hi: #6d98f0;
+  --panel: #1f2025; --line: rgba(255, 255, 255, .09); --field: #18191d; --field-line: rgba(255, 255, 255, .16); --ghost-line: rgba(233, 234, 238, .35);
+  --focus: #7aa7ff; --error: #ff8a7a; color-scheme: dark; }
+:is([data-skin="light"], [data-skin="dark"]) { --ui: "Outfit", system-ui, sans-serif; --display: "Outfit", system-ui, sans-serif; }
+:is([data-skin="light"], [data-skin="dark"]) body { background: var(--bg); font-family: var(--ui); }
+:is([data-skin="light"], [data-skin="dark"]) :is(h1, h2, h3, .wordmark, .code, .winner) { font-weight: 800; text-transform: none; letter-spacing: -.02em; }
+:is([data-skin="light"], [data-skin="dark"]) :is(.wordmark, .hero h1) { color: var(--ink); }
+:is([data-skin="light"], [data-skin="dark"]) .hero h1 { text-shadow: none; letter-spacing: -.05em; }
+:is([data-skin="light"], [data-skin="dark"]) :is(.panel, .home .panel.tabbed::before) { border-top: 0; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px rgba(20, 22, 30, .06); }
+[data-skin="dark"] :is(.panel, .home .panel.tabbed::before) { box-shadow: inset 0 0 0 1px var(--line), 0 18px 40px rgba(0, 0, 0, .35); }
+:is([data-skin="light"], [data-skin="dark"]) .home .panel.tabbed { background: none; box-shadow: none; }
+:is([data-skin="light"], [data-skin="dark"]) :is(.btn, .seg.seg2 span) { font-family: var(--ui); font-weight: 600; text-transform: none; letter-spacing: 0; }
+:is([data-skin="light"], [data-skin="dark"]) .btn { background: var(--door); color: #fff; }
+:is([data-skin="light"], [data-skin="dark"]) .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ghost-line); }
+:is([data-skin="light"], [data-skin="dark"]) :is(input, select, .seg span, .dd-btn) { border-width: 1px; }
+:is([data-skin="light"], [data-skin="dark"]) :is(.field > span:not(.ferr), .field > legend, .kick, .pstats span, .recent .of) { font-family: var(--ui); text-transform: none; letter-spacing: 0; font-weight: 500; font-size: .85rem; color: var(--mute); }
+:is([data-skin="light"], [data-skin="dark"]) :is(.chip, .rankchip, .tag, .badge) { font-family: var(--ui); }
+:is([data-skin="light"], [data-skin="dark"]) :is(.chip, .rankchip, .tag) { border-color: var(--line); }
+:is([data-skin="light"], [data-skin="dark"]) .rimarc { filter: none; }
+html:root:is([data-skin="light"], [data-skin="dark"]) .ring .pod .nm { text-shadow: none; }
+/* Light: the dark-ground bits of the page (chips, bars, the count chip, sheets) go white or ink-tinted */
+[data-skin="light"] :is(.chip, .watchbar > button:not(.btn), .zonecards, .se-root .zones button[data-target]) { background: #fff; border: 1px solid var(--line); }
+[data-skin="light"] :is(select option, .dd-list, .invite), [data-skin="light"] #notice { background: #fff; color: var(--ink); }
+[data-skin="light"] .rv-root { --panel: #fff; }
+[data-skin="light"] :is(.bar, .rv-bar) { background: rgba(38, 39, 44, .08); }
+[data-skin="light"] :is(.turnclock, .hdots span) { background: rgba(38, 39, 44, .1); }
+[data-skin="light"] .howtopage p { color: var(--ink); }
+[data-skin="light"] .elostamp.up { color: #2f7d3a; }
+[data-skin="light"] .pod .cnt { background: #fff; }
+[data-skin="light"] .handtop > .turnbar { background: rgba(38, 39, 44, .07) content-box; }
+[data-skin="dark"] :is(.chip, .watchbar > button:not(.btn), .zonecards, .se-root .zones button[data-target]) { background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+[data-skin="dark"] .pod .cnt { background: #1f2025; }
+/* the table: a flat disc in a plain rim */
+[data-skin="light"] :is(.disc, .demo .disc) { background: #e9e9e4; border: 8px solid #fff; box-shadow: 0 0 0 1px rgba(38, 39, 44, .12), 0 16px 40px rgba(20, 22, 30, .08); }
+[data-skin="dark"] :is(.disc, .demo .disc) { background: #1d1e23; border: 8px solid #2a2b31; box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 20px 50px rgba(0, 0, 0, .45); }
+:is([data-skin="light"], [data-skin="dark"]) .disc::after { display: none; }
+[data-skin="light"] .dseat { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+[data-skin="dark"] .dseat { background: #2a2b31; color: var(--ink); border: 1px solid var(--line); }
+:is([data-skin="light"], [data-skin="dark"]) .dseat:first-of-type { background: var(--door); color: #fff; border-color: var(--door); }
+[data-skin="light"] :is(.play, .dplay) .card { filter: drop-shadow(0 2px 3px rgba(20, 22, 30, .18)); }
+[data-skin="light"] .card .cf { fill: #ffffff; stroke: #d3d3ce; }
+[data-skin="dark"] .card .cf { fill: #f5f5f7; stroke: #3a3b42; }
+:is([data-skin="light"], [data-skin="dark"]) .card .band { opacity: .08; }
+:is([data-skin="light"], [data-skin="dark"]) .card :is(.rk, .face) { font-family: "Outfit", system-ui, sans-serif; font-weight: 700; }
+[data-skin="light"] .card.red :is(text, .band) { fill: #d43d33; } [data-skin="light"] .card.black :is(text, .band) { fill: #26272c; }
+[data-skin="dark"] .card.red :is(text, .band) { fill: #d23a35; } [data-skin="dark"] .card.black :is(text, .band) { fill: #24252b; }
+[data-skin="light"] .card.back .back-fill { fill: #2f6bd8; } [data-skin="light"] .card.back { --back-ink: #ffffff; }
+[data-skin="dark"] .card.back .back-fill { fill: #3f73de; } [data-skin="dark"] .card.back { --back-ink: #f5f5f7; }
+:is([data-skin="light"], [data-skin="dark"]) .card.selected .cf { stroke: var(--amber); }
+
+/* ============ Casino: a card room seen from above, all on red carpet. The table is a poker table, lit from a lamp
+   overhead; a green leather chair behind each player, set a little back from the rail; your hand in a felt tray of its
+   own. Round the room, just poking into the screen where it is quiet: a roulette table top right whose wheel spins now
+   and then, a blackjack table and its players lower left, and people milling about the other two corners by the lamps. Now and then a play is thrown down with a dart through it
+   (app.js SKIN_FX, extras.css "Dart"), only here ============ */
+[data-skin="casino"] { --bg: #0f1a13; --ink: #f3ead2; --mute: #b9b196; --amber: #d8b45c; --door: #9e1b2c; --door-hi: #c0283c;
+  --panel: rgba(16, 34, 24, .88); --line: rgba(216, 180, 92, .18); --field: rgba(0, 0, 0, .35); --field-line: rgba(216, 180, 92, .3);
+  --ghost-line: rgba(243, 234, 210, .5); --focus: #d8b45c; }
+/* the carpet (skins/casino.svg is one tile of it), darker toward the walls, on the page's ::before; the room's moving
+   parts on the ::after, a layer of its own so only it repaints as they move, each pinned to an edge whatever the screen's
+   shape, in the spots a phone leaves quiet: the roulette table (casino-roulette.svg) in from the right edge above the
+   right seat, its wheel showing; the blackjack table (casino-blackjack.svg) in from the left edge below the left seat;
+   the people walking in from off the screen to the corners left over and out again, never by the table or a lamp
+   (casino-people-l/-r.svg), by a floor lamp each, its light
+   running out to the screen's edge (casino-lamps-l/-r.svg, strips from the edge as wide as the light). Placed with the room tool (room-edit.js, ?roomedit). The tables are sized 420 of their units to
+   34.2vh and the strips 1000 to 90vh, the scale the
+   art's people are drawn for: everyone in the room is the same size, about a player's avatar on a phone. The carpet and
+   the room sit under your hand's tray (z-index: the tray is -1) */
+[data-skin="casino"]::before { content: ""; position: fixed; inset: 0; z-index: -3; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(34, 2, 8, .62) 100%), url(/skins/casino.svg) 0 0 / 150px repeat #7d1420; }
+[data-skin="casino"]::after { z-index: -2; background: url(/skins/casino-roulette.svg) right -9.87vh top -8.72vh / auto 34.2vh no-repeat,
+  url(/skins/casino-blackjack.svg) left -5.5vh top 39.07vh / auto 30.94vh no-repeat,
+  url(/skins/casino-people-l.svg) left 0vh top -1.81vh / auto 90vh no-repeat,
+  url(/skins/casino-people-r.svg) right 0vh top 5.25vh / auto 90vh no-repeat,
+  url(/skins/casino-lamps-l.svg) left 0vh top -1.81vh / auto 90vh no-repeat,
+  url(/skins/casino-lamps-r.svg) right 0vh top 5.25vh / auto 90vh no-repeat; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { [data-skin="casino"]::after { display: none; } }
+[data-skin="casino"] body { background: #6e111b; }
+[data-skin="casino"] :is(h1, h2, h3, .wordmark, .code, .winner) { font-family: "Fraunces", Georgia, serif; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+[data-skin="casino"] :is(.wordmark, .hero h1) { color: #e6c56e; text-shadow: 0 2px 0 #3a200c, 0 8px 20px rgba(0, 0, 0, .5); }
+[data-skin="casino"] .kick { font-family: "Fraunces", Georgia, serif; letter-spacing: .14em; }
+[data-skin="casino"] .panel, [data-skin="casino"] .home .panel.tabbed::before { border-top: 0; backdrop-filter: blur(8px);
+  box-shadow: inset 0 0 0 1px rgba(216, 180, 92, .28), 0 20px 50px rgba(0, 0, 0, .55); }
+[data-skin="casino"] .btn { background: linear-gradient(#b42638, #8a1626); color: #fbf1d9; box-shadow: inset 0 0 0 1px rgba(230, 197, 110, .65), 0 6px 16px rgba(0, 0, 0, .4); text-shadow: 0 1px 0 rgba(60, 0, 10, .5); }
+[data-skin="casino"] .btn.ghost { background: rgba(243, 234, 210, .05); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ghost-line); text-shadow: none; }
+[data-skin="casino"] .seg input:checked + span { background: #1d6b3e; border-color: #d8b45c; color: #fbf1d9; }
+[data-skin="casino"] .bar > i { background: #3f9a62; } [data-skin="casino"] .bar.me > i { background: var(--amber); }
+/* the table: a poker table. Green felt, brightest under the lamp, with a gold betting line (the ::after); a thin wooden
+   racetrack round it; then the padded dark leather rail, its roll caught by the light (all one background) */
+[data-skin="casino"] :is(.disc, .demo .disc) { border: 0;
+  background: radial-gradient(ellipse 55% 38% at 38% 22%, rgba(255, 232, 180, .14), transparent 70%),
+    radial-gradient(circle closest-side, transparent 0 75.5%, #241208 75.8%, #7a4a26 76.6%, #a06a3c 78%, #6e4122 79.4%, #241208 80.2%,
+      #1e130e 80.5%, #33241d 83.5%, #4e3a2f 88%, #34251e 93%, #1c120d 98%, #0c0705 100%),
+    radial-gradient(circle at 48% 44%, #3a9a60, #26804b 40%, #1b663c 62%, #124a2b 76%);
+  box-shadow: 0 0 0 2px #0c0705, 0 4px 10px rgba(0, 0, 0, .45), 0 24px 50px rgba(0, 0, 0, .55); }
+[data-skin="casino"] .disc::after { display: block; inset: 19%; border: 1.5px solid rgba(230, 200, 120, .45); }
+/* the seats stand a little further back than in other skins, so the chairs clear the rail (--seatout; render.js --ux/--uy:
+   the way out from the table's centre through each seat; cqw: the ring's width, so it scales with the table, resolved at
+   the seat). mobile.css adds --seatout to its own seat placing on a phone */
+[data-skin="casino"] { --seatout: 2.4cqw; }
+html:root[data-skin="casino"] .ring .pod { margin-left: calc(var(--ux, 0) * var(--seatout)); margin-top: calc(var(--uy, 0) * var(--seatout)); }
+/* your hand's tray: green felt like the table's under a wooden edge, from just above the timer's row (.handtop, which it
+   is anchored to) to the bottom of the column, the screen's on a phone, out past the column's 10px margins. Over the room
+   (z-index -1; the carpet and the room are -3 and -2), under the timer, your cards and the buttons. Where a browser has
+   no anchor positioning there is no tray, and the hand sits on the carpet as in other skins */
+@supports (anchor-name: --a) {
+  html[data-skin="casino"] .tablecol { position: relative; }
+  html[data-skin="casino"] .tablecol > .handtop { anchor-name: --tray; }
+  html[data-skin="casino"] .tablecol::after { content: ""; position: absolute; z-index: -1; left: -10px; right: -10px; top: calc(anchor(--tray top) - 12px); bottom: 0; pointer-events: none;
+    background: linear-gradient(#d39c62, #b47c48 30%, #8a5530 70%, #5e3418) top / 100% 10px no-repeat, linear-gradient(#2a1608, #2a1608) 0 10px / 100% 1.5px no-repeat,
+      linear-gradient(rgba(0, 0, 0, .42), transparent) 0 11.5px / 100% 16px no-repeat,
+      radial-gradient(ellipse 70% 60% at 50% 0, rgba(255, 232, 180, .1), transparent 70%) 0 11.5px / 100% 100% no-repeat,
+      repeating-linear-gradient(45deg, rgba(255, 255, 255, .03) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, rgba(0, 0, 0, .07) 0 1px, transparent 1px 4px),
+      linear-gradient(#21774a, #175c38 55%, #124a2b);
+    box-shadow: 0 -4px 14px rgba(0, 0, 0, .5); }
+}
+/* the lamp over the table: its light spills round it onto the carpet. No z-index: the ring is no stacking context (a -1
+   would drop it under the page's scene); as the ring's first positioned child it paints under the table and the seats */
+html[data-skin="casino"] .ring::before { content: ""; position: absolute; inset: -18%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 214, 150, .3), rgba(255, 196, 120, .13) 55%, transparent); }
+[data-skin="casino"] .dseat { border-radius: 50%; width: 1.9rem; height: 1.9rem; border: 0; color: #fbf1d9; text-shadow: 0 1px 1px rgba(0, 0, 0, .6); box-shadow: 0 2px 5px rgba(0, 0, 0, .5);
+  background: radial-gradient(circle, #9e1b2c 0 46%, #f3ead2 47% 51%, #9e1b2c 52% 62%, transparent 63%), repeating-conic-gradient(#9e1b2c 0 22.5deg, #f3ead2 22.5deg 45deg); }
+[data-skin="casino"] .dseat:first-of-type { background: radial-gradient(circle, #1f1b16 0 46%, #d8b45c 47% 51%, #1f1b16 52% 62%, transparent 63%), repeating-conic-gradient(#1f1b16 0 22.5deg, #d8b45c 22.5deg 45deg); }
+[data-skin="casino"] :is(.play, .dplay) .card { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .55)); }
+[data-skin="casino"] .card .cf { fill: #fffdf6; stroke: #c9b07a; }
+[data-skin="casino"] .card .band { opacity: .12; }
+[data-skin="casino"] .card .rk, [data-skin="casino"] .card .face { font-family: "Fraunces", Georgia, serif; font-weight: 800; }
+[data-skin="casino"] .card.red :is(text, .band) { fill: #c8102e; } [data-skin="casino"] .card.black :is(text, .band) { fill: #1c1a26; }
+[data-skin="casino"] .card.back .back-fill { fill: #7d1424; } [data-skin="casino"] .card.back { --back-ink: #e6c56e; }
+[data-skin="casino"] .card.selected .cf { stroke: var(--amber); }
+
+/* ============ Volcano: a basalt slab table in a pool of lava, seen from above. The lava is still (skins/volcano.svg, on
+   the page's ::before); its bubbles swell and pop on their own layer above it (skins/volcano-bubbles.svg, the ::after),
+   so only they repaint as they move. A basalt throne behind each player ============ */
+[data-skin="volcano"] { --bg: #120706; --ink: #fff0e2; --mute: #d6aa94; --amber: #ff9a1f; --door: #d9400f; --door-hi: #ff6a2a;
+  --panel: rgba(28, 12, 9, .84); --line: rgba(255, 150, 80, .16); --field: rgba(0, 0, 0, .4); --field-line: rgba(255, 150, 80, .3);
+  --ghost-line: rgba(255, 240, 226, .5); --focus: #ffb347; }
+[data-skin="volcano"]::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: url(/skins/volcano.svg) center / cover no-repeat #8a1e05; }
+[data-skin="volcano"]::after { background-image: url(/skins/volcano-bubbles.svg); background-position: center; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { [data-skin="volcano"]::after { display: none; } }
+[data-skin="volcano"] body { background: #120706; }
+[data-skin="volcano"] :is(.wordmark, .hero h1) { color: #ffd27a; text-shadow: 0 0 6px rgba(255, 140, 30, .9), 0 0 30px rgba(255, 70, 10, .7), 0 3px 0 #5a1606; }
+[data-skin="volcano"] .panel, [data-skin="volcano"] .home .panel.tabbed::before { border-top: 3px solid #ff6a1a; backdrop-filter: blur(8px);
+  box-shadow: 0 0 0 1px rgba(255, 110, 30, .2), 0 -6px 30px rgba(255, 90, 20, .12), 0 20px 50px rgba(0, 0, 0, .6); }
+[data-skin="volcano"] .btn { background: linear-gradient(#ffb340, #ff5a14); color: #2a0b02; box-shadow: 0 0 18px rgba(255, 110, 20, .45), inset 0 -3px 0 rgba(120, 20, 0, .35); }
+[data-skin="volcano"] .btn.ghost { background: rgba(255, 240, 226, .05); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ghost-line); }
+[data-skin="volcano"] .seg input:checked + span { background: #b8330c; border-color: #ff8a3a; }
+[data-skin="volcano"] .bar > i { background: #ff5a14; } [data-skin="volcano"] .bar.me > i { background: #ffd27a; }
+/* the table: a basalt slab (skins/slab.svg), its edge glowing where the lava meets it */
+[data-skin="volcano"] :is(.disc, .demo .disc) { border: 0; background: url(/skins/slab.svg) center / cover, #3a2c27;
+  box-shadow: 0 0 0 3px #1b0e0a, 0 0 0 7px rgba(255, 120, 30, .8), 0 0 26px 10px rgba(255, 90, 20, .5), 0 0 90px 30px rgba(255, 60, 10, .28), 0 24px 40px rgba(0, 0, 0, .5); }
+[data-skin="volcano"] .disc::after { display: none; }
+[data-skin="volcano"] .dseat { background: linear-gradient(#4a3a33, #2a1e1a); color: #ffd9b0; border: 1px solid #ff7a2a; box-shadow: 0 0 8px rgba(255, 100, 20, .5); }
+[data-skin="volcano"] .dseat:first-of-type { background: linear-gradient(#ffb340, #ff5a14); color: #2a0b02; }
+[data-skin="volcano"] :is(.play, .dplay) .card { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .6)) drop-shadow(0 0 6px rgba(255, 90, 20, .3)); }
+[data-skin="volcano"] .card .cf { fill: #fff6ea; stroke: #7a3a1c; }
+[data-skin="volcano"] .card .band { opacity: .14; }
+[data-skin="volcano"] .card.red :is(text, .band) { fill: #c4310f; } [data-skin="volcano"] .card.black :is(text, .band) { fill: #2a1a16; }
+[data-skin="volcano"] .card.back .back-fill { fill: #2e1d18; } [data-skin="volcano"] .card.back { --back-ink: #ff8a2a; }
+[data-skin="volcano"] .card.selected .cf { stroke: var(--amber); }
+
+/* ---- the seats at Casino and Volcano, behind each player's bust (the .av::before Patio's lamp used; sized off the bust,
+   so it follows it on a phone): Casino's a plain leather chair ---- */
+html:root:is([data-skin="casino"], [data-skin="volcano"], [data-skin="camp"]) .ring .pod .av::before { display: block; content: ""; position: absolute; z-index: -1; left: 50%; top: -22%;
+  width: 124%; height: auto; aspect-ratio: 72 / 70; translate: -50% 0; border-radius: 0; box-shadow: none; background: url(/skins/seat-casino.svg) center / contain no-repeat; transition: none; }
+html:root[data-skin="casino"] .ring .pod .av::before { filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .45)); }
+/* Volcano's is a round stone, seen from above like the slab, the player sitting on it */
+html:root[data-skin="volcano"] .ring .pod .av::before { background-image: url(/skins/seat-volcano.svg); top: 2%; width: 114%; aspect-ratio: 1; filter: drop-shadow(0 0 7px rgba(255, 90, 20, .55)); }
+/* Campfire's is a log under the player, lying level at every seat: one turned to run along the pit's edge stood upright
+   at a side seat, hidden behind the player, their cards and their count */
+html:root[data-skin="camp"] .ring .pod .av::before { background-image: url(/skins/seat-log.svg); top: 64%; width: 168%; aspect-ratio: 150 / 54; translate: -50% -50%;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .55)); }
+
+/* ============ Moon: out in empty space, the Moon itself for the table ============ */
+[data-skin="moon"] { --bg: #03040a; --ink: #eef1f7; --mute: #a3a9b8; --amber: #ffd166; --door: #e0452b; --door-hi: #ff6a4d;
+  --panel: rgba(12, 14, 24, .82); --line: rgba(200, 210, 235, .14); --field: rgba(0, 0, 0, .4); --field-line: rgba(200, 210, 235, .26);
+  --ghost-line: rgba(238, 241, 247, .5); --focus: #ffd166; }
+[data-skin="moon"]::after { background-image: url(/skins/moon.svg); background-position: center; }
+[data-skin="moon"] body { background: #03040a; }
+[data-skin="moon"] :is(h1, h2, h3, .wordmark, .code, .winner) { font-family: "Archivo", system-ui, sans-serif; font-weight: 800; font-stretch: 125%; text-transform: uppercase; letter-spacing: .1em; }
+[data-skin="moon"] .hero h1 { letter-spacing: .02em; }
+[data-skin="moon"] :is(.wordmark, .hero h1) { color: #f4f6fb; text-shadow: 0 0 24px rgba(160, 190, 255, .35); }
+[data-skin="moon"] .panel, [data-skin="moon"] .home .panel.tabbed::before { border-top: 0; backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px var(--line), 0 20px 50px rgba(0, 0, 0, .6); }
+[data-skin="moon"] .btn { background: #eef1f7; color: #141722; box-shadow: inset 0 -3px 0 rgba(20, 23, 34, .18), 0 6px 18px rgba(0, 0, 0, .4); }
+[data-skin="moon"] .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ghost-line); }
+[data-skin="moon"] .seg input:checked + span { background: #e0452b; border-color: #ff8a70; }
+[data-skin="moon"] .bar > i { background: #8fb4ff; } [data-skin="moon"] .bar.me > i { background: var(--amber); }
+/* the table: the full Moon (skins/moonpad.svg), lit from the upper left, a soft glow round it */
+[data-skin="moon"] :is(.disc, .demo .disc) { border: 0; background: url(/skins/moonpad.svg) center / cover, #b9bbc0;
+  box-shadow: 0 0 30px 4px rgba(210, 220, 255, .16), 0 0 110px 30px rgba(140, 170, 255, .08); }
+[data-skin="moon"] .disc::after { display: none; }
+[data-skin="moon"] .dseat { background: linear-gradient(#f4f6fb, #c3c8d4); color: #141722; border: 1px solid #7d8290; }
+[data-skin="moon"] .dseat:first-of-type { background: #e0452b; color: #fff; border-color: #a8301c; }
+[data-skin="moon"] :is(.play, .dplay) .card { filter: drop-shadow(3px 5px 3px rgba(0, 0, 0, .55)); }
+[data-skin="moon"] .card .cf { fill: #fbfcff; stroke: #5d6170; }
+[data-skin="moon"] .card .band { opacity: .12; }
+[data-skin="moon"] .card .rk, [data-skin="moon"] .card .face { font-family: "Archivo", system-ui, sans-serif; font-weight: 800; }
+[data-skin="moon"] .card.red :is(text, .band) { fill: #d1352b; } [data-skin="moon"] .card.black :is(text, .band) { fill: #1c2030; }
+[data-skin="moon"] .card.back .back-fill { fill: #1c2a4d; } [data-skin="moon"] .card.back { --back-ink: #ffd166; }
+[data-skin="moon"] .card.selected .cf { stroke: var(--amber); }
+
+/* ============ Pool: out in the water, playing in the middle of an inflatable ring. The cards land on the water in the
+   ring and sink a step deeper each time a play lands on them ============ */
+[data-skin="pool"] { --bg: #0f6f96; --ink: #f2fcff; --mute: #c3e9f3; --amber: #ffd23f; --door: #ff5f8a; --door-hi: #ff8aa9;
+  --panel: rgba(8, 62, 88, .8); --line: rgba(220, 250, 255, .18); --field: rgba(0, 40, 60, .35); --field-line: rgba(220, 250, 255, .32);
+  --ghost-line: rgba(242, 252, 255, .6); --focus: #ffd23f; }
+[data-skin="pool"]::after { background-image: url(/skins/pool.svg); }
+[data-skin="pool"] body { background: #0f6f96; }
+[data-skin="pool"] :is(h1, h2, h3, .wordmark, .code, .winner) { font-family: "Archivo", system-ui, sans-serif; font-weight: 900; font-stretch: 120%; text-transform: none; letter-spacing: -.02em; }
+[data-skin="pool"] :is(.wordmark, .hero h1) { color: #fff; text-shadow: 0 3px 0 #ff5f8a, 0 8px 24px rgba(0, 50, 80, .5); }
+[data-skin="pool"] .panel, [data-skin="pool"] .home .panel.tabbed::before { border-top: 0; backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line), 0 18px 40px rgba(0, 40, 60, .35); }
+[data-skin="pool"] .btn { background: linear-gradient(#ff8fae, #ff5f8a); color: #3b0716; box-shadow: inset 0 3px 0 rgba(255, 255, 255, .35), 0 6px 16px rgba(0, 40, 60, .35); }
+[data-skin="pool"] .btn.ghost { background: rgba(255, 255, 255, .08); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ghost-line); }
+[data-skin="pool"] .seg input:checked + span { background: #ff5f8a; border-color: #ffb3c6; color: #fff; }
+[data-skin="pool"] .bar > i { background: #7fe7ff; } [data-skin="pool"] .bar.me > i { background: var(--amber); }
+/* the table: an inflatable ring. The disc itself is clear (the pool shows through its hole) and only throws the ring's
+   shadow; the striped tube is its ::after, masked to a ring. */
+[data-skin="pool"] :is(.disc, .demo .disc) { border: 0; background: radial-gradient(circle closest-side, transparent 50%, rgba(0, 50, 80, .3) 62.5%, transparent 63%);
+  box-shadow: 14px 22px 26px rgba(0, 40, 70, .35); }
+[data-skin="pool"] .disc::after { display: block; inset: 0; border: 0; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .4), transparent 38%),
+    radial-gradient(circle closest-side, transparent 62%, rgba(90, 0, 30, .3) 63.5%, rgba(255, 255, 255, 0) 68%, rgba(255, 255, 255, .55) 75%, rgba(255, 255, 255, 0) 83%, rgba(90, 0, 30, 0) 89%, rgba(90, 0, 30, .38) 100%),
+    repeating-conic-gradient(from 8deg, #ff6f97 0 30deg, #fff3f6 30deg 60deg);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 62.5%, #000 63.5%); mask: radial-gradient(circle closest-side, transparent 62.5%, #000 63.5%); }
+[data-skin="pool"] .dseat { border-radius: 50%; width: 1.9rem; height: 1.9rem; border: 0; color: #3b0716; box-shadow: 0 3px 6px rgba(0, 40, 70, .4);
+  background: radial-gradient(circle, #fff 0 38%, transparent 40%), repeating-conic-gradient(#ffd23f 0 45deg, #fff8dc 45deg 90deg); }
+[data-skin="pool"] .dseat:first-of-type { background: radial-gradient(circle, #fff 0 38%, transparent 40%), repeating-conic-gradient(#ff6f97 0 45deg, #fff3f6 45deg 90deg); }
+[data-skin="pool"] :is(.play, .dplay) .card { filter: drop-shadow(4px 7px 4px rgba(0, 40, 70, .35)); }
+[data-skin="pool"] .card .cf { fill: #ffffff; stroke: #9ccfe0; }
+[data-skin="pool"] .card .band { opacity: .12; }
+[data-skin="pool"] .card .rk, [data-skin="pool"] .card .face { font-family: "Archivo", system-ui, sans-serif; font-weight: 900; }
+[data-skin="pool"] .card.red :is(text, .band) { fill: #e0335a; } [data-skin="pool"] .card.black :is(text, .band) { fill: #12324a; }
+[data-skin="pool"] .card.back .back-fill { fill: #ff5f8a; } [data-skin="pool"] .card.back { --back-ink: #ffffff; }
+[data-skin="pool"] .card.selected .cf { stroke: var(--amber); }
+/* Sinking: each play below the top is --k steps down (counted from the end of the pile, so the milk under it never
+   counts) and animates from one step up to its own, resuming on a re-render from --sk (render.js: ms since the top play
+   landed; unset, it rests where it ends). Three steps down it is gone. */
+[data-skin="pool"] .pile > .play.old { --k: 1; filter: none; animation: sink 1.5s cubic-bezier(.4, 0, .6, 1) both; animation-delay: calc(.25s - var(--sk, 99s)); }
+[data-skin="pool"] .pile > .play.old:nth-last-child(3) { --k: 2; }
+[data-skin="pool"] .pile > .play.old:nth-last-child(n+4) { --k: 3; }
+@keyframes sink {
+  from { scale: calc(1 - (var(--k) - 1) * .09); translate: 0 calc((var(--k) - 1) * 4px); opacity: calc(1 - (var(--k) - 1) * .36); filter: blur(calc((var(--k) - 1) * 1.5px)) brightness(calc(1 - (var(--k) - 1) * .12)); }
+  to { scale: calc(1 - var(--k) * .09); translate: 0 calc(var(--k) * 4px); opacity: calc(1 - var(--k) * .36); filter: blur(calc(var(--k) * 1.5px)) brightness(calc(1 - var(--k) * .12)); } }
+/* a ring of ripples where a play hits the water */
+[data-skin="pool"] .pile > .play.land:not([class*="fx-"])::after { content: ""; position: absolute; left: 50%; top: 50%; width: 140%; aspect-ratio: 1.7; translate: -50% -50%; z-index: -1;
+  border-radius: 50%; pointer-events: none; border: 2px solid rgba(255, 255, 255, .75); box-shadow: 0 0 0 7px rgba(255, 255, 255, .16), inset 0 0 0 5px rgba(255, 255, 255, .12);
+  animation: ripple 1.4s ease-out both; animation-delay: calc(.45s - var(--el, 0ms)); }
+@keyframes ripple { from { scale: .45; opacity: 0; } 12% { opacity: 1; } to { scale: 1.55; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-skin="pool"] .pile > .play.old { animation-delay: -99s; } [data-skin="pool"] .pile > .play.land::after { display: none; } }
+/* the players float: now and then each bobs in the water, on its own beat (render.js --bph: a 9s phase per seat, so a
+   re-render picks the bob up where it was) */
+html:root[data-skin="pool"] .ring .pod .av { animation: bob 9s ease-in-out var(--bph, 0ms) infinite; }
+@keyframes bob { 0%, 62%, 100% { translate: 0 0; } 70% { translate: 0 -6px; } 78% { translate: 0 2px; } 86% { translate: 0 -3px; } 93% { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { html:root[data-skin="pool"] .ring .pod .av { animation: none; } }
+
+/* ============ Campfire: a clearing in the woods at night, seen from above. The table is the fire pit, a ring of stones
+   round glowing coals and charred logs (skins/camp-pit.svg), its fire burning in the middle (camp-flames.svg) and lighting
+   the dirt round it; everyone sits on a log; trees, camping gear and fireflies at the edges (camp-edge-l/-r.svg). When a
+   trick is over its cards burn ============ */
+[data-skin="camp"] { --bg: #120d0a; --ink: #f6ead6; --mute: #bba98e; --amber: #ffb347; --door: #c8501c; --door-hi: #e2662a;
+  --panel: rgba(30, 21, 15, .86); --line: rgba(255, 190, 120, .16); --field: rgba(0, 0, 0, .35); --field-line: rgba(255, 190, 120, .3);
+  --ghost-line: rgba(246, 234, 214, .5); --focus: #ffb347; }
+/* the ground (skins/camp.svg is one tile of it), darker away from the fire, on the page's ::before; the clearing's edges
+   on the ::after, a layer of its own so only it repaints as the fireflies blink, pinned to each side whatever the shape */
+[data-skin="camp"]::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 80% 55% at 50% 36%, transparent 18%, rgba(8, 5, 3, .74) 100%), url(/skins/camp.svg) 0 0 / 220px repeat #3b2a1f; }
+[data-skin="camp"]::after { background: url(/skins/camp-edge-l.svg) left center / auto 100% no-repeat, url(/skins/camp-edge-r.svg) right center / auto 100% no-repeat; will-change: transform; }
+[data-skin="camp"] body { background: #1a120c; }
+[data-skin="camp"] :is(h1, h2, h3, .wordmark, .code, .winner) { font-family: "Archivo", system-ui, sans-serif; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; }
+[data-skin="camp"] :is(.wordmark, .hero h1) { color: #ffcf8a; text-shadow: 0 0 18px rgba(255, 130, 30, .45), 0 2px 0 #3a1c08; }
+[data-skin="camp"] .panel, [data-skin="camp"] .home .panel.tabbed::before { border-top: 0; backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px var(--line), 0 20px 50px rgba(0, 0, 0, .6); }
+[data-skin="camp"] .btn { background: linear-gradient(#e2662a, #b84816); color: #fff6e6; box-shadow: inset 0 -3px 0 rgba(60, 20, 4, .3), 0 6px 16px rgba(0, 0, 0, .45); }
+[data-skin="camp"] .btn.ghost { background: rgba(246, 234, 214, .05); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ghost-line); }
+[data-skin="camp"] .seg input:checked + span { background: #c8501c; border-color: #ffb347; color: #fff6e6; }
+[data-skin="camp"] .bar > i { background: #e2662a; } [data-skin="camp"] .bar.me > i { background: var(--amber); }
+/* the table: the fire pit, with its fire in the middle (the ::after) under the cards. Its light on the ground round it is
+   the ring's ::before, flickering (opacity only, so it costs no repaint; no z-index: as the ring's first positioned child
+   it paints under the table and the seats) */
+[data-skin="camp"] :is(.disc, .demo .disc) { border: 0; background: url(/skins/camp-pit.svg) center / cover, #1c1410;
+  box-shadow: 0 0 24px 4px rgba(255, 140, 40, .25), 0 10px 30px rgba(0, 0, 0, .5); }
+[data-skin="camp"] .disc::after { display: block; inset: 20%; border: 0; border-radius: 0; background: url(/skins/camp-flames.svg) center / contain no-repeat; }
+html[data-skin="camp"] .ring::before { content: ""; position: absolute; inset: -32%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 150, 60, .34), rgba(255, 120, 40, .13) 55%, transparent); animation: firelight 2.6s ease-in-out infinite; }
+@keyframes firelight { 0%, 100% { opacity: 1; } 30% { opacity: .78; } 55% { opacity: .95; } 80% { opacity: .82; } }
+/* when a trick is over its cards burn: they scorch, blacken and crumble to nothing while a flare of flames goes up over
+   them (render.js .pile.burn, while app.js holds the finished trick on the table; --bel: ms since it ended, so a re-render
+   carries on mid-burn). Half a second to see who took it first */
+[data-skin="camp"] .pile.burn .play .card { animation: cardburn 1s cubic-bezier(.45, 0, .75, .6) both; animation-delay: calc(.5s - var(--bel, 0ms)); }
+[data-skin="camp"] .pile.burn::after { content: ""; position: absolute; left: -85px; top: -80px; width: 170px; height: 160px; z-index: 60; pointer-events: none;
+  background: url(/skins/camp-flames.svg) center / contain no-repeat; animation: cardflare 1.1s ease-out both; animation-delay: calc(.45s - var(--bel, 0ms)); }
+@keyframes cardburn {
+  0% { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .5)); }
+  30% { filter: sepia(.7) saturate(1.8) brightness(.95) drop-shadow(0 0 6px #ff7a1a); }
+  60% { filter: sepia(1) saturate(2.6) brightness(.42) hue-rotate(-14deg) drop-shadow(0 0 9px #ff5a0a); opacity: 1; scale: .96; rotate: 2deg; }
+  85% { filter: brightness(.1) drop-shadow(0 0 4px #ff4a00); opacity: .7; scale: .9; rotate: 4deg; }
+  100% { filter: brightness(0) blur(2px); opacity: 0; scale: .82; rotate: 6deg; } }
+@keyframes cardflare { 0% { opacity: 0; scale: .4; } 30% { opacity: 1; scale: 1.05; } 75% { opacity: .85; scale: 1.1; } 100% { opacity: 0; scale: 1.25; } }
+@media (prefers-reduced-motion: reduce) { html[data-skin="camp"] .ring::before { animation: none; } [data-skin="camp"] .pile.burn .play .card { animation: none; filter: sepia(1) brightness(.4); opacity: .5; } [data-skin="camp"] .pile.burn::after { display: none; } }
+[data-skin="camp"] .dseat { background: linear-gradient(#8a5a34, #5e3a1c); color: #fbefd9; border: 1px solid #2a180c; }
+[data-skin="camp"] .card .cf { fill: #fbf3e2; stroke: #8a6a44; }
+[data-skin="camp"] .card .band { opacity: .12; }
+[data-skin="camp"] .card .rk, [data-skin="camp"] .card .face { font-family: "Archivo", system-ui, sans-serif; font-weight: 800; }
+[data-skin="camp"] .card.red :is(text, .band) { fill: #b8321f; } [data-skin="camp"] .card.black :is(text, .band) { fill: #2b2118; }
+[data-skin="camp"] .card.back .back-fill { fill: #2f4a2a; } [data-skin="camp"] .card.back { --back-ink: #f2c46d; }
+[data-skin="camp"] .card.selected .cf { stroke: var(--amber); }

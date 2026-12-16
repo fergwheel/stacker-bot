@@ -189,6 +189,25 @@
   70% { translate: 0 0; }
   to { opacity: 1; translate: 0 0; scale: 1; filter: drop-shadow(0 4px 5px rgba(0,0,0,.5)); } }
 @media (prefers-reduced-motion: reduce) { .play.fx-spin, .play.fx-boomerang, .play.fx-ufo .card, .play.fx-ufo::before, .play.fx-ufo::after { animation: none !important; } .play.fx-ufo::before, .play.fx-ufo::after { display: none; } }
+/* Dart (the Casino scene's own, app.js SKIN_FX): the play is thrown down hard with a dart through it, pinning it to the
+   felt. It slams, the cards jolt, a puff comes off the felt and the dart quivers. The dart stays stuck in those cards
+   while they are on the pile (render.js keeps fx-dart on every play, landed or not); it leans the same way whatever the
+   play's own tilt. Scoped to Casino: in any other background a dart play is an ordinary one. */
+[data-skin="casino"] .play.fx-dart { --d: calc(-1 * var(--el, 0ms)); }
+[data-skin="casino"] .play.fx-dart.land { animation: dartthrow .38s cubic-bezier(.5, 0, .9, .45) both, dartjolt .45s ease-out; animation-delay: var(--d), calc(var(--d) + .38s); }
+@keyframes dartthrow {
+  from { translate: var(--fx) var(--fy); scale: 1.7; opacity: .8; transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(calc(var(--rot) - 18deg)); }
+  to { translate: 0 0; scale: 1; opacity: 1; transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(var(--rot)); } }
+@keyframes dartjolt { 0% { scale: .93; translate: 0 2px; } 25% { scale: 1.03; translate: -3px -1px; } 50% { scale: .99; translate: 2px 1px; } 75% { translate: -1px 0; } 100% { scale: 1; translate: 0 0; } }
+[data-skin="casino"] .play.fx-dart::after { content: ""; position: absolute; left: calc(50% - 5px); top: calc(50% - 62px); width: 68px; height: 68px; z-index: 50; pointer-events: none;
+  background: url(/skins/dart.svg) center / contain no-repeat; transform-origin: 7% 91%; rotate: calc(-1 * var(--rot)); }
+[data-skin="casino"] .play.fx-dart.land::after { animation: dartquiver .7s ease-out both; animation-delay: calc(var(--d) + .38s); }
+@keyframes dartquiver { 0% { rotate: calc(9deg - var(--rot)); } 18% { rotate: calc(-7deg - var(--rot)); } 36% { rotate: calc(5deg - var(--rot)); }
+  54% { rotate: calc(-3deg - var(--rot)); } 72% { rotate: calc(1.5deg - var(--rot)); } 100% { rotate: calc(-1 * var(--rot)); } }
+[data-skin="casino"] .play.fx-dart.land::before { content: ""; position: absolute; left: 50%; top: 50%; width: 120%; aspect-ratio: 1; translate: -50% -50%; z-index: -1; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 240, 200, .55) 0 18%, rgba(255, 207, 74, .25) 38%, transparent 62%); animation: dartpuff .6s ease-out both; animation-delay: calc(var(--d) + .38s); }
+@keyframes dartpuff { from { scale: .3; opacity: 1; } to { scale: 1.6; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-skin="casino"] .play.fx-dart, [data-skin="casino"] .play.fx-dart::after { animation: none !important; } [data-skin="casino"] .play.fx-dart::before { display: none; } }
 /* Milk bomb (render.js milkHtml): after the bomber's hop (camera.css fx-hop), a puddle splashes out under the pile and
    throws a few drops. Times count from the bomb (--el); each piece rests where it ends up. */
 .milk { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: -1; rotate: var(--th); pointer-events: none; }
@@ -507,31 +526,51 @@ body::before { content: ""; position: fixed; z-index: 1000; top: 0; left: 0; rig
 @media (max-width: 600px) { .fsheet { top: 8px; left: 8px; right: 8px; width: auto; transform-origin: top center; } }
 @media (prefers-reduced-motion: reduce) { .chev, .frow-dd, .fsheet, .scrim { transition: none; } }
 
-/* ---------- profile / player page: whole screen on laptops, columns scroll on their own; phones keep the narrow stack ---------- */
-.pside, .pside > .panel + .panel { margin-top: 16px; } /* the side column keeps the .narrow stack gap */
+/* ---------- a player's page (someone else's): whole screen on laptops, stats | matches; phones keep the narrow stack ---------- */
 @media (min-width: 861px) {
-  .narrow.profilepage { max-width: none; margin: 8px 0 0; display: grid; gap: 16px; align-items: stretch; }
-  .profilepage.you { grid-template-columns: minmax(0, 2.2fr) minmax(320px, 1fr); }
-  /* both columns as tall as the taller one, capped at the screen; past that each scrolls on its own */
-  .profilepage > .pmain, .profilepage > .pside { max-height: calc(100svh - 110px); overflow-y: auto; margin: 0; }
-  .profilepage > .pside { display: flex; flex-direction: column; gap: 16px; } .profilepage > .pside > .panel { margin: 0; }
-  .profilepage > .pside > .panel:last-of-type { flex: 1; }
-  /* the main panel fills its height: stats stretch, nav buttons sit along the bottom edge */
-  .profilepage > .pmain { display: flex; flex-direction: column; }
-  .profilepage .pgrid { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: stretch; }
-  .profilepage .pgrid > .pcol:first-child { display: flex; flex-direction: column; }
-  .profilepage .pgrid > .pcol:first-child > .pstats:not(.vstats) { flex: 1; grid-auto-rows: 1fr; }
-  .profilepage .pstats div { align-content: center; }
-  .profilepage .pgrid > .pcol:last-child:has(> .aside:only-child) { display: grid; place-items: center; border: 1px dashed var(--line); border-radius: 12px; }
-  .profilepage .pmain > .actions { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 20px; }
+  .narrow.profilepage { max-width: none; margin: 8px 0 0; }
+  .profilepage > .pmain { margin: 0; }
+  .profilepage .pgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+  .profilepage .pgrid > .pcol:last-child:has(> .aside:only-child) { display: grid; place-items: center; min-height: 160px; border: 1px dashed var(--line); border-radius: 12px; }
 }
 @media (min-width: 861px) { body:has(.profilepage) #screen { max-width: min(100vw, 94rem); padding-left: clamp(16px, 3vw, 48px); padding-right: clamp(16px, 3vw, 48px); } }
 
-/* Your avatar as a round badge: beside the Profile heading and the name on the home Profile tab; opens the Locker. */
+/* ---------- the Profile tab (yours): one scroll ----------
+   Your avatar (it opens the Locker) and name; the Locker and past games as two equal tiles; then stats, matches,
+   your name, bio and table code, and your player code, each under a small heading. */
+.phead { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+html:root .phead .pbadge { width: 60px; height: 60px; margin: 0; }
+.phname { min-width: 0; }
+.phead .pname { margin: 0; flex-wrap: wrap; overflow-wrap: anywhere; }
+.phead .bio { margin: 4px 0 0; font-size: .88rem; }
+.pdoors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pdoor { position: relative; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 12px; border-radius: 14px; background: var(--field);
+  box-shadow: inset 0 0 0 1.5px var(--field-line); color: var(--ink); text-decoration: none; transition: box-shadow .15s; }
+.pdoor:hover { box-shadow: inset 0 0 0 1.5px var(--amber); }
+.pdoor:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.pdoor svg { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--amber); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pdoor > span { display: grid; gap: 2px; min-width: 0; }
+.pdoor b { font: 800 1.05rem/1.1 var(--display); text-transform: uppercase; letter-spacing: .04em; }
+.pdoor small { font-size: .74rem; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdoor .badge { position: absolute; top: -6px; right: -6px; margin: 0; background: #d6453d; color: #fff; }
+/* A narrow phone: the icon goes above the words, so the title and its line keep the tile's full width. */
+@media (max-width: 360px) { .pdoor { flex-direction: column; align-items: flex-start; gap: 6px; } .pdoor > span { width: 100%; } }
+/* Each section starts under a hairline, its heading in full ink, so it reads apart from the field labels under it. */
+html:root .pyou > h3.kick { margin: 20px 0 10px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--ink); }
+.pyou :is(.linkrow, .aside) + label.field { margin-top: 14px; }
+.pyou > .recent { margin-top: 0; }
+.pyou > .pstats + .aside { margin-top: 8px; }
+.pyou > .plinks { margin-top: 22px; font-size: .8rem; }
+
+/* A page one step in from a tab (the Locker, past games, a player): a pill back to it, above the page's panel. */
+.backlink { display: inline-flex; align-items: center; gap: .35rem; min-height: 36px; margin: 0 0 8px; padding: 0 .9rem 0 .6rem; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--ghost-line);
+  color: var(--ink); font: 800 .85rem var(--display); letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
+.backlink span { font-size: 1.3rem; line-height: 0; margin-top: -2px; }
+.backlink:hover { box-shadow: inset 0 0 0 1.5px var(--amber); }
+.lkback .backlink { margin: 0; }
+
+/* Your avatar as a round badge, beside your name on the Profile tab; opens the Locker. */
 .pbadge { display: inline-block; flex: none; width: 52px; height: 52px; padding: 4px; margin-right: 10px; vertical-align: middle; border-radius: 50%;
   background: var(--field); box-shadow: inset 0 0 0 2px var(--amber); transition: transform .12s; }
 .pbadge:hover { transform: scale(1.06); }
 .pbadge svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }
-/* Home Profile tab: the Locker link, top right across from your name. */
-.pname .plocker { margin-left: auto; min-height: 0; padding: .55rem 1.1rem; font-size: .95rem; letter-spacing: .1em; box-shadow: 0 0 0 2px rgba(255, 190, 90, .25), 0 4px 14px rgba(255, 170, 60, .35); }
-.pbadge.small { width: 40px; height: 40px; padding: 3px; margin-right: .5rem; }

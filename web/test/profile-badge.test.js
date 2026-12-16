@@ -28,7 +28,7 @@ test("badge shows the look it is given: two looks render different art", async (
 test("a missing look falls back without throwing, badge still links to the Locker", async () => {
   const { homeHtml, profileHtml } = await import("../client/render.js");
   assert.match(profileHtml(p, "pid"), /<a class="pbadge" href="#locker"/);
-  assert.match(homeHtml({ tab: "profile", profile: p, err: {} }), /class="pbadge small" href="#locker"/);
+  assert.match(homeHtml({ tab: "profile", profile: p, err: {} }), /<a class="pbadge" href="#locker"/);
 });
 
 test("home: badge only on the Profile tab, none while the profile loads", async () => {
@@ -46,9 +46,23 @@ test("a name with markup is escaped next to the badge", async () => {
   assert.match(html, /&lt;b&gt;x&lt;\/b&gt;/);
 });
 
-test("home Profile tab: the Locker link sits in the name row, not the bottom actions", async () => {
+// catches: the Profile tab growing back a maze of buttons: the Locker and past games are two tiles side by side under
+// the name, and nothing else on the tab is a button to them.
+test("home Profile tab: the Locker and past games are two tiles under the name, the only ways in", async () => {
   const { homeHtml } = await import("../client/render.js");
   const html = homeHtml({ tab: "profile", profile: p, look: frog, err: {} });
-  assert.match(html.split('<p class="pname">')[1].split("</p>")[0], /<a class="btn plocker" href="#locker">Locker<\/a>$/);
-  assert.doesNotMatch(html, /class="btn ghost" href="#locker"/);
+  assert.doesNotMatch(html.split('<p class="pname">')[1].split("</p>")[0], /href=/, "no link in the name row");
+  const doors = html.split('<div class="pdoors">')[1].split("</div>")[0];
+  assert.match(doors, /^<a class="pdoor" href="#locker">.*<b>Locker<\/b>.*<a class="pdoor" href="#games">.*<b>Past games<\/b>/);
+  assert.doesNotMatch(html, /class="btn[^"]*" href="#(locker|games)"/);
+  assert.equal(html.split('<div class="pdoors">').length, 2, "one row of tiles");
+});
+
+test("home Profile tab: the Locker tile counts the crates to open, else what you have unlocked", async () => {
+  const { homeHtml } = await import("../client/render.js");
+  const tile = (locker) => homeHtml({ tab: "profile", profile: p, look: frog, err: {}, locker }).split('<a class="pdoor" href="#locker">')[1].split("</a>")[0];
+  assert.match(tile({ have: 10, all: 110, crates: 2 }), /<small>2 crates to open<\/small>.*<i class="badge" aria-label="2 to open">2<\/i>/);
+  assert.match(tile({ have: 10, all: 110, crates: 1 }), /<small>1 crate to open<\/small>/);
+  assert.match(tile({ have: 10, all: 110, crates: 0 }), /<small>10 of 110 unlocked<\/small><\/span>$/, "no badge");
+  assert.match(tile(null), /<small>Your look, decks and crates<\/small><\/span>$/, "Locker still loading");
 });

@@ -5,7 +5,8 @@
 import { avatarSvg } from "./avatars.js";
 import { CRATES, ITEMS, RARITY_NAME } from "./cosmetics.js";
 import { crateArt, crateOpenArt } from "./crate-art.js";
-import { spinReel } from "./locker.js";
+import { crateUnlock } from "./crate-sound.js";
+import { LID_MS, spinReel } from "./locker.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -25,8 +26,8 @@ export function watchInit(bar) {
 
 function drawBar() {
   W.bar.innerHTML = [...W.offers.values()].map((m) => `<div class="invite watchinv" role="status"><span class="wiav" aria-hidden="true">${avatarSvg(m.look)}</span>` +
-    `<span><b>${esc(m.from)}</b> is opening a <b class="t-${m.tier}">${esc(CRATES[m.tier]?.name ?? "crate")}</b>. Watch the spin?</span>` +
-    `<span class="actions"><button type="button" class="btn" data-act="watchCrate" data-id="${m.id}">Watch</button><button type="button" class="btn ghost" data-act="skipCrate" data-id="${m.id}">Dismiss</button></span>` +
+    `<span class="ivmsg"><b>${esc(m.from)}</b> is opening a <b class="t-${m.tier}">${esc(CRATES[m.tier]?.name ?? "crate")}</b>. Watch the spin?</span>` +
+    `<span class="actions"><button type="button" class="btn" data-act="watchCrate" data-id="${m.id}">Watch</button><button type="button" class="btn ghost ivx" data-act="skipCrate" data-id="${m.id}" aria-label="Dismiss">Dismiss</button></span>` +
     `<i class="wibar" style="animation-duration:${m.in}ms" aria-hidden="true"></i></div>`).join("");
 }
 
@@ -65,6 +66,7 @@ export function onCrateSpin(m) {
   box.classList.remove("shake");
   box.classList.add("burst");
   box.innerHTML = crateOpenArt(m.tier);
+  crateUnlock();
   v.querySelector(".cvsub").textContent = "";
   // The same pause the opener's screen takes for the lid, then the same reel.
   setTimeout(() => {
@@ -76,5 +78,5 @@ export function onCrateSpin(m) {
       v.firstChild.insertAdjacentHTML("beforeend", `<div class="cvwon r-${it.rarity}"><span class="kick">${esc(w.from)} got ${RARITY_NAME[it.rarity]}</span><b>${esc(it.name)}</b>${m.frags ? `<span class="aside">Already theirs: +${m.frags} fragments.</span>` : ""}</div>
 <div class="actions"><button type="button" class="btn" data-act="wvClose">Close</button></div>`);
     });
-  }, reduce() ? 0 : 650);
+  }, reduce() ? 0 : LID_MS);
 }

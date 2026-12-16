@@ -7,12 +7,12 @@ import { SCRIPTS, TIPS, TOUR } from "./tutorial.js";
 import { onTipAct, showTip } from "./coach.js";
 import { CARD_CSS, cardSvg } from "./cards-svg.js";
 import { BOMB_FX, bombFx } from "./bombfx.js";
-import { crateNote, lockerHtml, showGift, lockerLook, lockerOpen, myBg, onLocker, onLockerClick, ownedBgs, ownsEmote, passCard, setBg, xpNote } from "./locker.js";
+import { crateNote, lockerHtml, showGift, lockerLook, lockerOpen, myBg, onLocker, onLockerClick, ownedBgs, ownsEmote, lockerSummary, passStrip, setBg, xpNote } from "./locker.js";
 import { BACKGROUNDS } from "./cosmetics.js";
 import { onCrateSpin, onCrateWatch, watchInit } from "./cratewatch.js";
 import { CUSTOM, DEFAULT_EMOJI, emoteMs, isCustom, isEmote, isPhrase, isSaid, isText, parseFavs, PHRASES, serializeFavs, toggleFav } from "./emote.js";
 import { clearSession, createNet, inApp, isLive, loadSession, saveSession, serverOrigin, unlive } from "./net.js";
-import { CAMS, GUIDES, TABS, esc, invitesHtml, isRankedSetup, boardHtml, gamesHtml, handOverHtml, homeHtml, profileHtml, howtoHtml, joinHtml, keepReview, lobbyHtml, seatBanner, seasonNameHtml, tableHtml, updateHtml } from "./render.js";
+import { CAMS, GUIDES, NAV_TAB, TABS, appNavHtml, esc, invitesHtml, isRankedSetup, boardHtml, gamesHtml, handOverHtml, homeHtml, profileHtml, howtoHtml, joinHtml, keepReview, lobbyHtml, seatBanner, seasonNameHtml, tableHtml, updateHtml } from "./render.js";
 
 document.head.insertAdjacentHTML("beforeend", `<style>${CARD_CSS}</style>`);
 
@@ -54,11 +54,15 @@ const S = {
 };
 const $ = (id) => document.getElementById(id);
 // This browser's leaderboard identity: random, kept in localStorage, never shown. Clearing site data starts a new player.
-S.tab = location.hash === "#friends" ? "friends" : TABS.includes(pref.get("tab")) ? pref.get("tab") : "play";
+// #friends and #profile open home at that tab (the Profile tab is your whole profile; there is no page apart from it).
+const TAB_HASH = { "#friends": "friends", "#profile": "profile" };
+S.tab = TAB_HASH[location.hash] ?? (TABS.includes(pref.get("tab")) ? pref.get("tab") : "play");
 S.tabAt = -1e9;
 function setTab(t, focus = false) {
   S.tab = t; S.tabAt = performance.now(); S.error = ""; S.errAt = null;
   pref.set("tab", t);
+  if (TAB_HASH[location.hash] && TAB_HASH[location.hash] !== t) history.replaceState(null, "", location.pathname + location.search); // a reload opens the tab you're on
+  if (!route().home) { S.tabFrom = t; location.hash = ""; return; } // another menu page's tab bar: home, at that tab (hashchange draws it)
   render();
   if (focus) $("tab-" + t)?.focus();
 }
@@ -78,6 +82,7 @@ function takeCodeLink() {
   if (!location.hash.startsWith("#code=")) return;
   S.linkCode = decodeURIComponent(location.hash.slice(6));
   history.replaceState(null, "", "#profile");
+  S.tab = "profile";
 }
 takeCodeLink();
 if (!pref.get("pid") && !location.hash) history.replaceState(null, "", "#tutorial");
@@ -132,13 +137,18 @@ function applySkin() {
 // and "milk" are Locker items from crates. Everyone at the table sees the bomber's. ("flip", the player who was winning
 // the trick flipping the table, is benched: no item plays it; a bomb that leads a trick beat nobody, so it never flips.)
 // Easter eggs: now and then an ordinary play lands some other way (extras.css, "Rare landings"). Each browser rolls its
-// own, once per play, so other players mostly see the plain slide. Odds per play; ?playfx=ufo (or spin, boomerang, or a list: ufo,spin) forces one (from the list at random).
+// own, once per play, so other players mostly see the plain slide. Odds per play; ?playfx=ufo (or spin, boomerang, dart, or a list: ufo,spin) forces one (from the list at random).
+// A background can add its own, rolled with yours only while you wear it: Casino throws a play down with a dart through it.
+// A background's own never plays in another, forced or not (?playfx=dart does nothing outside Casino).
 const RARE_FX = [["spin", 0.015], ["boomerang", 0.01], ["ufo", 0.005]];
-const FORCE_FX = (new URLSearchParams(location.search).get("playfx") ?? "").split(",").filter((k) => RARE_FX.some(([n]) => n === k));
+const SKIN_FX = { casino: [["dart", 0.12]] };
+const FORCE_FX = (new URLSearchParams(location.search).get("playfx") ?? "").split(",").filter((k) => [...RARE_FX, ...Object.values(SKIN_FX).flat()].some(([n]) => n === k));
 function rareFx() {
-  if (FORCE_FX.length) return FORCE_FX[Math.floor(Math.random() * FORCE_FX.length)];
+  const mine = [...(SKIN_FX[root.dataset.skin] ?? []), ...RARE_FX];
+  const forced = FORCE_FX.filter((k) => mine.some(([n]) => n === k));
+  if (forced.length) return forced[Math.floor(Math.random() * forced.length)];
   let r = Math.random();
-  for (const [k, p] of RARE_FX) if ((r -= p) < 0) return k;
+  for (const [k, p] of mine) if ((r -= p) < 0) return k;
   return "";
 }
 
@@ -185,20 +195,24 @@ function drawEmotes() {
   $("emoterecent").innerHTML = [...PHRASES.filter(ownsEmote), ...Object.keys(CUSTOM).filter(ownsEmote), ...new Set([...DEFAULT_EMOJI, ...recentEmotes()])].map(emoteChip).join("");
 }
 // Wide screens: in the margin right of the table, top level with the 😀, kept on screen. Phones: just above it, right edges level.
+// A phone (either way up) spans the screen with it (mobile.css): only its height is placed, measured at that width.
+const phoneChat = matchMedia("(max-width: 600px), (orientation: landscape) and (max-height: 500px)"); // the same query as mobile.css's picker rule
 function placeEmotePop() {
   // The visible chat button: the table's speech bubble by the hand, else the 😀 (lobby).
   const btn = [...document.querySelectorAll(".mchat, .emotebtn")].find((e) => e.offsetParent !== null); if (emotePop.hidden || !btn) return;
-  const b = btn.getBoundingClientRect(), w = emotePop.offsetWidth, s = emotePop.style;
+  const s = emotePop.style, wide = phoneChat.matches;
+  if (wide) s.left = "";
+  const b = btn.getBoundingClientRect(), w = emotePop.offsetWidth, left = (x) => { if (!wide) s.left = `${x}px`; };
   if (btn.classList.contains("mchat")) { // by the hand: open above it, right edges level
-    s.left = `${Math.max(8, b.right - w)}px`; s.bottom = "auto";
+    left(Math.max(8, b.right - w)); s.bottom = "auto";
     s.top = `${Math.max(8, b.top - 8 - emotePop.offsetHeight)}px`;
   } else if (innerWidth > 600) {
-    s.left = `${Math.max(8, Math.min(b.right + 10, innerWidth - w - 12))}px`;
+    left(Math.max(8, Math.min(b.right + 10, innerWidth - w - 12)));
     s.top = `${Math.max(8, Math.min(b.top, innerHeight - emotePop.offsetHeight - 8))}px`; s.bottom = "auto";
   } else {
     // Phone: above the 😀 when there is room (the lobby); in a game the 😀 sits near the top, so the picker drops below it.
     const h = emotePop.offsetHeight, above = b.top - 8 - h;
-    s.left = `${Math.max(8, b.right - w)}px`; s.bottom = "auto";
+    left(Math.max(8, b.right - w)); s.bottom = "auto";
     s.top = `${above >= 8 ? above : Math.min(b.bottom + 8, innerHeight - h - 8)}px`;
   }
 }
@@ -428,13 +442,14 @@ const net = createNet({
       const key = (c) => [...c].sort((a, b) => a - b).join(",");
       const fx = (cards, kind) => cards.includes(TOP_CARD) ? "crown" : kind === BOMB ? "bomb" : rareFx();
       const last = m.history.at(-1);
-      // S.trick: every card played this trick (the pile keeps only the last 6 plays), for the table flip.
+      // S.trick: every card played this trick, for the table flip. The pile keeps every play of the trick too: capped, a
+      // long trick's bottom play dropped off the table as the next one landed.
       if (!m.table) {
         S.trick = [];
         // A play with everyone else already passed ends the round at once (the table comes back empty):
         // land it on the pile and hold it HOLD_MS before clearing, so it doesn't look skipped.
         if (prev && m.history.length === prev.history.length + 1 && last.action !== "pass") {
-          S.pile = [...(prev.table ? S.pile : []), { seat: last.seat, cards: last.action, fx: fx(last.action, null) }].slice(-6);
+          S.pile = [...(prev.table ? S.pile : []), { seat: last.seat, cards: last.action, fx: fx(last.action, null) }];
           S.landAt = performance.now(); S.holdUntil = S.landAt + HOLD_MS; setTimeout(render, HOLD_MS + 20);
         } else if (prev?.table && m.history.length > prev.history.length) {
           // The round ended on passes: the winning play stays HOLD_MS, so you see who took it before the lead.
@@ -444,7 +459,7 @@ const net = createNet({
         if (!prev?.table) (S.pile = []), (S.trick = []), (S.milk = []), (S.holdUntil = 0); // a new trick: drop a held one
         if (key(S.pile.at(-1)?.cards ?? []) !== key(m.table.cards)) {
           const winning = S.pile.at(-1)?.seat ?? null; // who held the trick before this play
-          S.pile = [...S.pile, { seat: m.tableSeat, cards: m.table.cards, fx: fx(m.table.cards, m.table.pattern.kind) }].slice(-6); S.landAt = performance.now();
+          S.pile = [...S.pile, { seat: m.tableSeat, cards: m.table.cards, fx: fx(m.table.cards, m.table.pattern.kind) }]; S.landAt = performance.now();
           S.trick = [...S.trick, ...m.table.cards];
           if (m.table.pattern.kind === BOMB) playBomb(m.table.cards, winning, m.tableSeat); // full screen, after this render
         }
@@ -579,7 +594,7 @@ function peekAll() {
   const r = route();
   // The home tabs and the two pages show the leaderboard and this browser's profile; refresh on every visit.
   if (r.board || r.home) net.send({ type: "leaderboard", pid, all: S.boardAll });
-  if (r.profile || r.home) net.send({ type: "profile", pid });
+  if (r.home) net.send({ type: "profile", pid });
   if (r.games) net.send({ type: "games", pid });
   if (r.player) net.send({ type: "player", name: r.player });
 }
@@ -590,7 +605,6 @@ const route = () => {
   if (h === "#howto") return { howto: "howto" };
   if (h === "#ratings") return { howto: "ratings" };
   if (h === "#leaderboard") return { board: true };
-  if (h === "#profile") return { profile: true };
   if (h === "#games") return { games: true };
   if (h === "#locker") return { locker: true };
   if (h.startsWith("#player=")) return { player: decodeURIComponent(h.slice(8)) };
@@ -753,7 +767,6 @@ function screenKind() {
   if (r.scenario !== undefined) return tableCode() ? "blocked" : "scenario";
   if (r.howto) return "howto";
   if (r.board) return "board";
-  if (r.profile) return "profile";
   if (r.locker) return "locker";
   if (r.player) return "player";
   if (r.games) return "games";
@@ -788,6 +801,30 @@ function draw() {
   updateCoach();
   if (!emotePop.hidden && !document.querySelector(".emotebtn")) emotePicker(false); // left the table
   if (key && document.activeElement === document.body) document.querySelector(key)?.focus();
+  dock();
+}
+// Home's notices (a crate to open, a friend's invite, someone's crate to watch) dock over the season pass strip, at
+// its place and size (locker.css "Docked"); on every other screen they keep their own spots. The strip's box is
+// measured after each draw and on resize, in page coordinates, so the docked notice scrolls with it.
+function dock() {
+  fitLogo();
+  const slot = $("bpslot"), r = slot?.getClientRects().length ? slot.getBoundingClientRect() : null;
+  document.body.classList.toggle("docked", !!r);
+  if (!r) return;
+  const st = document.body.style;
+  st.setProperty("--dock-x", `${r.left + scrollX}px`); st.setProperty("--dock-y", `${r.top + scrollY}px`);
+  st.setProperty("--dock-w", `${r.width}px`); st.setProperty("--dock-h", `${r.height}px`);
+}
+addEventListener("resize", dock);
+document.fonts?.addEventListener("loadingdone", dock); // a theme's display font arriving changes the logo's width
+// Home's logo on a phone takes the room the demo table leaves it (mobile.css "Phone home"): set in a theme's wide
+// display font it would run under the table, so it shrinks until it fits. Starts from the stylesheet's size each time.
+function fitLogo() {
+  const logo = document.querySelector(".hero h1");
+  if (!logo) return;
+  logo.style.fontSize = "";
+  const room = logo.clientWidth, need = logo.scrollWidth; // whole pixels: aim a pixel under the room
+  if (need > room) logo.style.fontSize = `${(parseFloat(getComputedStyle(logo).fontSize) * (room - 1)) / need}px`;
 }
 // Emotes still floating, as { seat: { emoji, el } } for the pods.
 // A muted seat's messages (anything in a speech bubble) are left out; its emoji still show.
@@ -828,31 +865,21 @@ function drawScreen() {
   const { askRank, askStrength, askControl } = net;
   const code = tableCode();
   const banner = code ? seatBanner({ code, here: !!S.joined, name: loadSession()?.name, lobby: S.joined ? S.lobby : S.seated, pending: S.pending }) : "";
+  // Every menu page but home carries the main menu's tab bar, its own tab lit (render.js NAV_TAB).
+  const nav = (page) => appNavHtml(NAV_TAB[page], S.friends);
   if (r.board) {
     shown = null;
-    screen.innerHTML = boardHtml(S.board, S.boardAll, S.friends, S.season);
-    return;
-  }
-  if (r.profile) {
-    shown = null;
-    // Typed, unsaved text survives re-renders; only the field just saved takes the server's value.
-    // Only fields the player edited count as typed (value differs from what the last render put there).
-    const edited = (id) => { const el = $(id); return el && el.value !== el.defaultValue ? el.value : undefined; };
-    const typed = { pname: edited("pname"), pcode: edited("pcode"), pbio: edited("pbio") };
-    const actOf = { pname: "rename", pcode: "setCode", pbio: "setBio" };
-    screen.innerHTML = profileHtml(S.profile, pid, S.codeErr, S.saved, lockerLook());
-    for (const [id, v] of Object.entries(typed)) if (v !== undefined && !$(id).disabled && actOf[id] !== S.justSaved) $(id).value = v;
-    S.justSaved = null;
+    screen.innerHTML = nav("board") + boardHtml(S.board, S.boardAll, S.friends, S.season);
     return;
   }
   if (r.locker) {
     shown = null;
-    screen.innerHTML = lockerHtml();
+    screen.innerHTML = nav("locker") + lockerHtml();
     return;
   }
   if (r.player) {
     shown = null;
-    screen.innerHTML = profileHtml(S.player?.ask === r.player ? S.player : undefined, null);
+    screen.innerHTML = nav("player") + profileHtml(S.player?.ask === r.player ? S.player : undefined, null);
     return;
   }
   if (r.games) {
@@ -861,13 +888,13 @@ function drawScreen() {
     const key = `games:${list?.map((m) => m.id + m.hands)}:${match?.id}:${match?.hands.length}:${hand}:${err}`;
     if (shown === key) return;
     shown = key;
-    screen.innerHTML = gamesHtml({ list, match, hand, err, code: S.pastCode ?? "" });
+    screen.innerHTML = nav("games") + gamesHtml({ list, match, hand, err, code: S.pastCode ?? "" });
     if (match?.hands[hand]) mountExtra("review", $("review"), { record: match.hands[hand].record, names: match.names, agents: S.agents, askRank, askStrength, askControl, me: match.me }, "mountReview");
     return;
   }
   if (r.howto) {
     shown = null;
-    screen.innerHTML = howtoHtml(S.howto, r.howto);
+    screen.innerHTML = nav(r.howto === "ratings" ? "ratings" : "howto") + howtoHtml(S.howto, r.howto);
     return;
   }
   if (r.scenario !== undefined && code) {
@@ -921,9 +948,11 @@ function drawScreen() {
       const was = cardSpots();
       slideMarker(() => (screen.innerHTML = tableHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), fx: liveFx(), typing: liveTyping(),
         lobby, st: ending ? S.final : st, selected: S.selected, ...(ending ? { canPlay: false, canPass: false } : legality()), pending: S.pending,
-        pile: ending ? [...S.pile, { seat: S.final.tableSeat, cards: S.final.table.cards }].slice(-6) : st.table || performance.now() < S.holdUntil ? S.pile : [], autoPass: S.autoPass, combos: S.combos, order: S.order, passAll: S.passAll,
+        pile: ending ? [...S.pile, { seat: S.final.tableSeat, cards: S.final.table.cards }] : st.table || performance.now() < S.holdUntil ? S.pile : [], autoPass: S.autoPass, combos: S.combos, order: S.order, passAll: S.passAll,
         sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: ownedSkins(), skin: root.dataset.skin ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
         land: performance.now() - S.landAt < PILE_FX_MS ? performance.now() - S.landAt : null,
+        // a finished trick held on the table: ms since it ended (the Campfire burns its cards meanwhile, skins.css)
+        burn: !ending && !st.table && performance.now() < S.holdUntil ? performance.now() - (S.holdUntil - HOLD_MS) : null,
         milk: ending || !(st.table || performance.now() < S.holdUntil) ? [] : S.milk.map((m) => ({ seat: m.seat, el: performance.now() - m.at })),
         dealt: !ending && dealt < 2500 ? dealt : null, ending: ending ? sinceReveal : null,
         watch: S.view !== null && st.hands ? { view: S.view, you: joined.seat } : null,
@@ -938,9 +967,17 @@ function drawScreen() {
   const form = formValues();
   const err = onForm() ? { at: S.errAt, msg: S.error } : {};
   const fin = $("fname"), fname = fin?.value, ffocus = fin && document.activeElement === fin && [fin.selectionStart, fin.selectionEnd]; // a half-typed friend name survives list pushes
+  // The Profile tab's fields: typed, unsaved text survives re-renders; only the field just saved takes the server's
+  // value. Only fields the player edited count as typed (value differs from what the last render put there).
+  const edited = (id) => { const el = $(id); return el && el.value !== el.defaultValue ? el.value : undefined; };
+  const typed = { pname: edited("pname"), pcode: edited("pcode"), pbio: edited("pbio") };
+  const actOf = { pname: "rename", pcode: "setCode", pbio: "setBio" };
   screen.innerHTML = r.lobbyCode
     ? joinHtml({ code: r.lobbyCode, name: form.name, pending: S.pending, peek: S.peek, mine: code === r.lobbyCode || S.peek?.yours >= 0, banner: code === r.lobbyCode ? "" : banner, err })
-    : homeHtml({ ...form, passCard: passCard(), pending: S.pending, banner, err, tab: (S.tab = err.at === "code" || err.at === "create" ? "play" : S.tab), fresh: performance.now() - S.tabAt < 250, board: S.board, profile: S.profile, look: lockerLook(), friends: S.friends, from: S.tabFrom, openRow: S.openRow, myTable: tableCode() });
+    : homeHtml({ ...form, pass: passStrip(), pending: S.pending, banner, err, tab: (S.tab = err.at === "code" || err.at === "create" ? "play" : S.tab), fresh: performance.now() - S.tabAt < 250, board: S.board, profile: S.profile, look: lockerLook(), friends: S.friends, from: S.tabFrom, openRow: S.openRow, myTable: tableCode(),
+      pid, codeErr: S.codeErr, saved: S.saved, locker: lockerSummary() });
+  for (const [id, v] of Object.entries(typed)) if (v !== undefined && $(id) && !$(id).disabled && actOf[id] !== S.justSaved) $(id).value = v;
+  S.justSaved = null;
   // the thumb was drawn at the last tab; move it two frames later so the slide plays across the re-render
   const tabsEl = screen.querySelector(".home .tabs"), tabNow = TABS.indexOf(S.tab);
   if (tabsEl && S.tabFrom !== S.tab) requestAnimationFrame(() => requestAnimationFrame(() => tabsEl.style.setProperty("--i", tabNow)));
@@ -1434,7 +1471,7 @@ window.addEventListener("hashchange", () => {
   takeCodeLink();
   // Navigating off a watched table stops watching it.
   if (S.watch && route().lobbyCode !== S.watch) { net.send({ type: "leave" }); Object.assign(S, { watch: null, view: null, lobby: null, st: null, over: null, final: null }); }
-  if (location.hash === "#friends") S.tab = "friends";
+  if (TAB_HASH[location.hash]) S.tab = TAB_HASH[location.hash];
   if (route().locker) fetchLocker(); // crates earned since the last fetch (a match just won) show up
   S.error = ""; S.errAt = null; S.peek = undefined; if (route().howto) S.howto = 0; peekAll(); startTutorial(); render(); });
 render();

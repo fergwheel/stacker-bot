@@ -9,7 +9,7 @@ import { after, test } from "node:test";
 import WebSocket from "ws";
 
 import { CRAFT_COST, CRATES, DECK_LOOT, DEFAULT_LOOK, FRAGMENTS, ITEMS, KEPT, LOOT, PASSES, SUIT_RARITY, THEMES, XP, XP_PER_TIER, canGive, cleanCards, cleanLook, deckCards, deckId, deckPieces, oldPieceFrags,
-  passFor, rollCrate, seasonOf, tierOf } from "../client/cosmetics.js";
+  passFor, reelItems, rollCrate, seasonOf, seeded, tierOf } from "../client/cosmetics.js";
 import { PASS, legalActions } from "../engine/game.js";
 import { startServer } from "../server/index.js";
 import { openLocker } from "../server/locker.js";
@@ -49,31 +49,45 @@ async function client(server) {
 }
 const PID = "locker-pid-0001";
 
-// catches: a crate repeating an avatar item, scene or emote, giving a pass exclusive, never giving deck suits,
-// ignoring its odds, or running dry once you own everything else.
-test("rollCrate: one item, nothing but deck suits repeats, no exclusives, each quality's odds", () => {
+// catches: a crate that won't repeat what you own (repeats pay fragments), giving a pass exclusive, never giving
+// deck suits, ignoring its odds, or running dry once you own everything.
+test("rollCrate: one item, anything can repeat, no exclusives, each quality's odds", () => {
   let seed = 1;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const owned = new Set(), other = LOOT.filter((it) => it.kind !== "deck");
+  const owned = new Set();
   for (let i = 0; owned.size < LOOT.length; i++) {
-    assert.ok(i < 5000, "everything is reachable");
+    assert.ok(i < 20000, "everything is reachable");
     const got = rollCrate("epic", owned, rand);
     assert.equal(got.length, 1, `roll ${i}`);
     const [item] = got, it = ITEMS.get(item);
     assert.ok(it && !it.exclusive && it.rarity !== "free", `roll ${i}: ${item}`);
-    if (it.kind !== "deck") assert.ok(!owned.has(item), `roll ${i} repeated ${item}`);
     owned.add(item);
   }
-  // Everything owned: crates still give, and only deck suits (each a repeat, so fragments).
+  // Everything owned: crates still give, and every kind still comes up (each a repeat, so fragments).
   assert.equal(canGive("common", owned), true);
-  for (let i = 0; i < 50; i++) assert.equal(ITEMS.get(rollCrate("common", owned, rand)[0]).kind, "deck");
-  assert.ok(other.every((it) => owned.has(it.id)));
+  const kinds = new Set();
+  for (let i = 0; i < 2000; i++) kinds.add(ITEMS.get(rollCrate("common", owned, rand)[0]).kind);
+  assert.deepEqual([...kinds].sort(), [...new Set(LOOT.map((it) => it.kind))].sort());
   for (const [tier, { odds }] of Object.entries(CRATES)) {
     const counts = { common: 0, rare: 0, epic: 0, legendary: 0 };
     for (let i = 0; i < 20000; i++) counts[ITEMS.get(rollCrate(tier, new Set(), rand)[0]).rarity]++;
     for (const [r, pct] of Object.entries(odds)) assert.ok(Math.abs(counts[r] / 200 - pct) < 1.5, `${tier} ${r}: ${counts[r] / 200}% vs ${pct}%`);
   }
   assert.deepEqual(rollCrate("constructor", new Set()), []);
+});
+
+// catches: the opening reel showing an item twice, or the prize also turning up as filler; a reel that differs for the
+// same seed (a watcher's screen would roll another one).
+test("reelItems: every tile different, never the prize, the same for the same seed", () => {
+  for (const tier of Object.keys(CRATES))
+    for (let s = 0; s < 200; s++) {
+      const prize = LOOT[s % LOOT.length].id, reel = reelItems(tier, 49, seeded(s), prize);
+      assert.equal(reel.length, 49, `${tier} ${s}`);
+      assert.equal(new Set(reel).size, reel.length, `${tier} ${s}: a repeat`);
+      assert.ok(!reel.includes(prize), `${tier} ${s}: the prize in the filler`);
+      assert.deepEqual(reelItems(tier, 49, seeded(s), prize), reel);
+    }
+  assert.equal(reelItems("common", LOOT.length + 10, seeded(1)).length, LOOT.length, "more tiles than items: each item once");
 });
 
 // catches: deck ids or rarities drifting from the contract (four suits per deck, ♠ common … ♥ legendary), an old
@@ -159,29 +173,29 @@ test("openLocker: grant, open, wear a whole deck; replayed from the file", async
   assert.deepEqual(openLocker(file).get(PID).cards, deckCards("cms"), "the whole deck");
 });
 
-// catches: a repeated suit giving nothing (or fragments for a new one), unlocking without the fragments or of
-// something owned or not a suit, or fragments and unlocks lost on restart.
-test("openLocker: a repeated suit gives fragments, and fragments unlock a missing suit", () => {
+// catches: a repeat (an avatar part here) giving nothing, or fragments for a new item; unlocking without the
+// fragments, something owned (a kept item too), free, a pass exclusive or unknown; cosmetics not unlockable; fragments
+// and unlocks lost on restart.
+test("openLocker: a repeat gives fragments, and fragments unlock a missing suit or cosmetic", () => {
   const file = tmp();
   let lk;
-  const other = LOOT.filter((it) => it.kind !== "deck").map((it) => it.id);
-  // Own every avatar item, scene and emote, so a crate can only give a suit.
-  writeFileSync(file, JSON.stringify({ type: "open", id: PID, tier: "common", items: other }) + "\n");
+  const suit = DECK_LOOT.find((x) => x.rarity === "common").id;
+  writeFileSync(file, JSON.stringify({ type: "open", id: PID, tier: "common", items: [suit] }) + "\n");
   lk = openLocker(file);
   lk.grant(PID, "common");
   lk.grant(PID, "common");
-  const first = lk.open(PID, "common", () => 0); // the lowest roll: a common, the first suit (a ♠)
+  const first = lk.open(PID, "common", () => 0); // the lowest roll: a common, the first common item (an avatar part)
   assert.equal(first.items.length, 1);
-  const [suit] = first.items, it = ITEMS.get(suit);
-  assert.equal(it.kind, "deck");
-  assert.equal(first.frags, 0, "a new suit gives no fragments");
+  const [got] = first.items, it = ITEMS.get(got);
+  assert.equal(it.kind, "part");
+  assert.equal(first.frags, 0, "a new item gives no fragments");
   const again = lk.open(PID, "common", () => 0);
-  assert.deepEqual(again, { items: [suit], frags: FRAGMENTS[it.rarity] }, "the same suit again: fragments");
+  assert.deepEqual(again, { items: [got], frags: FRAGMENTS[it.rarity] }, "the same part again: fragments");
   assert.equal(lk.get(PID).frags, FRAGMENTS[it.rarity]);
-  assert.equal(lk.craft(PID, "hat:crown").error, "not a deck suit");
-  assert.equal(lk.craft(PID, "card:cms:0:J").error, "not a deck suit");
+  assert.equal(lk.craft(PID, "hat:crown").error, "not enough fragments", "a cosmetic can be unlocked, at its rarity's cost");
+  for (const id of ["card:cms:0:J", "hat:none", "skin:light", "hat:frostcrown", "constructor", null]) assert.equal(lk.craft(PID, id).error, "can't be unlocked", String(id));
   assert.equal(lk.craft(PID, suit).error, "already yours");
-  const missing = DECK_LOOT.find((x) => x.rarity === "common" && x.id !== suit).id;
+  const missing = DECK_LOOT.find((x) => x.rarity === "common" && x.id !== suit).id; // suit: held since the first line
   assert.equal(lk.craft(PID, missing).error, "not enough fragments");
   for (let i = 0; i < 3; i++) { lk.grant(PID, "common"); lk.open(PID, "common", () => 0); }
   assert.equal(lk.get(PID).frags, 4 * FRAGMENTS.common);
@@ -189,6 +203,14 @@ test("openLocker: a repeated suit gives fragments, and fragments unlock a missin
   lk = openLocker(file);
   assert.equal(lk.get(PID).frags, 4 * FRAGMENTS.common - CRAFT_COST.common);
   assert.ok(lk.get(PID).owned.includes(missing));
+  // A cosmetic: a common hat for four common repeats.
+  for (let i = 0; i < 4; i++) { lk.grant(PID, "common"); lk.open(PID, "common", () => 0); }
+  assert.equal(lk.craft(PID, "hat:beanie").error, undefined);
+  assert.equal(lk.get(PID).frags, 0);
+  assert.equal(lk.craft(PID, "hat:beanie").error, "already yours");
+  assert.ok(openLocker(file).get(PID).owned.includes("hat:beanie"));
+  // An account from before the Locker already holds the kept items: no paying for one.
+  assert.equal(openLocker(file, () => true).craft(PID, [...KEPT][0]).error, "already yours");
 });
 
 // catches: no crate for the winner, crates for bots or for losing seats, crates in a scenario, or seats not

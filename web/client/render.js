@@ -108,8 +108,17 @@ function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap 
   const back = fx?.kind === "out" && away ? `;--bx:${(x0 - x).toFixed(2)}cqw;--by:${((y0 - y) / camOf().ar).toFixed(2)}cqw` : "";
   const nm = tap ? `<button type="button" class="nm" data-act="seatMenu" data-seat="${i}" aria-haspopup="menu">${esc(name)}</button>` : `<span class="nm">${esc(name)}</span>`;
   const now = Math.round(globalThis.performance?.now() ?? 0);
-  const more = [fx && `fx-${fx.kind}`, typing && "typing", emote && "talking", x > 55 && "right", x < 45 && "left"].filter(Boolean).map((c) => " " + c).join("");
-  const vars = `;--ph:-${(now + i * 730) % 3200}ms${fx ? `;--fel:-${Math.round(fx.el)}ms` : ""}${emote ? `;--tel:-${Math.round(emote.el)}ms` : ""}${back}`;
+  // left / right: a side seat; up: one of the upper side seats, whose foot is close to the rim; tight: a neighbour
+  // stands close where this seat's chip would go (just below a middle side seat at 7 and 8 seats, beside the top seat
+  // at 6 and 8 and the bottom seat at 7 and 8: the bottom seat's neighbours stand higher, so they have to be closer
+  // to crowd it). camera.css places the cards-left chip by these.
+  const sideOf = (sx) => (sx > 55 ? "right" : sx < 45 ? "left" : ""), side = sideOf(x), up = y < 35;
+  const near = [pos((d + 1) % n, n), pos((d + n - 1) % n, n)];
+  const tight = side ? !up && near.some(([nx, ny]) => sideOf(nx) === side && ny > y && ny - y < 40) : near.some(([nx]) => Math.abs(nx - x) < (y < 50 ? 40 : 36));
+  const more = [fx && `fx-${fx.kind}`, typing && "typing", emote && "talking", side, up && "up", tight && "tight"].filter(Boolean).map((c) => " " + c).join("");
+  // --ux/--uy: the unit step from the table's centre out through this seat, so a skin can set its seats further back
+  const outA = (angle(d, n) * Math.PI) / 180;
+  const vars = `;--ph:-${(now + i * 730) % 3200}ms;--bph:-${(now + i * 2900) % 9000}ms;--ux:${Math.cos(outA).toFixed(3)};--uy:${Math.sin(outA).toFixed(3)}${fx ? `;--fel:-${Math.round(fx.el)}ms` : ""}${emote ? `;--tel:-${Math.round(emote.el)}ms` : ""}${back}`;
   return `<div class="pod ${cls}${more}" data-seat="${i}" data-pod="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${sc.toFixed(3)}${vars}"><div class="av"><span class="num" aria-hidden="true">${plaque(i)}</span>${avatarHtml({ i, avatar, fan, typing, count, frame, back: deckBack })}</div>` +
     `${nm}${sub ? `<span class="ct">${esc(sub)}</span>` : ""}<span class="st">${esc(status)}</span>${control}${menu ? seatMenu(i, menu, avatar) : ""}${emote ? emoteHtml(emote, x) : ""}</div>`;
 }
@@ -126,7 +135,8 @@ function jitter(seed) {
   let t = (seed * 2654435761) >>> 0;
   return () => { t = (t + 0x6d2b79f5) >>> 0; let x = Math.imul(t ^ (t >>> 15), 1 | t); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 }
-// land: ms since the top play arrived (null: no animation). It slides in from the seat that played it.
+// land: ms since the top play arrived (null: no animation). It slides in from the seat that played it. The plays under
+// it get the same clock as --sk (the Pool scene sinks them a step when a play lands on them).
 // deck: the table's deck (lobby.deck, the host's): every card on the pile is drawn in it.
 function pileHtml(pile, land, me = 0, n = 4, deck = {}) {
   return pile.map((p, k) => {
@@ -138,8 +148,10 @@ function pileHtml(pile, land, me = 0, n = 4, deck = {}) {
     if (top && land !== null && p.seat != null) {
       const [x, y] = flat((p.seat - me + n) % n, n);
       from = `;--fx:${(x - 50).toFixed(1)}cqw;--fy:${(y - 48).toFixed(1)}cqw;--el:${Math.round(land)}ms`;
-    }
-    return `<div class="play${top ? " top" : " old"}${from ? " land" : ""}${from && p.fx ? ` fx-${p.fx}` : ""}" style="--dx:${dx.toFixed(1)}px;--dy:${dy.toFixed(1)}px;--rot:${rot.toFixed(1)}deg;z-index:${k}${from}">${cardsHtml(p.cards, { themes: deck })}</div>`;
+    } else if (!top && land !== null) from = `;--sk:${Math.round(land)}ms`;
+    // a landing plays once, as it lands; a dart (Casino) stays stuck in its cards for as long as they are on the pile
+    const fx = p.fx && ((top && from) || p.fx === "dart") ? ` fx-${p.fx}` : "";
+    return `<div class="play${top ? " top" : " old"}${top && from ? " land" : ""}${fx}" style="--dx:${dx.toFixed(1)}px;--dy:${dy.toFixed(1)}px;--rot:${rot.toFixed(1)}deg;z-index:${k}${from}">${cardsHtml(p.cards, { themes: deck })}</div>`;
   }).join("");
 }
 
@@ -288,8 +300,9 @@ function friendBtn(lb, fr) {
 }
 
 // Invites from friends: one bar each, above the page.
-export const invitesHtml = (invites) => invites.map((v) => `<div class="invite" role="status"><span><b>${esc(v.from)}</b> invited you to table <b>${esc(v.code)}</b></span>` +
-  `<span class="actions"><a class="btn" href="#lobby=${esc(v.code)}" data-act="takeInvite" data-code="${esc(v.code)}">Join</a><button type="button" class="btn ghost" data-act="dismissInvite" data-code="${esc(v.code)}">Dismiss</button></span></div>`).join("");
+// (ivmsg, ivx: on home the bar docks over the season pass strip, where the message wraps to two lines and Dismiss is an ✕)
+export const invitesHtml = (invites) => invites.map((v) => `<div class="invite" role="status"><span class="ivmsg"><b>${esc(v.from)}</b> invited you to table <b>${esc(v.code)}</b></span>` +
+  `<span class="actions"><a class="btn" href="#lobby=${esc(v.code)}" data-act="takeInvite" data-code="${esc(v.code)}">Join</a><button type="button" class="btn ghost ivx" data-act="dismissInvite" data-code="${esc(v.code)}" aria-label="Dismiss">Dismiss</button></span></div>`).join("");
 const nameField = (id, name, err) =>
   `<label class="field"><span>Your name</span><input id="${id}" value="${esc(name)}" maxlength="24" autocomplete="nickname"${err.at === "name" ? ' aria-invalid="true"' : ""}>${ferr(err, "name")}</label>`;
 const signed = (n) => (n > 0 ? "+" + n : n < 0 ? "−" + -n : "±0");
@@ -332,7 +345,7 @@ function valueHtml(v) {
   const note = left > 0 ? `<p class="aside">Value score shows after ${left} more choice${left === 1 ? "" : "s"}.</p>` : "";
   return `<div class="pstats vstats"><div><b>${score}</b><span>Value score ${help}</span></div>${stat(lost, "Given up a choice")}${stat(moves, "Choices")}</div>${note}${pop}`;
 }
-function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait = "3-5", pending, banner, err, board, profile, look, friends, openRow, myTable }) {
+function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait = "3-5", pending, banner, err, board, profile, look, friends, openRow, myTable, pid, codeErr, saved, locker }) {
   const seg = [3, 4, 5, 6, 7, 8].map((n) => `<label><input type="radio" name="numPlayers" value="${n}"${n === numPlayers ? " checked" : ""}><span>${n}</span></label>`).join("");
   const decks = [1, 2].map((d) => `<label><input type="radio" name="numDecks" value="${d}"${d === numDecks ? " checked" : ""}><span>${d} deck${d > 1 ? "s" : ""}</span></label>`).join("");
   const top = (board ?? []).slice(0, 5);
@@ -352,10 +365,7 @@ function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait
       : `${top.length ? `<table class="standings board mini"><tbody>${top.map(row).join("")}${mine && !top.includes(mine) ? `<tr class="me gap"><td class="num">${board.indexOf(mine) + 1}</td><td>${esc(mine.name)}</td><td class="num">${mine.rating}</td></tr>` : ""}</tbody></table>`
         : `<p class="empty">No ranked matches yet.</p>`}
 <div class="actions start"><a class="btn ghost" href="#leaderboard">Full leaderboard</a></div>`,
-    profile: profile === undefined ? `<p class="aside">Loading…</p>`
-      : `<p class="pname">${badge(look, "small")}${esc(profile.name ?? name ?? "") || "You"}${profile.rating === null ? ' <span class="tag">unranked</span>' : ""}<a class="btn plocker" href="#locker">Locker</a></p>${statsHtml(profile)}
-${profile.recent.length ? `<ol class="recent">${profile.recent.slice(0, 2).map(recentLi).join("")}</ol>` : ""}
-<div class="actions start"><a class="btn ghost" href="#profile">Full profile</a><a class="btn ghost" href="#games">Past games</a></div>`,
+    profile: profile === undefined ? `<p class="aside">Loading…</p>` : profileHtml(profile, pid, codeErr, saved, look, locker),
     learn: `<div class="learn"><a href="#howto"><b>How to play</b><span>The rules in seven short steps, with real cards.</span></a>
 ${banner ? "" : `<a href="#scenario="><b>Practice</b><span>Set up any position and see what the bot would play.</span></a>`}</div>`,
   };
@@ -379,42 +389,61 @@ export function homeHtml({ tab = "play", from, fresh = false, ...form }) {
   const on = onlineCount(form.friends);
   const badge = (t) => (t === "friends" && on ? ` <span class="badge" aria-label="${on} online">${on}</span>` : "");
   const tabs = TABS.map((t) => `<button type="button" role="tab" id="tab-${t}" aria-controls="pane-${t}" aria-selected="${t === tab}" tabindex="${t === tab ? 0 : -1}" data-act="tab" data-tab="${t}"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true">${TAB_ICON[t]}</svg>${TAB_LABEL[t]}${badge(t)}</button>`).join("");
-  const body = TABS.map((t) => `<div class="pane${t === tab && fresh ? " enter" : ""}" role="tabpanel" id="pane-${t}" aria-labelledby="tab-${t}"${t === tab ? "" : " inert"}>${t === "play" ? form.passCard ?? "" : ""}${p[t]}</div>`).join("");
+  const body = TABS.map((t) => `<div class="pane${t === tab && fresh ? " enter" : ""}" role="tabpanel" id="pane-${t}" aria-labelledby="tab-${t}"${t === tab ? "" : " inert"}>${p[t]}</div>`).join("");
+  // pass: the season pass strip (locker.js passStrip), above the logo; its slot is where home's notices dock (app.js).
   return `<div class="home">
-<div class="hero"><span class="kick">by patio</span><h1>Stacker</h1>${demoHtml()}</div>
+<div class="hero"><div class="bpslot" id="bpslot">${form.pass ?? ""}</div><span class="kick">by patio</span><h1>Stacker</h1>${demoHtml()}</div>
 <section class="panel tabbed">${form.banner}<div class="tabs" role="tablist" aria-label="Home" style="--n:${TABS.length};--i:${Math.max(0, TABS.indexOf(from ?? tab))}"><span class="thumb" aria-hidden="true"></span>${tabs}</div><div class="panes">${body}</div></section></div>`;
 }
 
-// Profile page: everything the Profile tab shortens, plus the player code (the only way to move between browsers).
-// pid null: someone else's page, opened from the leaderboard; no player code, and "they" instead of "you".
+// The main menu's tabs on every menu page that isn't home (the Locker, past games, the leaderboard, a player's page,
+// how to play): the same bar as home's, so moving between tabs never takes a trip back through a button. The page's
+// own tab is lit (NAV_TAB: which tab each page belongs to); a tap goes home to that tab. Phones: the fixed bottom
+// bar. Wider screens: home's switch, at the top of the page.
+export const NAV_TAB = { locker: "profile", games: "profile", board: "ranks", player: "ranks", ratings: "ranks", howto: "learn" };
+export function appNavHtml(active, friends) {
+  const on = onlineCount(friends);
+  return `<nav class="tabs appnav" aria-label="Main menu" style="--n:${TABS.length};--i:${Math.max(0, TABS.indexOf(active))}"><span class="thumb" aria-hidden="true"></span>${TABS.map((t) =>
+    `<button type="button" data-act="tab" data-tab="${t}"${t === active ? ' aria-current="page"' : ""}><svg class="ti" viewBox="0 0 24 24" aria-hidden="true">${TAB_ICON[t]}</svg>${TAB_LABEL[t]}${t === "friends" && on ? ` <span class="badge" aria-label="${on} online">${on}</span>` : ""}</button>`).join("")}</nav>`;
+}
+// A page one step in from a tab (the Locker and past games from Profile, a player from the leaderboard): a way back.
+export const backLink = (href, label) => `<a class="backlink" href="${href}"><span aria-hidden="true">‹</span>${esc(label)}</a>`;
+
+// Profile. pid null: someone else's page, opened from the leaderboard or a friend: their name, bio, stats and
+// matches. Otherwise yours, the whole Profile tab in one scroll: your avatar (it opens the Locker), the two places
+// you go from here (the Locker, past games) as equal tiles up top, then your stats and matches, your name, bio and
+// table code, and your player code (the only way to move between browsers).
+// locker: { have, all, crates } for the Locker tile (locker.js lockerSummary), or null while it loads.
 // Your avatar as a round badge, linking to the Locker to change it (yours only: other players' looks aren't sent).
 const badge = (look, cls = "") => `<a class="pbadge${cls ? ` ${cls}` : ""}" href="#locker" aria-label="Your look: change it in the Locker">${avatarSvg(look)}</a>`;
-export function profileHtml(p, pid, codeErr = "", saved = null, look = null) {
-  const you = pid !== null;
-  const body = p === undefined ? `<p class="aside">Loading…</p>`
-    : p.missing ? `<p class="aside">No ranked player goes by that name.</p>`
-    : `<div class="pcol"><p class="pname">${esc(p.name ?? "") || "You"}${p.bot ? ` <span class="tag">bot</span>` : ""}</p>${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}${statsHtml(p, you)}</div>
-<div class="pcol">${p.recent.length ? `<h3 class="kick">Last ${p.recent.length === 1 ? "match" : `${p.recent.length} matches`}</h3><ol class="recent">${p.recent.map(recentLi).join("")}</ol>` : `<p class="aside">No finished matches yet.</p>`}</div>`;
-  const nav = you
-    ? `<a class="btn ghost" href="#">Home</a><a class="btn" href="#locker">Locker</a><a class="btn ghost" href="#games">Past games</a><a class="btn ghost" href="#leaderboard">Leaderboard</a>`
-    : `<a class="btn ghost" href="#">Home</a><a class="btn ghost" href="#leaderboard">Leaderboard</a><a class="btn ghost" href="#profile">You</a>`;
-  // Laptop: the page spans the screen, the main panel splits stats | matches, your settings sit in a side column (extras.css).
-  const panel = `<div class="narrow profilepage${you ? " you" : ""}"><section class="panel pmain"><h2>${you ? `${badge(look)}Profile` : "Player"}</h2><div class="pgrid">${body}</div><div class="actions start">${nav}</div></section>`;
-  if (!you) return panel + `</div>`;
+const recentHtml = (p) => p.recent.length ? `<h3 class="kick">Last ${p.recent.length === 1 ? "match" : `${p.recent.length} matches`}</h3><ol class="recent">${p.recent.map(recentLi).join("")}</ol>` : `<p class="aside">No finished matches yet.</p>`;
+const DOOR_ICON = { locker: '<path d="M12 8.2V7a2.2 2.2 0 1 0-2.2-2.2"/><path d="M12 8.2 3.6 14.4a1.6 1.6 0 0 0 .9 2.9h15a1.6 1.6 0 0 0 .9-2.9z"/>',
+  games: '<path d="M4.6 12a7.6 7.6 0 1 0 2.2-5.4"/><path d="M4.5 3.8v3.6h3.6M12 8v4.4l3 1.9"/>' };
+const door = (href, icon, title, sub, count = 0) => `<a class="pdoor" href="${href}"><svg viewBox="0 0 24 24" aria-hidden="true">${DOOR_ICON[icon]}</svg><span><b>${title}</b><small>${sub}</small></span>${count ? `<i class="badge" aria-label="${count} to open">${count}</i>` : ""}</a>`;
+export function profileHtml(p, pid, codeErr = "", saved = null, look = null, locker = null) {
+  if (pid === null) {
+    const body = p === undefined ? `<p class="aside">Loading…</p>`
+      : p.missing ? `<p class="aside">No ranked player goes by that name.</p>`
+      : `<div class="pcol"><p class="pname">${esc(p.name ?? "") || "You"}${p.bot ? ` <span class="tag">bot</span>` : ""}</p>${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}${statsHtml(p, false)}</div>
+<div class="pcol">${recentHtml(p)}</div>`;
+    return `<div class="narrow profilepage">${backLink("#leaderboard", "Leaderboard")}<section class="panel pmain"><h2>Player</h2><div class="pgrid">${body}</div></section></div>`;
+  }
+  const head = `<div class="phead">${badge(look)}<div class="phname"><p class="pname">${esc(p?.name ?? "") || "You"}${p?.rating === null ? ' <span class="tag">unranked</span>' : ""}</p>${p?.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}</div></div>`;
+  if (!p) return `<div class="pyou">${head}<p class="aside">Loading…</p></div>`;
+  const doors = `<div class="pdoors">${door("#locker", "locker", "Locker", !locker ? "Your look, decks and crates" : locker.crates ? `${locker.crates} crate${locker.crates === 1 ? "" : "s"} to open` : `${locker.have} of ${locker.all} unlocked`, locker?.crates)}${door("#games", "games", "Past games", "Replay any hand")}</div>`;
   const ok = (what) => (saved === what ? ` <span class="aside">Saved</span>` : "");
-  const edit = `
-<section class="panel"><h2>Name, bio and table</h2>
-${(([b, pop]) => `<label class="field" for="pname"><span>Leaderboard name ${b}</span></label>${pop}`)(helpTip("help-pname", "Leaderboard name", [`Your name for ${p?.season ? `Season ${sn(p.season)}` : "this season"}. Once you save it, it is locked until the season ends.`, "The name you use at a table is set on the Play page."]))}<div class="linkrow"><input id="pname" class="link" maxlength="24" autocomplete="nickname" value="${esc(p?.name ?? "")}"${p?.named ? " disabled" : ""}>${p?.named ? "" : btn("rename", "Save", { cls: "ghost" })}</div>${ok("rename")}
-${p?.named ? `<p class="aside">Locked until Season ${p.season ?? 1}${p.seasonEnds ? ` (${day(p.seasonEnds)})` : ""}.</p>` : ""}
-${(([b, pop]) => `<label class="field" for="pbio"><span>Bio ${b}</span></label>${pop}`)(helpTip("help-pbio", "Bio", ["Up to 120 characters. Anyone can see it, so keep it friendly. Clear it and save to remove it."]))}<div class="linkrow"><input id="pbio" class="link" maxlength="120" autocomplete="off" placeholder="A line about you, for anyone who opens your profile" value="${esc(p?.bio ?? "")}">${btn("setBio", "Save", { cls: "ghost" })}</div>${ok("setBio")}
-${(([b, pop]) => `<label class="field" for="pcode"><span>Your table code ${b}</span></label>${pop}`)(helpTip("help-pcode", "Table code", ["Every table you start opens at this code, so your group can keep the same link. 3 to 8 letters or digits, and nobody else can take it."]))}<div class="linkrow"><input id="pcode" class="link" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="Picked when you first host" value="${esc(p?.code ?? "")}">${btn("setCode", "Save", { cls: "ghost" })}</div>${ok("setCode")}</section>`;
-  return panel + `<div class="pside">` + edit + `
-<section class="panel">${(([b, pop]) => `<h2>Your player code ${b}</h2>${pop}`)(helpTip("help-mycode", "Player code", ["There are no accounts. This code is how Stacker knows you: it holds your name and rating.", "If you clear your browser, reinstall the app or switch devices, paste it below to get them back."]))}
+  const edit = `<h3 class="kick">Name, bio and table</h3>
+${(([b, pop]) => `<label class="field" for="pname"><span>Leaderboard name ${b}</span></label>${pop}`)(helpTip("help-pname", "Leaderboard name", [`Your name for ${p.season ? `Season ${sn(p.season)}` : "this season"}. Once you save it, it is locked until the season ends.`, "The name you use at a table is set on the Play page."]))}<div class="linkrow"><input id="pname" class="link" maxlength="24" autocomplete="nickname" value="${esc(p.name ?? "")}"${p.named ? " disabled" : ""}>${p.named ? "" : btn("rename", "Save", { cls: "ghost" })}</div>${ok("rename")}
+${p.named ? `<p class="aside">Locked until Season ${p.season ?? 1}${p.seasonEnds ? ` (${day(p.seasonEnds)})` : ""}.</p>` : ""}
+${(([b, pop]) => `<label class="field" for="pbio"><span>Bio ${b}</span></label>${pop}`)(helpTip("help-pbio", "Bio", ["Up to 120 characters. Anyone can see it, so keep it friendly. Clear it and save to remove it."]))}<div class="linkrow"><input id="pbio" class="link" maxlength="120" autocomplete="off" placeholder="A line about you, for anyone who opens your profile" value="${esc(p.bio ?? "")}">${btn("setBio", "Save", { cls: "ghost" })}</div>${ok("setBio")}
+${(([b, pop]) => `<label class="field" for="pcode"><span>Your table code ${b}</span></label>${pop}`)(helpTip("help-pcode", "Table code", ["Every table you start opens at this code, so your group can keep the same link. 3 to 8 letters or digits, and nobody else can take it."]))}<div class="linkrow"><input id="pcode" class="link" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="Picked when you first host" value="${esc(p.code ?? "")}">${btn("setCode", "Save", { cls: "ghost" })}</div>${ok("setCode")}`;
+  const code = `${(([b, pop]) => `<h3 class="kick">Your player code ${b}</h3>${pop}`)(helpTip("help-mycode", "Player code", ["There are no accounts. This code is how Stacker knows you: it holds your name and rating.", "If you clear your browser, reinstall the app or switch devices, paste it below to get them back."]))}
 <p class="aside">Keep it private: anyone with the code can play as you.</p>
 <div class="linkrow"><input id="mycode" readonly value="${esc(pid)}" class="link" aria-label="Your player code" onfocus="this.select()"><button type="button" data-act="copy" data-src="mycode" class="btn ghost">Copy</button></div>
 <label class="field" for="usecode"><span>Use a saved code</span></label><div class="linkrow"><input id="usecode" class="link" autocomplete="off"${codeErr ? ' aria-invalid="true"' : ""}><button type="button" data-act="useCode" class="btn ghost">Use</button></div>
-${codeErr ? `<p class="ferr">${esc(codeErr)}</p>` : ""}</section>
-<p class="aside"><a href="/support.html">Support and reporting a player</a> · <a href="/privacy.html">Privacy</a></p></div></div>`;
+${codeErr ? `<p class="ferr">${esc(codeErr)}</p>` : ""}`;
+  return `<div class="pyou">${head}${doors}<h3 class="kick">Stats</h3>${statsHtml(p)}${recentHtml(p)}${edit}${code}
+<p class="aside plinks"><a href="/support.html">Support and reporting a player</a> · <a href="/privacy.html">Privacy</a></p></div>`;
 }
 
 // Past games: pick one of your recent matches or type a table code, then a hand; the review stepper mounts in #review.
@@ -429,9 +458,9 @@ export function gamesHtml({ list, match, hand = 0, code = "", err = "" }) {
     ? `<section class="panel"><h2>Table ${esc(match.code)}</h2><p class="aside">${match.numPlayers} players · first to ${match.target} · ${match.names.map((n, i) => `${esc(n)}${i === match.me ? " (you)" : ""} ${match.scores[i]}`).join(", ")}</p>
 <label class="field" for="pasthand"><span>Hand</span></label><select id="pasthand" class="pasthand">${match.hands.map((h, i) => `<option value="${i}"${i === hand ? " selected" : ""}>Hand ${i + 1}${match.me >= 0 ? ` · you ${h.points[match.me] > 0 ? "+" : ""}${h.points[match.me]}` : ""}</option>`).join("")}</select>
 <div id="review"></div></section>` : "";
-  return `<div class="overgrid"><section class="panel"><h2>Review past games</h2>${pick}
+  return `${backLink("#profile", "Profile")}<div class="overgrid"><section class="panel"><h2>Review past games</h2>${pick}
 <label class="field" for="pastcode"><span>${list?.length ? "Or a table code" : "Table code"}</span></label><div class="linkrow"><input id="pastcode" class="link" autocomplete="off" maxlength="8" value="${esc(code)}"${err ? ' aria-invalid="true"' : ""}><button type="button" data-act="pastCode" class="btn ghost">Open</button></div>
-${err ? `<p class="ferr">${esc(err)}</p>` : ""}<div class="actions start"><a class="btn ghost" href="#">Home</a><a class="btn ghost" href="#profile">Profile</a></div></section>${hands}</div>`;
+${err ? `<p class="ferr">${esc(err)}</p>` : ""}</section>${hands}</div>`;
 }
 
 // How to play: one step at a time. Cards are drawn with the same faces as the game.
@@ -570,7 +599,7 @@ export function roundStarts(history, cardsLeft) {
 
 // pile: [{ seat, cards }] plays of the current trick, oldest first (tracked by app.js); land: animate the top play.
 // ending: ms since the hand ended (its last play is on the table), else null.
-export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, sheetEl = 0, pmEl = null, pile = [], land = null, milk = [], history = 5, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
+export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, sheetEl = 0, pmEl = null, pile = [], land = null, burn = null, milk = [], history = 5, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
   // watch (spectate): { view: the seat drawn at the bottom with its hand open, you: your own seat or null }.
   const n = lobby.seats.length;
   const me = watch ? watch.view : st.seat;
@@ -607,7 +636,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     return [0, 1, 2].map((k) => `<span class="fly" style="--tx:${(x - 50).toFixed(1)}cqw;--ty:${(y - 50).toFixed(1)}cqw;--d:${(k * n + i) * 40}ms">${cardBackSvg(back)}</span>`).join("");
   }).join("");
   const deck = dealt === null ? "" : `<div class="deck" style="${el}" aria-hidden="true">${cardBackSvg(back)}${cardBackSvg(back)}${cardBackSvg(back)}${flies}</div>`;
-  const center = `${messHtml(seedOf(lobby.code), 11)}${deck}<div class="pile">${milkHtml(milk, me, n)}${pileHtml(plays, land, me, n, lobby.deck ?? {})}</div>`;
+  const center = `${messHtml(seedOf(lobby.code), 11)}${deck}<div class="pile${burn === null ? "" : " burn"}"${burn === null ? "" : ` style="--bel:${Math.round(burn)}ms"`}>${milkHtml(milk, me, n)}${pileHtml(plays, land, me, n, lobby.deck ?? {})}</div>`;
 
   const hist = st.history.slice(-history);
   const start = st.history.length - hist.length;
@@ -698,7 +727,7 @@ function quickSettingsHtml({ prefs, autoPass, watch }) {
   const tog = (id, label, on) => `<label class="tog"><span>${label}</span><input type="checkbox" id="${id}"${on ? " checked" : ""}><i aria-hidden="true"></i></label>`;
   return `<h3>Settings</h3>
 ${watch ? "" : `<h4>Passing</h4>${tog("autopass", "Auto-pass when I can't beat it", autoPass)}`}
-<h4>Sound</h4>${tog("soundpref", "Chime when it's my turn", prefs.sound)}
+<h4>Sound</h4>${tog("soundpref", "Turn chime and crate sounds", prefs.sound)}
 <h4>Theme</h4>${seg("setSkin", prefs.skins ?? [], prefs.skin ?? "")}
 `;
 }
@@ -780,7 +809,7 @@ export function boardHtml(rows, all = false, friends, season = null) {
   const pick = (v, label, on) => `<label><input type="radio" name="boardall" value="${v}"${on ? " checked" : ""}><span>${label}</span></label>`;
   return `<div class="narrow wideboard"><section class="panel"><div class="boardhead"><div>${seasonLine(season) ? `<span class="seasonline">${seasonLine(season)}</span>` : ""}${(([b, pop]) => `<h2>Leaderboard ${b}</h2>${pop}`)(helpTip("help-board", "Leaderboard", [all ? "Everyone with a ranked match." : "Players with 5 or more ranked matches.", "Tap a name to see their stats."]))}</div><a class="btn ghost" href="#ratings">How ratings work</a></div>
 <div class="boardbar"><div class="seg seg2" role="radiogroup" aria-label="Who to show">${pick("ranked", "Ranked", !all)}${pick("all", "Everyone", all)}</div>${friends && !friends.name ? `<a class="btn" href="#profile">Pick a name to add friends</a>` : ""}</div>
-${body}<div class="actions start"><a class="btn ghost" href="#">Home</a><a class="btn ghost" href="#profile">Profile</a></div></section></div>`;
+${body}</section></div>`;
 }
 
 // Blocking screens (app.js draws them over everything).

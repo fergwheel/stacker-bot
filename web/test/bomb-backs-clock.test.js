@@ -94,7 +94,7 @@ test("client: a bomb plays the bomber's own animation; Normal plays none", () =>
   assert.match(app, /if \(kind === "normal"\) return;/);
   assert.doesNotMatch(app, /Math\.random\(\) \* kinds\.length/);
   const locker = read("client/locker.js");
-  assert.match(locker, /\["bombs", "Bomb animations"\]/);
+  assert.match(locker, /\["bombs", "Bombs", '/, "a Locker tab, with its icon");
   assert.match(locker, /bomb: L\.bomb \}/, "saved with the look");
 });
 
@@ -111,7 +111,7 @@ test("card backs follow the deck: classic diamonds, CMS rings, Places contours, 
   for (const b of [classic, cms, places, animals]) assert.doesNotMatch(b, /undefined|NaN/);
   // colours come from the background theme, not the deck: no fill or stroke colour in the pattern itself
   assert.doesNotMatch(cms.match(/class="back-pat".*<\/g>/)[0], /(fill|stroke)="#/);
-  for (const k of ["beach", "alpine", "rooftop", "notebook"]) assert.match(read("client/skins.css"), new RegExp(`\\[data-skin="${k}"\\] \\.card\\.back \\{ --back-ink: #`));
+  for (const k of ["beach", "alpine", "rooftop", "notebook", "light", "dark", "casino", "volcano", "moon", "pool", "camp"]) assert.match(read("client/skins.css"), new RegExp(`\\[data-skin="${k}"\\] \\.card\\.back \\{ --back-ink: #`));
   const n = 4, seats = Array.from({ length: n }, (_, i) => ({ kind: "human", name: `P${i}`, connected: true, agent: null }));
   const lobby = { code: "ABCD", phase: "hand", host: 0, numPlayers: n, numDecks: 1, target: 6, moveSecs: 0, botWait: "1", rated: false, scores: Array(n).fill(0), deck: deckCards("animals"), seats };
   const st = { seat: 0, turn: 0, hand: [89, 17], hands: null, table: null, tableSeat: null, finishOrder: [], passed: Array(n).fill(false), cardsLeft: [2, 3, 3, 3], history: [], timeLeft: null, numDecks: 1 };
