@@ -238,6 +238,7 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
     --step: clamp(17px, (100cqw - var(--cw) - var(--rg, 0) * var(--gap)) / (var(--rk) - 1), var(--cw) * .82); }
   .tablecol .actions { grid-column: 2; grid-row: 4; flex-wrap: nowrap; gap: 8px; padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); }
   .tablecol .actions .btn { flex: 1 1 0; min-width: 0; padding-inline: .4rem; font-size: .84rem; white-space: nowrap; }
+  .lobbygrid .tablecol > .ring { margin-bottom: 0; } /* the table is centred beside the options here, as in a game: nothing to clear under it */
 }
 
 /* ---- Phones: no page scroll anywhere ----

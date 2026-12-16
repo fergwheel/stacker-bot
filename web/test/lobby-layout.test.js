@@ -53,3 +53,10 @@ test("css: a UFO landing lifts the pile over the seats, under an open seat menu"
   assert.ok(ufo > z("extras.css", ".emotebtn"), "over the seat badges");
   assert.ok(ufo < menu, `under an open seat menu (${menu})`);
 });
+
+// catches: the room left under the table for your seat (a phone held upright) also applied in landscape, where the
+// table is centred beside the options: there it pushed the lobby's table above the game's and cut off the top seat.
+test("css: in phone landscape the lobby's table keeps the game's place (no room left under it)", () => {
+  const land = css("mobile.css").split("@media (orientation: landscape) and (max-height: 500px) {").slice(1).join("\n");
+  assert.match(land, /\.lobbygrid \.tablecol > \.ring \{ margin-bottom: 0; \}/);
+});
