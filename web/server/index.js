@@ -278,8 +278,10 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     tutorial: !!l.tutorial,
     target: l.target,
     host: l.host,
-    // The host's deck is the table's (cosmetics.js THEMES): everyone plays with it. Backgrounds are not: each player sees their own.
+    // The host's deck is the table's (cosmetics.js THEMES): everyone plays with it. Backgrounds are not: each player sees their own,
+    // unless they turn on "View as host" in the in-game settings (hostBg: the host's, null for the default or no human host).
     deck: (l.seats[l.host]?.kind === "human" && l.seats[l.host].pid && locker.cardsOf(l.seats[l.host].pid)) || null,
+    hostBg: (l.seats[l.host]?.kind === "human" && l.seats[l.host].pid && locker.bgOf(l.seats[l.host].pid)) || null,
     rated: rated(l),
     moveSecs: moveSecs(l),
     botWait: l.botWait,

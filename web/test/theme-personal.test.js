@@ -14,9 +14,11 @@ test("theme: no header button for it", () => {
   assert.doesNotMatch(read("client/app.js"), /\$\("skin"\)/);
 });
 
-// catches: a table showing the host's background to everyone again.
+// catches: a table showing the host's background to everyone again (only "View as host" shows it: host-view.test.js).
 test("theme: the lobby carries no background, and the page shows your own", () => {
-  assert.doesNotMatch(read("server/index.js"), /\bbg:\s*\(|bgOf\(/);
+  const server = read("server/index.js");
+  assert.doesNotMatch(server, /\bbg:\s*\(/);
+  assert.equal(server.match(/bgOf\(/g)?.length, 1); // hostBg only, never a seat's
   const app = read("client/app.js");
   assert.doesNotMatch(app, /lobby\.bg/);
   assert.match(app, /function applySkin\(\) \{\s*const bg = myBg\(\)/);
