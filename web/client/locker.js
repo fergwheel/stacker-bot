@@ -196,7 +196,7 @@ function cratesPane() {
 <p class="aside">${how[tier]}</p>${odds(tier)}${btn}</div></div>`;
   };
   return Object.keys(CRATES).filter((t) => t === "common" || c[t] > 0).map(box).join("") +
-    `<p class="aside">Anything in a crate can come again: a repeat turns into fragments (${RARITIES.map((r) => FRAGMENTS[r]).join(" / ")} by rarity), which unlock anything you're missing: tap a locked item. Every finished match at any table counts, bots included.</p>`;
+    `<p class="aside">Anything in a crate can come again: a repeat turns into fragments (${RARITIES.map((r) => FRAGMENTS[r]).join(" / ")} by rarity), and fragments unlock anything you're missing (${RARITIES.map((r) => CRAFT_COST[r]).join(" / ")}): tap a locked item. Every finished match at any table counts, bots included.</p>`;
 }
 // Until you tick "I saved it", the Locker reminds you that your player code is the only way back to it.
 function nudgeHtml() {

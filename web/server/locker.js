@@ -128,7 +128,7 @@ export function openLocker(file, kept = () => false) {
     },
     // Spend fragments on a missing item, anything a crate holds: { item } or { error }.
     craft(id, item, t = Date.now()) {
-      if (typeof item !== "string" || !craftable(item)) return { error: "can't be unlocked" };
+      if (typeof item !== "string" || !craftable(item)) return { error: "can't be unlocked with fragments" };
       const it = ITEMS.get(item), l = of(id);
       if (ownedOf(id, l).has(item)) return { error: "already yours" };
       const cost = CRAFT_COST[it.rarity];

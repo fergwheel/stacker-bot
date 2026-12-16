@@ -1284,7 +1284,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
           return sendTo(ws, { type: "player", ask: m.name, ...(p ? { ...p, locker: lk && { owned: lk.owned, look: lk.look, cards: lk.cards, bomb: lk.bomb, picked: lk.picked } } : { missing: true }) });
         }
         if (m.type === "profile") return typeof m.pid === "string" ? sendTo(ws, profileMsg(m.pid)) : fail(ws, "bad pid");
-        // Locker (PROTOCOL.md, "Locker"): your crates, unlocks, fragments, pass and look; open a crate; unlock a deck suit
+        // Locker (PROTOCOL.md, "Locker"): your crates, unlocks, fragments, pass and look; open a crate; unlock a missing item
         // with fragments; claim a pass tier; wear a look.
         if (m.type === "locker" || m.type === "openCrate" || m.type === "craft" || m.type === "claimTier" || m.type === "setLook") {
           if (typeof m.pid !== "string" || m.pid.length < 8 || m.pid.length > 64) return fail(ws, "bad pid");

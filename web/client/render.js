@@ -372,7 +372,8 @@ function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait
 <div class="actions start"><a class="btn ghost" href="#leaderboard">Full leaderboard</a></div>`,
     profile: profile === undefined ? `<p class="aside">Loading…</p>` : profileHtml(profile, pid, codeErr, saved, look, locker),
     learn: `<div class="learn"><a href="#howto"><b>How to play</b><span>The rules in seven short steps, with real cards.</span></a>
-${banner ? "" : `<a href="#scenario="><b>Practice</b><span>Set up any position and see what the bot would play.</span></a>`}</div>`,
+${banner ? "" : `<a href="#tutorial"><b>Tutorial</b><span>Play a guided hand against bots, one move at a time.</span></a>
+<a href="#scenario="><b>Practice</b><span>Set up any position and see what the bot would play.</span></a>`}</div>`,
   };
 }
 // Whether a match will count, as a chip. Shown before it is too late to change: the target on the home form,
