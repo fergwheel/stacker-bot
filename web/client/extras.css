@@ -488,6 +488,9 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(16px + 
   background: color-mix(in srgb, var(--bg) 90%, var(--ink)); box-shadow: 0 0 0 1px var(--line), 0 20px 50px rgba(0,0,0,.55);
   transform-origin: top right; opacity: 0; scale: .95; translate: 0 -8px; pointer-events: none; transition: opacity .18s, scale .26s cubic-bezier(.3,.7,.2,1), translate .26s cubic-bezier(.3,.7,.2,1); }
 .stpop.open { opacity: 1; scale: 1; translate: 0 0; pointer-events: auto; }
+/* a skin's backdrop-filter on .panel makes the panel a stacking context, which traps .stpop's z-index inside it;
+   lift the whole panel above the lobby ring so the seats that come later in the page can't paint over the popup */
+.lobbygrid > .panel { position: relative; z-index: 5; }
 .stpop :is(input, select, .seg span) { min-height: 40px; }
 .stpop .seg span { font-size: 1rem; }
 .sthd { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
