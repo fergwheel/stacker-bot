@@ -129,10 +129,7 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 .sc-dark { background-image: radial-gradient(circle at 50% 58%, #1d1e23 0 30%, #2a2b31 30.5% 36%, transparent 37%); background-color: #15161a; }
 .sc-casino { background: radial-gradient(circle at 46% 54%, #26804b 0 13%, #3a2a22 13.5% 18%, transparent 18.5%) center / cover no-repeat,
   url(/skins/casino-roulette.svg) right -14px center / auto 96% no-repeat, url(/skins/casino.svg) 0 0 / 34px repeat #7d1420; }
-.sc-volcano { background: url(/skins/slab.svg) center / auto 62% no-repeat, url(/skins/volcano.svg) center / cover no-repeat #8a1e05; }
 .sc-moon { background: url(/skins/moonpad.svg) center / auto 62% no-repeat, url(/skins/moon.svg) center / cover no-repeat #03040a; }
-.sc-camp { background: url(/skins/camp-pit.svg) center / auto 60% no-repeat, url(/skins/camp-edge-l.svg) left center / auto 100% no-repeat,
-  url(/skins/camp-edge-r.svg) right center / auto 100% no-repeat, url(/skins/camp.svg) 0 0 / 70px repeat #3b2a1f; }
 .sc-pool { background-image: url(/skins/pool.svg); background-color: #0f6f96; }
 .lkemote { width: 56px; height: 56px; }
 .lkphrase { display: grid; place-items: center; min-height: 56px; max-width: 76px; padding: 4px 8px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: .75rem; font-weight: 700; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }

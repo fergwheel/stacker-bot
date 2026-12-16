@@ -18,7 +18,7 @@
 [data-skin] .pod .av::before { display: none; }
 [data-skin] .rimarc { background: conic-gradient(from calc(var(--a) - 22deg), var(--amber) 0 44deg, transparent 44deg 360deg); filter: drop-shadow(0 0 6px var(--amber)); }
 /* the scenes are busy at the bottom (sand, snow, rooftops): back the play controls so they stay readable */
-[data-skin]:is([data-skin="beach"], [data-skin="alpine"], [data-skin="rooftop"], [data-skin="volcano"], [data-skin="pool"], [data-skin="camp"]) .actions:not(.start) { background: var(--panel); border-radius: 14px; padding: 6px 10px; backdrop-filter: blur(8px); width: fit-content; margin-inline: auto; }
+[data-skin]:is([data-skin="beach"], [data-skin="alpine"], [data-skin="rooftop"], [data-skin="pool"]) .actions:not(.start) { background: var(--panel); border-radius: 14px; padding: 6px 10px; backdrop-filter: blur(8px); width: fit-content; margin-inline: auto; }
 /* sheets, pickers and toasts were drawn for Patio's near-black: in a skin they take its own ground, like the lobby sheets */
 [data-skin] :is(select option, .dd-list, .emotepop, .invite), [data-skin] #notice, [data-skin] #error { background: color-mix(in srgb, var(--bg) 90%, var(--ink)); }
 [data-skin] .rv-root { --panel: color-mix(in srgb, var(--bg) 90%, var(--ink)); }
@@ -314,47 +314,11 @@ html[data-skin="casino"] .ring::before { content: ""; position: absolute; inset:
 [data-skin="casino"] .card.back .back-fill { fill: #7d1424; } [data-skin="casino"] .card.back { --back-ink: #e6c56e; }
 [data-skin="casino"] .card.selected .cf { stroke: var(--amber); }
 
-/* ============ Volcano: a basalt slab table in a pool of lava, seen from above. The lava is still (skins/volcano.svg, on
-   the page's ::before); its bubbles swell and pop on their own layer above it (skins/volcano-bubbles.svg, the ::after),
-   so only they repaint as they move. A basalt throne behind each player ============ */
-[data-skin="volcano"] { --bg: #120706; --ink: #fff0e2; --mute: #d6aa94; --amber: #ff9a1f; --door: #d9400f; --door-hi: #ff6a2a;
-  --panel: rgba(28, 12, 9, .84); --line: rgba(255, 150, 80, .16); --field: rgba(0, 0, 0, .4); --field-line: rgba(255, 150, 80, .3);
-  --ghost-line: rgba(255, 240, 226, .5); --focus: #ffb347; }
-[data-skin="volcano"]::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: url(/skins/volcano.svg) center / cover no-repeat #8a1e05; }
-[data-skin="volcano"]::after { background-image: url(/skins/volcano-bubbles.svg); background-position: center; will-change: transform; }
-@media (prefers-reduced-motion: reduce) { [data-skin="volcano"]::after { display: none; } }
-[data-skin="volcano"] body { background: #120706; }
-[data-skin="volcano"] :is(.wordmark, .hero h1) { color: #ffd27a; text-shadow: 0 0 6px rgba(255, 140, 30, .9), 0 0 30px rgba(255, 70, 10, .7), 0 3px 0 #5a1606; }
-[data-skin="volcano"] .panel, [data-skin="volcano"] .home .panel.tabbed::before { border-top: 3px solid #ff6a1a; backdrop-filter: blur(8px);
-  box-shadow: 0 0 0 1px rgba(255, 110, 30, .2), 0 -6px 30px rgba(255, 90, 20, .12), 0 20px 50px rgba(0, 0, 0, .6); }
-[data-skin="volcano"] .btn { background: linear-gradient(#ffb340, #ff5a14); color: #2a0b02; box-shadow: 0 0 18px rgba(255, 110, 20, .45), inset 0 -3px 0 rgba(120, 20, 0, .35); }
-[data-skin="volcano"] .btn.ghost { background: rgba(255, 240, 226, .05); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ghost-line); }
-[data-skin="volcano"] .seg input:checked + span { background: #b8330c; border-color: #ff8a3a; }
-[data-skin="volcano"] .bar > i { background: #ff5a14; } [data-skin="volcano"] .bar.me > i { background: #ffd27a; }
-/* the table: a basalt slab (skins/slab.svg), its edge glowing where the lava meets it */
-[data-skin="volcano"] :is(.disc, .demo .disc) { border: 0; background: url(/skins/slab.svg) center / cover, #3a2c27;
-  box-shadow: 0 0 0 3px #1b0e0a, 0 0 0 7px rgba(255, 120, 30, .8), 0 0 26px 10px rgba(255, 90, 20, .5), 0 0 90px 30px rgba(255, 60, 10, .28), 0 24px 40px rgba(0, 0, 0, .5); }
-[data-skin="volcano"] .disc::after { display: none; }
-[data-skin="volcano"] .dseat { background: linear-gradient(#4a3a33, #2a1e1a); color: #ffd9b0; border: 1px solid #ff7a2a; box-shadow: 0 0 8px rgba(255, 100, 20, .5); }
-[data-skin="volcano"] .dseat:first-of-type { background: linear-gradient(#ffb340, #ff5a14); color: #2a0b02; }
-[data-skin="volcano"] :is(.play, .dplay) .card { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .6)) drop-shadow(0 0 6px rgba(255, 90, 20, .3)); }
-[data-skin="volcano"] .card .cf { fill: #fff6ea; stroke: #7a3a1c; }
-[data-skin="volcano"] .card .band { opacity: .14; }
-[data-skin="volcano"] .card.red :is(text, .band) { fill: #c4310f; } [data-skin="volcano"] .card.black :is(text, .band) { fill: #2a1a16; }
-[data-skin="volcano"] .card.back .back-fill { fill: #2e1d18; } [data-skin="volcano"] .card.back { --back-ink: #ff8a2a; }
-[data-skin="volcano"] .card.selected .cf { stroke: var(--amber); }
-
-/* ---- the seats at Casino and Volcano, behind each player's bust (the .av::before Patio's lamp used; sized off the bust,
+/* ---- the seat at Casino, behind each player's bust (the .av::before Patio's lamp used; sized off the bust,
    so it follows it on a phone): Casino's a plain leather chair ---- */
-html:root:is([data-skin="casino"], [data-skin="volcano"], [data-skin="camp"]) .ring .pod .av::before { display: block; content: ""; position: absolute; z-index: -1; left: 50%; top: -22%;
+html:root[data-skin="casino"] .ring .pod .av::before { display: block; content: ""; position: absolute; z-index: -1; left: 50%; top: -22%;
   width: 124%; height: auto; aspect-ratio: 72 / 70; translate: -50% 0; border-radius: 0; box-shadow: none; background: url(/skins/seat-casino.svg) center / contain no-repeat; transition: none; }
 html:root[data-skin="casino"] .ring .pod .av::before { filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .45)); }
-/* Volcano's is a round stone, seen from above like the slab, the player sitting on it */
-html:root[data-skin="volcano"] .ring .pod .av::before { background-image: url(/skins/seat-volcano.svg); top: 2%; width: 114%; aspect-ratio: 1; filter: drop-shadow(0 0 7px rgba(255, 90, 20, .55)); }
-/* Campfire's is a log under the player, lying level at every seat: one turned to run along the pit's edge stood upright
-   at a side seat, hidden behind the player, their cards and their count */
-html:root[data-skin="camp"] .ring .pod .av::before { background-image: url(/skins/seat-log.svg); top: 64%; width: 168%; aspect-ratio: 150 / 54; translate: -50% -50%;
-  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .55)); }
 
 /* ============ Moon: out in empty space, the Moon itself for the table ============ */
 [data-skin="moon"] { --bg: #03040a; --ink: #eef1f7; --mute: #a3a9b8; --amber: #ffd166; --door: #e0452b; --door-hi: #ff6a4d;
@@ -437,54 +401,4 @@ html:root[data-skin="camp"] .ring .pod .av::before { background-image: url(/skin
 html:root[data-skin="pool"] .ring .pod .av { animation: bob 9s ease-in-out var(--bph, 0ms) infinite; }
 @keyframes bob { 0%, 62%, 100% { translate: 0 0; } 70% { translate: 0 -6px; } 78% { translate: 0 2px; } 86% { translate: 0 -3px; } 93% { translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { html:root[data-skin="pool"] .ring .pod .av { animation: none; } }
-
-/* ============ Campfire: a clearing in the woods at night, seen from above. The table is the fire pit, a ring of stones
-   round glowing coals and charred logs (skins/camp-pit.svg), its fire burning in the middle (camp-flames.svg) and lighting
-   the dirt round it; everyone sits on a log; trees, camping gear and fireflies at the edges (camp-edge-l/-r.svg). When a
-   trick is over its cards burn ============ */
-[data-skin="camp"] { --bg: #120d0a; --ink: #f6ead6; --mute: #bba98e; --amber: #ffb347; --door: #c8501c; --door-hi: #e2662a;
-  --panel: rgba(30, 21, 15, .86); --line: rgba(255, 190, 120, .16); --field: rgba(0, 0, 0, .35); --field-line: rgba(255, 190, 120, .3);
-  --ghost-line: rgba(246, 234, 214, .5); --focus: #ffb347; }
-/* the ground (skins/camp.svg is one tile of it), darker away from the fire, on the page's ::before; the clearing's edges
-   on the ::after, a layer of its own so only it repaints as the fireflies blink, pinned to each side whatever the shape */
-[data-skin="camp"]::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(ellipse 80% 55% at 50% 36%, transparent 18%, rgba(8, 5, 3, .74) 100%), url(/skins/camp.svg) 0 0 / 220px repeat #3b2a1f; }
-[data-skin="camp"]::after { background: url(/skins/camp-edge-l.svg) left center / auto 100% no-repeat, url(/skins/camp-edge-r.svg) right center / auto 100% no-repeat; will-change: transform; }
-[data-skin="camp"] body { background: #1a120c; }
-[data-skin="camp"] :is(h1, h2, h3, .wordmark, .code, .winner) { font-family: "Archivo", system-ui, sans-serif; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; }
-[data-skin="camp"] :is(.wordmark, .hero h1) { color: #ffcf8a; text-shadow: 0 0 18px rgba(255, 130, 30, .45), 0 2px 0 #3a1c08; }
-[data-skin="camp"] .panel, [data-skin="camp"] .home .panel.tabbed::before { border-top: 0; backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px var(--line), 0 20px 50px rgba(0, 0, 0, .6); }
-[data-skin="camp"] .btn { background: linear-gradient(#e2662a, #b84816); color: #fff6e6; box-shadow: inset 0 -3px 0 rgba(60, 20, 4, .3), 0 6px 16px rgba(0, 0, 0, .45); }
-[data-skin="camp"] .btn.ghost { background: rgba(246, 234, 214, .05); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ghost-line); }
-[data-skin="camp"] .seg input:checked + span { background: #c8501c; border-color: #ffb347; color: #fff6e6; }
-[data-skin="camp"] .bar > i { background: #e2662a; } [data-skin="camp"] .bar.me > i { background: var(--amber); }
-/* the table: the fire pit, with its fire in the middle (the ::after) under the cards. Its light on the ground round it is
-   the ring's ::before, flickering (opacity only, so it costs no repaint; no z-index: as the ring's first positioned child
-   it paints under the table and the seats) */
-[data-skin="camp"] :is(.disc, .demo .disc) { border: 0; background: url(/skins/camp-pit.svg) center / cover, #1c1410;
-  box-shadow: 0 0 24px 4px rgba(255, 140, 40, .25), 0 10px 30px rgba(0, 0, 0, .5); }
-[data-skin="camp"] .disc::after { display: block; inset: 20%; border: 0; border-radius: 0; background: url(/skins/camp-flames.svg) center / contain no-repeat; }
-html[data-skin="camp"] .ring::before { content: ""; position: absolute; inset: -32%; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(255, 150, 60, .34), rgba(255, 120, 40, .13) 55%, transparent); animation: firelight 2.6s ease-in-out infinite; }
-@keyframes firelight { 0%, 100% { opacity: 1; } 30% { opacity: .78; } 55% { opacity: .95; } 80% { opacity: .82; } }
-/* when a trick is over its cards burn: they scorch, blacken and crumble to nothing while a flare of flames goes up over
-   them (render.js .pile.burn, while app.js holds the finished trick on the table; --bel: ms since it ended, so a re-render
-   carries on mid-burn). Half a second to see who took it first */
-[data-skin="camp"] .pile.burn .play .card { animation: cardburn 1s cubic-bezier(.45, 0, .75, .6) both; animation-delay: calc(.5s - var(--bel, 0ms)); }
-[data-skin="camp"] .pile.burn::after { content: ""; position: absolute; left: -85px; top: -80px; width: 170px; height: 160px; z-index: 60; pointer-events: none;
-  background: url(/skins/camp-flames.svg) center / contain no-repeat; animation: cardflare 1.1s ease-out both; animation-delay: calc(.45s - var(--bel, 0ms)); }
-@keyframes cardburn {
-  0% { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .5)); }
-  30% { filter: sepia(.7) saturate(1.8) brightness(.95) drop-shadow(0 0 6px #ff7a1a); }
-  60% { filter: sepia(1) saturate(2.6) brightness(.42) hue-rotate(-14deg) drop-shadow(0 0 9px #ff5a0a); opacity: 1; scale: .96; rotate: 2deg; }
-  85% { filter: brightness(.1) drop-shadow(0 0 4px #ff4a00); opacity: .7; scale: .9; rotate: 4deg; }
-  100% { filter: brightness(0) blur(2px); opacity: 0; scale: .82; rotate: 6deg; } }
-@keyframes cardflare { 0% { opacity: 0; scale: .4; } 30% { opacity: 1; scale: 1.05; } 75% { opacity: .85; scale: 1.1; } 100% { opacity: 0; scale: 1.25; } }
-@media (prefers-reduced-motion: reduce) { html[data-skin="camp"] .ring::before { animation: none; } [data-skin="camp"] .pile.burn .play .card { animation: none; filter: sepia(1) brightness(.4); opacity: .5; } [data-skin="camp"] .pile.burn::after { display: none; } }
-[data-skin="camp"] .dseat { background: linear-gradient(#8a5a34, #5e3a1c); color: #fbefd9; border: 1px solid #2a180c; }
-[data-skin="camp"] .card .cf { fill: #fbf3e2; stroke: #8a6a44; }
-[data-skin="camp"] .card .band { opacity: .12; }
-[data-skin="camp"] .card .rk, [data-skin="camp"] .card .face { font-family: "Archivo", system-ui, sans-serif; font-weight: 800; }
-[data-skin="camp"] .card.red :is(text, .band) { fill: #b8321f; } [data-skin="camp"] .card.black :is(text, .band) { fill: #2b2118; }
-[data-skin="camp"] .card.back .back-fill { fill: #2f4a2a; } [data-skin="camp"] .card.back { --back-ink: #f2c46d; }
-[data-skin="camp"] .card.selected .cf { stroke: var(--amber); }
+

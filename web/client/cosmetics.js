@@ -99,7 +99,7 @@ export const RANK_NAMES = ["3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K
 // Backgrounds: whole scenes (client/skins.css). Yours alone: nobody else sees it, at a table either.
 // [key, name, rarity]; "patio" is the default (no data-skin attribute). Light and Dark are the plain ones: no scene, free to all.
 export const BACKGROUNDS = [["patio", "Patio", "free"], ["light", "Light", "free"], ["dark", "Dark", "free"], ["notebook", "Notebook", "common"],
-  ["beach", "Beach Sunset", "rare"], ["alpine", "Alpine", "rare"], ["volcano", "Volcano", "rare"], ["rooftop", "Rooftop", "epic"], ["moon", "Moon", "epic"], ["pool", "Pool Float", "epic"], ["camp", "Campfire", "epic"],
+  ["beach", "Beach Sunset", "rare"], ["alpine", "Alpine", "rare"], ["rooftop", "Rooftop", "epic"], ["moon", "Moon", "epic"], ["pool", "Pool Float", "epic"],
   ["casino", "Casino", "legendary"]];
 // Emotes: [token, name, rarity]. The token is what goes on the wire: a picture (client/emote.js CUSTOM draws it) or
 // a phrase (client/emote.js PHRASES). Typed emoji and messages are not items: always free.

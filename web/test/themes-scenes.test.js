@@ -1,6 +1,6 @@
-// The backgrounds added after the first four: Light and Dark (plain, free), and the scene ones (Casino, Volcano, Moon,
+// The backgrounds added after the first four: Light and Dark (plain, free), and the scene ones (Casino, Moon,
 // Pool), all seen from above. Catches a background with no look, no Locker tile or a missing scene file; the dart leaking
-// out of Casino; a lava bubble that never animates; seats or the Pool bob losing their place on a re-render; and the two
+// out of Casino; a room animation that never runs; seats or the Pool bob losing their place on a re-render; and the two
 // pile behaviours the scenes rely on: Casino's dart stays stuck in its cards, and the plays under the top carry the clock
 // Pool sinks them by.
 import assert from "node:assert/strict";
@@ -30,7 +30,7 @@ test("Light and Dark: free to everyone, so never crate loot, and no scene behind
     assert.ok(!LOOT.some((it) => it.id === `bg:${k}`));
     assert.doesNotMatch(skins, new RegExp(`\\[data-skin="${k}"\\]::after`), `${k} draws no scene`);
   }
-  for (const k of ["casino", "volcano", "moon", "pool"]) assert.ok(LOOT.some((it) => it.id === `bg:${k}`), `${k} comes from crates`);
+  for (const k of ["casino", "moon", "pool"]) assert.ok(LOOT.some((it) => it.id === `bg:${k}`), `${k} comes from crates`);
 });
 
 test("Casino's dart: rolled only while you wear Casino; ?playfx=dart forces it there and nowhere else", () => {
@@ -46,8 +46,8 @@ test("Casino's dart: rolled only while you wear Casino; ?playfx=dart forces it t
   for (const sel of sels) assert.match(sel, /\[data-skin="casino"\] \.play\.fx-dart/, sel.trim());
 });
 
-test("top-down scenes: Casino, Volcano and Moon are centred, not anchored to a horizon at the bottom", () => {
-  for (const k of ["volcano", "moon"]) assert.match(skins, new RegExp(`\\[data-skin="${k}"\\]::after \\{[^}]*background-position: center;`), k);
+test("top-down scenes: Casino and Moon are centred, not anchored to a horizon at the bottom", () => {
+  for (const k of ["moon"]) assert.match(skins, new RegExp(`\\[data-skin="${k}"\\]::after \\{[^}]*background-position: center;`), k);
   // Casino: a carpet tiled under everything, the roulette and the people on their own layer, pinned to the screen's corner and sides
   assert.match(skins, /\[data-skin="casino"\]::before \{[^}]*url\(\/skins\/casino\.svg\) 0 0 \/ \d+px repeat/);
   const room = skins.match(/\[data-skin="casino"\]::after \{([^}]*)\}/)[1];
@@ -69,22 +69,21 @@ test("top-down scenes: Casino, Volcano and Moon are centred, not anchored to a h
   assert.match(read("client/skins/casino-roulette.svg"), /viewBox="0 0 300 420"/); assert.match(read("client/skins/casino-blackjack.svg"), /viewBox="0 0 260 380"/);
   // the empty space behind the Moon is not busy: its play buttons need no backing panel
   assert.doesNotMatch(skins.split("\n").find((l) => l.includes(".actions:not(.start)")), /"moon"/);
+  // nor Casino's: its controls sit on its felt tray, unshaded
+  assert.doesNotMatch(skins.match(/\[data-skin\]:is\(([^)]*)\) \.actions:not\(\.start\)/)[1], /"casino"/);
 });
 
-test("Volcano: still lava under, bubbles on their own layer over it, and every bubble's SMIL timing is valid", () => {
-  assert.match(skins, /\[data-skin="volcano"\]::before \{[^}]*url\(\/skins\/volcano\.svg\)/);
-  assert.match(skins, /\[data-skin="volcano"\]::after \{[^}]*url\(\/skins\/volcano-bubbles\.svg\)[^}]*will-change: transform/);
-  const svg = ["volcano-bubbles", "casino-roulette", "casino-blackjack", "casino-people-l", "casino-people-r", "camp-flames", "camp-edge-l", "camp-edge-r"].map((f) => read(`client/skins/${f}.svg`)).join("");
+test("Casino's room: every SMIL timing in its animated pieces is valid", () => {
+  const svg = ["casino-roulette", "casino-blackjack", "casino-people-l", "casino-people-r"].map((f) => read(`client/skins/${f}.svg`)).join("");
   const anims = [...svg.matchAll(/<animate(?:Transform)? [^>]*values="([^"]+)" keyTimes="([^"]+)"/g)];
-  assert.ok(anims.length > 20);
-  // SMIL drops a linear animation whose keyTimes do not run 0..1 or do not pair with its values: the bubble would never show
+  assert.ok(anims.length > 10);
+  // SMIL drops a linear animation whose keyTimes do not run 0..1 or do not pair with its values: the piece would never move
   for (const [, v, kt] of anims) { const t = kt.split(";").map(Number); assert.equal(t.length, v.split(";").length); assert.equal(t[0], 0); assert.equal(t.at(-1), 1); }
 });
 
-test("seats: a chair behind each player at Casino and Volcano, each its own; Pool players bob on a phase kept across re-renders", () => {
-  for (const k of ["casino", "volcano"]) assert.ok(existsSync(new URL(`../client/skins/seat-${k}.svg`, import.meta.url)), `seat-${k}.svg`);
-  assert.match(skins, /html:root\[data-skin="volcano"\] \.ring \.pod \.av::before \{[^}]*url\(\/skins\/seat-volcano\.svg\)/);
-  assert.match(skins, /html:root:is\(\[data-skin="casino"\], \[data-skin="volcano"\], \[data-skin="camp"\]\) \.ring \.pod \.av::before \{ display: block;[^}]*url\(\/skins\/seat-casino\.svg\)/);
+test("seats: a chair behind each player at Casino; Pool players bob on a phase kept across re-renders", () => {
+  for (const k of ["casino"]) assert.ok(existsSync(new URL(`../client/skins/seat-${k}.svg`, import.meta.url)), `seat-${k}.svg`);
+  assert.match(skins, /html:root\[data-skin="casino"\] \.ring \.pod \.av::before \{ display: block;[^}]*url\(\/skins\/seat-casino\.svg\)/);
   // Casino's seats stand back from the rail along the way out of the table render.js hands each seat
   assert.match(skins, /\[data-skin="casino"\] \{ --seatout: [\d.]+cqw; \}/);
   assert.match(skins, /html:root\[data-skin="casino"\] \.ring \.pod \{ margin-left: calc\(var\(--ux, 0\) \* var\(--seatout\)\); margin-top: calc\(var\(--uy, 0\) \* var\(--seatout\)\); \}/);
@@ -127,23 +126,3 @@ test("pile: the plays under the top carry its landing clock as --sk (Pool sinks 
   assert.match(skins, /\[data-skin="pool"\] \.pile > \.play\.old:nth-last-child\(3\) \{ --k: 2; \}/);
 });
 
-test("Campfire: a log under every player, and a finished trick's cards burn while it is held, resuming on a re-render", () => {
-  assert.match(skins, /html:root\[data-skin="camp"\] \.ring \.pod \.av::before \{[^}]*url\(\/skins\/seat-log\.svg\)/);
-  assert.match(skins, /html:root:is\([^)]*\[data-skin="camp"\][^)]*\) \.ring \.pod \.av::before \{[^}]*display: block/, "the shared seat rule shows it");
-  // the burn: only while the table is handed a burn clock, and it runs from that clock
-  const pileOf = (html) => html.match(/<div class="(pile[^"]*)"( style="([^"]*)")?>/);
-  const burning = pileOf(tableHtml({ lobby, st, selected: new Set(), canPlay: true, canPass: false, pile, land: null, burn: 420 }));
-  assert.equal(burning[1], "pile burn"); assert.equal(burning[3], "--bel:420ms");
-  const still = pileOf(tableHtml({ lobby, st, selected: new Set(), canPlay: true, canPass: false, pile, land: null }));
-  assert.equal(still[1], "pile"); assert.equal(still[2], undefined);
-  assert.match(skins, /\[data-skin="camp"\] \.pile\.burn \.play \.card \{[^}]*animation: cardburn[^}]*animation-delay: calc\([^)]*- var\(--bel, 0ms\)\)/);
-  // app.js hands the clock over only while a finished trick is held, and the burn ends inside that hold
-  const app = read("client/app.js");
-  assert.match(app, /burn: !ending && !st\.table && performance\.now\(\) < S\.holdUntil \? performance\.now\(\) - \(S\.holdUntil - HOLD_MS\) : null/);
-  const hold = Number(app.match(/const HOLD_MS = (\d+);/)[1]);
-  const delay = Number(skins.match(/\.pile\.burn \.play \.card \{[^}]*animation: cardburn ([\d.]+)s[^}]*calc\(([\d.]+)s/).slice(1).reduce((a, b) => Number(a) + Number(b)) * 1000);
-  assert.ok(delay <= hold, `the burn (${delay}ms) is over before the trick clears (${hold}ms)`);
-  // Casino's controls sit on its felt tray, unshaded; the Campfire's busy ground still backs them
-  const busy = skins.match(/\[data-skin\]:is\(([^)]*)\) \.actions:not\(\.start\)/)[1];
-  assert.match(busy, /"camp"/); assert.doesNotMatch(busy, /"casino"/);
-});

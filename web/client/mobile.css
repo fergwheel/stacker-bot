@@ -435,9 +435,9 @@ body:has(.rvscreen) header.top, #screen:has(.rvscreen) > .topmeta { display: non
 @media (orientation: landscape) and (max-height: 500px) { #pane-play > .field, #pane-play > fieldset, #pane-play > .setrow { margin-bottom: 8px; } }
 
 
-/* The scene skins (Beach, Alpine, Rooftop, Casino, Volcano, Pool) sit the button row on a frosted panel sized to its buttons (skins.css). At the table the
+/* The scene skins (Beach, Alpine, Rooftop, Casino, Pool) sit the button row on a frosted panel sized to its buttons (skins.css). At the table the
    buttons share the row's width on a phone, so there the panel spans the column instead of shrinking around them. */
 @media (max-width: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
-  html:root[data-skin]:is([data-skin="beach"], [data-skin="alpine"], [data-skin="rooftop"], [data-skin="volcano"], [data-skin="pool"], [data-skin="camp"]) .tablecol .actions:not(.start) {
+  html:root[data-skin]:is([data-skin="beach"], [data-skin="alpine"], [data-skin="rooftop"], [data-skin="pool"]) .tablecol .actions:not(.start) {
     width: auto; margin-inline: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
 }
