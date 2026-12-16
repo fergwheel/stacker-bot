@@ -240,15 +240,15 @@ export const AVATARS = [
     ${[26, 38].map((x) => `<ellipse cx="${x}" cy="29" rx="3.8" ry="4.2" fill="#2e2c33"/><circle cx="${x + 1.2}" cy="27.8" r=".9" fill="#fff" opacity=".85"/>`).join("")}${P("M32 33l-1.9 3h3.8z", "#2e2c33", 0.8)}
     ${line("M26 38.8v4.2M29.4 38.8v4.2M32.8 38.8v4.2M36.2 38.8v4.2", 1.1, "#7d7668")}${line("M24 38.4h14", 1, "#7d7668", 0.7)}`],
   // Only ever given, never listed: the 🐛 emoji. Bristly yellow-green segments with dark bands trail down to the right
-  // from an orange head with black antennae.
-  ["bug", "Bug", `${[[56, 64, 8], [51, 56, 8.6], [46, 48.4, 9.2], [41, 41, 9.6]].map(([x, y, r]) =>
+  // from an orange head with black antennae. Drawn past the 64 box, so scaled and shifted to sit centred in it.
+  ["bug", "Bug", `<g transform="translate(32 33) scale(.84) translate(-40 -41)">${[[56, 64, 8], [51, 56, 8.6], [46, 48.4, 9.2], [41, 41, 9.6]].map(([x, y, r]) =>
       [0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const c = Math.cos(a * Math.PI / 180), d = Math.sin(a * Math.PI / 180); return line(`M${(x + c * r).toFixed(1)} ${(y + d * r).toFixed(1)}l${(c * 3.4).toFixed(1)} ${(d * 3.4).toFixed(1)}`, 0.9, "#d8e6a0"); }).join("") +
       P(`M${x - r * 0.5} ${y + r * 0.6}l-3 4.4h4z`, "#ff8c2b", 1.2, "#a8480c") +
       C(x, y, r, "#2f3a14", 1.6, "#1c2410") + E(x - r * 0.18, y - r * 0.2, r * 0.8, r * 0.78, "#b9d63a", 0, "none") + FE(x - r * 0.4, y - r * 0.5, r * 0.3, r * 0.16, "#f4ffc0", 0.7, -35)).join("")}
     ${line("M26.4 15Q21 7 13.4 7.4M37.6 15Q43 7 50.6 7.4", 2.6, "#1c1c22")}${line("M24.6 12.6Q20.6 8.6 15.4 8.6", 0.8, "#6a6a78", 0.8)}
     <circle cx="32" cy="27" r="14" fill="#f57a1f"/>${crescent(32, 27, 14, 14, "#c9500e", 0.85)}${FE(25.4, 19.4, 4.6, 2.4, "#ffd9a8", 0.75, -32)}<circle cx="32" cy="27" r="14" fill="none" stroke="#8a3208" stroke-width="2"/>
     ${[26.6, 37.4].map((x) => `<circle cx="${x}" cy="27" r="3.6" fill="#1e1612"/><circle cx="${x + 1.2}" cy="25.6" r="1.3" fill="#fff"/><circle cx="${x - 1}" cy="28.6" r=".6" fill="#fff" opacity=".7"/>`).join("")}
-    ${line("M28.6 34q3.4 2.4 6.8 0", 1.6, "#6a2406")}`],
+    ${line("M28.6 34q3.4 2.4 6.8 0", 1.6, "#6a2406")}</g>`],
   ["vampire", "Vampire", `<path d="M6 64C6 50 12 42 22 41L32 52L42 41C52 42 58 50 58 64Z" fill="#33333d"/>${F("M44 44C52 47 57 53 57.6 64H50C50 56 48 50 42 44Z", "#24242c", 0.8)}${outline("M6 64C6 50 12 42 22 41L32 52L42 41C52 42 58 50 58 64Z", "#15151c")}
     ${P("M22 41L32 52L42 41L46.4 46L32 58.4L17.6 46Z", "#b3202b", 1.6)}${line("M20 46.6l12 9.6", 1, "#e0505a", 0.6)}${neck("#e9e4f0")}
     ${head("#e9e4f0")}${P("M17.2 28C17.4 16.4 25 12.6 32 12.6S46.6 16.4 46.8 28C42.4 22 38 20 32 25C26 20 21.6 22 17.2 28Z", "#2e2c33", 1.6, "#15151c")}${line("M22 17.4q4-2.4 9-2.6M36 14.8q4.4.8 7 4", 1.3, "#6a6a78", 0.8)}
@@ -273,7 +273,7 @@ export const AVATARS = [
 // Where each premade skin's head is, as [centre y, radius, eye y], so a hat and glasses land on it.
 const ANCHOR = { plain: [29, 14, 30], doctor: [29, 14, 30], frog: [24, 15, 20], cat: [31, 16, 29], cowboy: [29, 14, 30], alien: [29, 16, 29], wizard: [29, 14, 30],
   shark: [31, 17, 27], duck: [29, 15, 26], ghost: [27, 19, 28], robot: [28, 16, 26], zombie: [29, 14, 29.5], skeleton: [29, 14, 29], vampire: [29, 14, 30],
-  plainlong: [29, 14, 30], princess: [29, 14, 30], witch: [29, 14, 30], athena: [29, 14, 30], bug: [27, 14, 27] };
+  plainlong: [29, 14, 30], princess: [29, 14, 30], witch: [29, 14, 30], athena: [29, 14, 30], bug: [21.2, 11.8, 21.2] };
 function accessories(l) {
   const [cy, r, ey] = ANCHOR[l.base] ?? ANCHOR.plain, s = r / 14;
   const hat = hatAllowed(l) ? (HAT[l.hat] ?? HAT.none)() : "";
