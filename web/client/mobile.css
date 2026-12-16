@@ -98,8 +98,12 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   /* desktop only: a bigger wordmark and buttons, and the table a little lower and left so the space round it evens out */
   .mbrand svg { width: 50px; height: 50px; } .mbrand .wordmark { font-size: 3rem; }
   .mexit, .mgear { min-height: 48px; font-size: 1.05rem; } .mexit { padding: 0 1.1rem 0 .85rem; } .mgear { width: 48px; } .mgear svg { width: 26px; height: 26px; }
-  .tablecol .ring { width: min(100%, 680px, max(320px, calc(100svh - 420px))); margin-top: clamp(24px, 9svh - 20px, 90px); translate: calc(-4% - clamp(0px, 14vw - 120px, 110px)) 0; }
-  .tablecol .actions .btn { min-height: 56px; padding-inline: 1.7rem; font-size: 1.2rem; }
+  /* --hk: extra card width on taller windows (none at 800px, 1.7x cards by ~1070px); the table gives up what the cards and buttons take */
+  .tablecol { --hk: clamp(0px, (100svh - 800px) * .17, 46px); }
+  .tablecol .hand { --cw: calc(66px + var(--hk)); min-height: calc(var(--cw) * 1.4 + 28px); }
+  .tablecol .play { --cw: calc(54px + var(--hk) * .8); }
+  .tablecol .ring { width: min(100%, 680px, max(320px, calc(100svh - 420px - var(--hk) * 1.9))); margin-top: clamp(24px, 9svh - 20px, 90px); translate: calc(-4% - clamp(0px, 14vw - 120px, 110px)) 0; }
+  .tablecol .actions .btn { min-height: calc(56px + var(--hk) * .45); padding-inline: calc(1.7rem + var(--hk) * .3); font-size: calc(1.2rem + var(--hk) * .12); }
   .tablecol { min-height: calc(100svh - 74px - env(safe-area-inset-top)); } /* the taller bar, so the page still fits the window */
 }
 /* the status line under the table is for screen readers only now; the turn clock is the bar on the left */
@@ -181,8 +185,8 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   html:not([data-cam]) .tablecol .ring { width: min(100% - 64px, calc((100svh - var(--room)) * var(--ar, 1))); } /* top-down: the side seats stand off the rim, so the table leaves them room */
   .tablecol .hand { --cw: var(--hcw); padding-top: 22px; min-height: calc(var(--hcw) * 1.4 + 30px); } /* your cards: as big as the screen allows */
   .tablecol .actions { flex-wrap: nowrap; gap: 8px; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
-  .tablecol .actions .btn { flex: 1 1 0; min-width: 0; min-height: var(--abh); padding-inline: .4rem; font-size: clamp(.95rem, 2.2svh, 1.2rem); }
-  .tablecol .actions .sortbtn { flex: 1.15 1 0; font-size: .82rem; white-space: nowrap; }
+  .tablecol .actions .btn { flex: 1 1 0; min-width: 0; min-height: var(--abh); padding-inline: .4rem; font-size: clamp(1rem, 2.5svh, 1.3rem); }
+  .tablecol .actions .sortbtn { flex: 1.15 1 0; font-size: .92rem; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { .sheetwrap, .sheet, .premoves .pm, .turnbar b, .turnbar u::before { animation: none; } }
 
