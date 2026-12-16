@@ -1455,6 +1455,21 @@ render();
 // the end of this module is that start.
 // The iOS app: html.ios lets CSS lay out for the phone app (e.g. the emote button by your seat).
 if (window.Capacitor?.isNativePlatform?.()) document.documentElement.classList.add("ios"), window.Capacitor.Plugins?.CapacitorUpdater?.notifyAppReady?.();
+// iOS app: the updater downloads a new bundle on launch but only swaps it in the next time the app goes to the
+// background, so the first open after a deploy runs the old client. Swap it in now (set() reloads the page),
+// but only from the home screen with no seat or watched table; elsewhere it waits until you're back home.
+const ota = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.CapacitorUpdater : null;
+let otaNext = null;
+let otaSetting = null; // the id set() is applying: updateAvailable and getNextBundle can both report it
+const otaApply = () => {
+  if (!otaNext || otaSetting === otaNext || !route().home || S.joined || S.watch) return;
+  otaSetting = otaNext; ota.set({ id: otaNext }).catch(() => { otaSetting = null; });
+};
+// A downloaded, queued bundle is "pending" (the plugin marks it "success" only once it has run).
+const otaReady = (b) => { if (b?.id && (b.status === "pending" || b.status === "success")) otaNext = b.id, otaApply(); };
+ota?.addListener?.("updateAvailable", (e) => otaReady(e?.bundle));
+ota?.getNextBundle?.().then(otaReady).catch(() => {}); // downloaded before this listener existed
+addEventListener("hashchange", otaApply);
 // iOS app: a newer shell on the App Store gets a popup on launch (over-the-air updates cannot change the shell).
 if (window.Capacitor?.isNativePlatform?.()) Promise.all([
   window.Capacitor.Plugins?.CapacitorUpdater?.getBuiltinVersion?.().then((r) => r?.version),

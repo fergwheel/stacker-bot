@@ -34,9 +34,9 @@ test("ota: success bundle on the home screen is set once", async () => {
   assert.deepEqual(e.sets, [{ id: "b1" }]);
 });
 
-test("ota: only status success applies; pending, downloading, missing id and junk payloads do nothing", async () => {
+test("ota: only pending or success apply; downloading, missing id and junk payloads do nothing", async () => {
   const e = boot({ up: {} });
-  for (const b of [{ id: "p", status: "pending" }, { id: "d", status: "downloading" }, { id: "e", status: "error" }, { status: "success" }, { id: "", status: "success" }, null, undefined, {}])
+  for (const b of [{ id: "d", status: "downloading" }, { id: "e", status: "error" }, { status: "success" }, { id: "", status: "success" }, null, undefined, {}])
     e.emit(b);
   (e.listeners.updateAvailable[0])(undefined); // event with no payload at all
   (e.listeners.updateAvailable[0])({});
@@ -70,12 +70,12 @@ test("ota: hashchange with nothing downloaded never calls set", () => {
   assert.equal(e.sets.length, 0);
 });
 
-test("ota: startup getNextBundle with a success bundle applies; null, undefined, pending, no id and rejection do not (and do not throw)", async () => {
+test("ota: startup getNextBundle with a success or pending bundle applies; null, undefined, no id and rejection do not (and do not throw)", async () => {
   const cases = [
     [() => Promise.resolve({ id: "n1", status: "success" }), 1],
     [() => Promise.resolve(null), 0],
     [() => Promise.resolve(undefined), 0],
-    [() => Promise.resolve({ id: "n2", status: "pending" }), 0],
+    [() => Promise.resolve({ id: "n2", status: "pending" }), 1],
     [() => Promise.resolve({ status: "success" }), 0],
     [() => Promise.reject(new Error("boom")), 0],
   ];
@@ -128,7 +128,7 @@ test("ota: updater plugin without addListener/getNextBundle (old plugin) does no
   assert.doesNotThrow(() => h.forEach((f) => f()));
 });
 
-test("ota: the same bundle reported by updateAvailable and getNextBundle calls set only once", { todo: "QA finding: set() is called twice (no in-flight guard); harmless only if the first set() reloads before the second lands" }, async () => {
+test("ota: the same bundle reported by updateAvailable and getNextBundle calls set only once", async () => {
   const e = boot({ up: { getNextBundle: () => Promise.resolve({ id: "b1", status: "success" }) } });
   e.emit({ id: "b1", status: "success" });
   await tick(); await tick();
