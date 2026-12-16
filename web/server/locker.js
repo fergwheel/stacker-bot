@@ -5,6 +5,7 @@
 //                                                  daily crate; gift: the key of the one-time gift it came in (see giftDone)
 //   { type: "open",  id, tier, items, frags?, t }  one opened; items is what it gave (cosmetics.js rollCrate), frags
 //                                                  what a repeat (anything already held) gave. Older lines carry a single item
+//   { type: "keepsake", id, gift, items, t }      items given outright (a KEEPSAKE, server/index.js), once ever per gift
 //   { type: "craft", id, item, cost, t }           fragments spent on a missing item (cosmetics.js craftable)
 //   { type: "xp",    id, season, xp, firstWin, t } XP earned in a season; firstWin: the day ("YYYY-MM-DD") whose
 //                                                  first-win bonus this was
@@ -28,6 +29,7 @@ export function openLocker(file, kept = () => false) {
   // id → { crates, owned: Set, frags, old: Set (old deck pieces already paid out), pass: Map season → { xp, claimed: Set },
   // firstWinDay, dailyDay, look, cards, bg, bomb }
   const lockers = new Map();
+  const keepsakes = new Set(); // keepsake gifts already given to someone
   // A crate tier as written, old names mapped; null for anything else (not "constructor" and the like).
   const tierName = (tier) => (typeof tier !== "string" ? null : Object.hasOwn(CRATES, tier) ? tier : Object.hasOwn(OLD_TIERS, tier) ? OLD_TIERS[tier] : null);
   const of = (id) => {
@@ -63,6 +65,10 @@ export function openLocker(file, kept = () => false) {
       l.crates[tier] = Math.max(0, l.crates[tier] - 1);
       for (const it of Array.isArray(line.items) ? line.items : [line.item]) take(l, it);
       l.frags += num(line.frags);
+    } else if (line.type === "keepsake" && typeof line.gift === "string" && Array.isArray(line.items)) {
+      l.gifts.add(line.gift);
+      keepsakes.add(line.gift);
+      for (const it of line.items) take(l, it);
     } else if (line.type === "craft" && typeof line.item === "string") {
       l.frags -= num(line.cost);
       take(l, line.item);
@@ -107,6 +113,8 @@ export function openLocker(file, kept = () => false) {
       write({ type: "crate", id, tier, ...(daily ? { daily } : {}), ...(gift ? { gift } : {}), t }),
     dailyDone: (id, day) => lockers.get(id)?.dailyDay === day,
     giftDone: (id, key) => !!lockers.get(id)?.gifts.has(key),
+    // A keepsake goes to one pid, ever: the first to qualify. Returns whether id got it now.
+    keepsake: (id, key, items, t = Date.now()) => !keepsakes.has(key) && (write({ type: "keepsake", id, gift: key, items, t }), true),
     // Opens one crate: { items, frags } or { error }. frags: what the items you already held gave. items is []
     // only when there is nothing it could hold; then nothing is used up.
     open(id, tier, rand = Math.random, t = Date.now()) {

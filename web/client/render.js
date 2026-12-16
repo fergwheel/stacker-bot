@@ -345,7 +345,7 @@ function valueHtml(v) {
   const note = left > 0 ? `<p class="aside">Value score shows after ${left} more choice${left === 1 ? "" : "s"}.</p>` : "";
   return `<div class="pstats vstats"><div><b>${score}</b><span>Value score ${help}</span></div>${stat(lost, "Given up a choice")}${stat(moves, "Choices")}</div>${note}${pop}`;
 }
-function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait = "3-5", pending, banner, err, board, profile, look, friends, openRow, myTable, pid, codeErr, saved, locker }) {
+function panes({ name, code, target, numPlayers, numDecks, clock = "30", botWait = "1", pending, banner, err, board, profile, look, friends, openRow, myTable, pid, codeErr, saved, locker }) {
   const seg = [3, 4, 5, 6, 7, 8].map((n) => `<label><input type="radio" name="numPlayers" value="${n}"${n === numPlayers ? " checked" : ""}><span>${n}</span></label>`).join("");
   const decks = [1, 2].map((d) => `<label><input type="radio" name="numDecks" value="${d}"${d === numDecks ? " checked" : ""}><span>${d} deck${d > 1 ? "s" : ""}</span></label>`).join("");
   const top = (board ?? []).slice(0, 5);
@@ -414,8 +414,8 @@ export const backLink = (href, label) => `<a class="backlink" href="${href}"><sp
 // you go from here (the Locker, past games) as equal tiles up top, then your stats and matches, your name, bio and
 // table code, and your player code (the only way to move between browsers).
 // locker: { have, all, crates } for the Locker tile (locker.js lockerSummary), or null while it loads.
-// Your avatar as a round badge, linking to the Locker to change it (yours only: other players' looks aren't sent).
-const badge = (look, cls = "") => `<a class="pbadge${cls ? ` ${cls}` : ""}" href="#locker" aria-label="Your look: change it in the Locker">${avatarSvg(look)}</a>`;
+// An avatar as a round badge, linking to that Locker: yours to change it, someone else's (name) to look through it.
+const badge = (look, cls = "", name = null) => `<a class="pbadge${cls ? ` ${cls}` : ""}" href="${name === null ? "#locker" : `#locker=${encodeURIComponent(name)}`}" aria-label="${name === null ? "Your look: change it in the Locker" : `${esc(name)}'s look: see their Locker`}">${avatarSvg(look)}</a>`;
 const recentHtml = (p) => p.recent.length ? `<h3 class="kick">Last ${p.recent.length === 1 ? "match" : `${p.recent.length} matches`}</h3><ol class="recent">${p.recent.map(recentLi).join("")}</ol>` : `<p class="aside">No finished matches yet.</p>`;
 const DOOR_ICON = { locker: '<path d="M12 8.2V7a2.2 2.2 0 1 0-2.2-2.2"/><path d="M12 8.2 3.6 14.4a1.6 1.6 0 0 0 .9 2.9h15a1.6 1.6 0 0 0 .9-2.9z"/>',
   games: '<path d="M4.6 12a7.6 7.6 0 1 0 2.2-5.4"/><path d="M4.5 3.8v3.6h3.6M12 8v4.4l3 1.9"/>' };
@@ -426,7 +426,7 @@ export function profileHtml(p, pid, codeErr = "", saved = null, look = null, loc
       : p.missing ? `<p class="aside">No ranked player goes by that name.</p>`
       : `<div class="pcol"><p class="pname">${esc(p.name ?? "") || "You"}${p.bot ? ` <span class="tag">bot</span>` : ""}</p>${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}${statsHtml(p, false)}</div>
 <div class="pcol">${recentHtml(p)}</div>`;
-    return `<div class="narrow profilepage">${backLink("#leaderboard", "Leaderboard")}<section class="panel pmain"><h2>Player</h2><div class="pgrid">${body}</div></section></div>`;
+    return `<div class="narrow profilepage">${backLink("#leaderboard", "Leaderboard")}<section class="panel pmain"><h2 class="phead">${p?.locker ? `${badge(p.locker.look, "", p.name ?? p.ask)}Player<a class="btn plocker" href="#locker=${encodeURIComponent(p.name ?? p.ask)}">Locker</a>` : "Player"}</h2><div class="pgrid">${body}</div></section></div>`;
   }
   const head = `<div class="phead">${badge(look)}<div class="phname"><p class="pname">${esc(p?.name ?? "") || "You"}${p?.rating === null ? ' <span class="tag">unranked</span>' : ""}</p>${p?.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}</div></div>`;
   if (!p) return `<div class="pyou">${head}<p class="aside">Loading…</p></div>`;
@@ -819,6 +819,10 @@ export const updateHtml = (app) => `<section class="panel" role="alertdialog" ar
 <p>${app ? "This version of the app is too old for the tables. Get the new one from the App Store, then open Stacker again." : "Reload it to get the new version and keep playing."}</p>
 <div class="actions start">${app ? `<a class="btn" href="${APP_STORE}">Update</a>` : btn("reload", "Reload")}</div></section>`;
 // This season's leaderboard name, picked once before the first table. err: why the last try was refused.
+// The App Store has a newer app than this one: a popup, not a block (Later closes it).
+export const storeUpdateHtml = (version) => `<section class="panel" role="dialog" aria-label="Update available"><h2>Stacker ${esc(version)} is out</h2>
+<p>A new version of the app is on the App Store.</p>
+<div class="actions start"><a class="btn" href="${APP_STORE}" data-act="gateBack">Update</a>${btn("gateBack", "Later", { cls: "ghost" })}</div></section>`;
 export const seasonNameHtml = ({ season, seasonEnds, name = "", err = "", pending = false }) => `<section class="panel" role="dialog" aria-label="Pick your name"><h2>Pick your name for ${season ? `Season ${sn(season)}` : "this season"}</h2>
 <p>This is your name on the leaderboard. It is <b>locked until the season ends</b>${seasonEnds ? ` (${day(seasonEnds)})` : ""}, so pick one you like.</p>
 <label class="field" for="sname"><span>Leaderboard name</span></label><input id="sname" maxlength="24" autocomplete="nickname" value="${esc(name)}"${err ? ' aria-invalid="true"' : ""}>

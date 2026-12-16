@@ -222,8 +222,6 @@
 /* Phone notch and home bar (the iOS app draws edge to edge). env() is 0 everywhere else. */
 body { padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(16px + env(safe-area-inset-bottom)) env(safe-area-inset-left); }
 #error, #notice { bottom: calc(20px + env(safe-area-inset-bottom)); }
-/* Scrolled content must not show through the clock and battery icons. Zero height in a browser. */
-body::before { content: ""; position: fixed; z-index: 1000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bg); }
 
 #invites { top: calc(10px + env(safe-area-inset-top)); } /* the friend-invite banner clears the clock too */
 /* iOS zooms into a focused text box under 16px and stays zoomed. Touch screens only. */
@@ -388,7 +386,7 @@ body::before { content: ""; position: fixed; z-index: 1000; top: 0; left: 0; rig
 .boardbar .btn { font-size: .85rem; padding: .5rem 1rem; }
 @media (max-width: 480px) { .board .hm { display: none; } .rank { font-size: .8rem; } }
 /* Blocking screens: an update the server asks for, and this season's name before the first table. */
-.gate { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 16px; overflow: auto; background: #0b0b0fe6; }
+.gate { position: fixed; inset: 0; z-index: 2200; display: grid; place-items: center; padding: 16px; overflow: auto; background: #0b0b0fe6; }
 .gate[hidden] { display: none; }
 .gate .panel { width: min(100%, 26rem); box-sizing: border-box; background: linear-gradient(var(--panel), var(--panel)), var(--bg); } /* opaque: the page under the gate must not show through */
 .gate input { width: 100%; box-sizing: border-box; font-size: 16px; }
@@ -574,3 +572,5 @@ html:root .pyou > h3.kick { margin: 20px 0 10px; padding-top: 16px; border-top: 
   background: var(--field); box-shadow: inset 0 0 0 2px var(--amber); transition: transform .12s; }
 .pbadge:hover { transform: scale(1.06); }
 .pbadge svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }
+/* The Locker link on another player's page, top right across from the title. */
+.phead .plocker { margin-left: auto; min-height: 0; padding: .55rem 1.1rem; font-size: .95rem; letter-spacing: .1em; box-shadow: 0 0 0 2px rgba(255, 190, 90, .25), 0 4px 14px rgba(255, 170, 60, .35); }

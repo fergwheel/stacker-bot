@@ -92,7 +92,7 @@ const sc = (n, hands, o = {}) => ({ numPlayers: n, hands, turn: 0, table: null, 
 async function lobby(server, scenario, bots, humans = 0) {
   const h = new C(server);
   await h.opened;
-  h.send({ type: "create", name: "host", target: 6, scenario });
+  h.send({ type: "create", name: "host", target: 6, scenario, botWait: "3-5" }); // its timings assume 3-5 units
   const { code } = await h.waitFor((m) => m.type === "joined");
   const others = [];
   for (let i = 0; i < humans; i++) {

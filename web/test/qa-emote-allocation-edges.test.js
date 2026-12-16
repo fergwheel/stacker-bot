@@ -138,7 +138,7 @@ test("catalog: removed pictures gone everywhere; rarities valid; every non-free 
   assert.deepEqual(PHRASES.slice().sort(), EMOTES.filter(([k]) => k !== "drop-sack").map(([k]) => k).sort(), "every phrase is an item and vice versa");
   assert.ok(!PHRASES.includes("Go high"));
   const loot = new Set(LOOT.map((i) => i.id));
-  const unreachable = [...ITEMS.values()].filter((it) => it.rarity !== "free" && !it.exclusive && !loot.has(it.id)).map((i) => i.id);
+  const unreachable = [...ITEMS.values()].filter((it) => it.rarity !== "free" && !it.exclusive && !it.personal && !loot.has(it.id)).map((i) => i.id);
   assert.deepEqual(unreachable, [], "non-free, non-exclusive items missing from crate loot");
   for (const id of KEPT) assert.ok(ITEMS.has(id) && ITEMS.get(id).rarity !== "free", id);
   for (const id of ["bg:patio", "emote:Keep it calm", "emote:Lay it down", "emote:not calm enough"]) assert.equal(ITEMS.get(id).rarity, "free", id);

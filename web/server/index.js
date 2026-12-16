@@ -82,6 +82,12 @@ const REPORTS_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_D
 const SEASON = 2;
 // A one-time gift: every player code gets these crates on its next locker ask, once (PROTOCOL.md, "Locker"). Only the
 // live server hands it out (startServer's gift option). ponytail: one hard-coded gift; a new key for the next one.
+// Keepsakes: items given outright to the one player code holding a season name, shown as a chest that opens to them
+// (PROTOCOL.md, "Locker"). Each once ever, to the first pid named that. A PERSONAL item (cosmetics.js) is never listed
+// or dropped for anyone else; a crate item (milk) is just given early.
+export const KEEPSAKES = [{ key: "w-bug", name: "w", items: ["base:bug"], tier: "legendary", title: "A chest for you", message: "a bug for my bug 😘" },
+  { key: "burgerboy-milk", name: "burgerboy", items: ["bomb:milk"], tier: "legendary", title: "A gift for you", message: "milk on them" },
+  { key: "macarena-casino", name: "macarena extra slowed", items: ["bg:casino"], tier: "legendary", title: "A gift for you", message: "the Casino, on the house" }];
 const GIFT = { key: "xmas-s1", crates: ["common", "rare", "epic"], title: "Season 1 early Christmas gift", message: "Grateful for those who stack." };
 
 const wire = (action) => (action === PASS ? PASS : action.cards);
@@ -203,7 +209,7 @@ const withTimeout = (promise) => {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 };
 
-export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS, lockerFile, crateRandom = Math.random, crateWatchMs = WATCH_MS, gift = null } = {}) {
+export async function startServer({ port = 0, agents = AGENTS, models = readModels(), random = Math.random, botDelayMs = 1000, resultsFile = RESULTS_FILE, gamesFile = GAMES_FILE, rankedBots = RANKED_BOTS, clockMs = 1000, rulers = readRulers(), controlModel = readControl(), abandonMs = ABANDON_MS, push = makePusher(), awayMs = AWAY_MS, now = Date.now, reportsFile = REPORTS_FILE, trollChance = 0.4, trollDelayMs = 700, calmRandom = Math.random, awayLossMs = AWAY_LOSS_MS, soloAbandonMs = SOLO_ABANDON_MS, lockerFile, crateRandom = Math.random, crateWatchMs = WATCH_MS, gift = null, keepsake = null } = {}) {
   const games = openGames(gamesFile);
   const board = openLeaderboard(resultsFile, [...Object.keys(agents), BOT_NAME, ...Object.values(rankedBots)],
     Object.fromEntries(Object.entries(rankedBots).map(([agent, name]) => ["bot:" + agent, name])), SEASON, now);
@@ -752,7 +758,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
           await sleep(2 * botDelayMs); // the deal animation runs about 2s
           if (closed || l.dead || l.game !== g || g.state.turn !== seat) continue;
         }
-        const [lo, hi] = l.tutorial ? TUTOR_WAITS[scriptedAction(l) ? "scripted" : "free"] : BOT_WAITS[l.botWait] ?? BOT_WAITS["3-5"];
+        const [lo, hi] = l.tutorial ? TUTOR_WAITS[scriptedAction(l) ? "scripted" : "free"] : BOT_WAITS[l.botWait] ?? BOT_WAITS["1"];
         const wait = (lo + Math.random() * (hi - lo)) * botDelayMs; // Math.random, not random: that one feeds the deals
         l.thinking = seat;
         l.thinkEnds = Date.now() + wait;
@@ -839,7 +845,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
     return code;
   };
   // want: the host's personal code. If a live table still holds it (their last one, not yet closed), a random one.
-  function newLobby(numPlayers, target, moveSecs = 0, numDecks = CONFIGS[numPlayers].numDecks, want = null, botWait = "3-5") {
+  function newLobby(numPlayers, target, moveSecs = 0, numDecks = CONFIGS[numPlayers].numDecks, want = null, botWait = "1") {
     const code = want && !lobbies.has(want) ? want : freeCode();
     const l = {
       code,
@@ -885,7 +891,7 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
         attach(ws, l, 0);
         return startHand(l, TUTOR_DEALS[0]);
       }
-      let { numPlayers, target = 6, scenario, moveSecs = 0, botWait = "3-5" } = m;
+      let { numPlayers, target = 6, scenario, moveSecs = 0, botWait = "1" } = m;
       if (scenario !== undefined && scenario !== null) {
         if (numPlayers === undefined) numPlayers = scenario?.numPlayers;
         let problems;
@@ -1271,7 +1277,12 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
           if (m.pid !== undefined && (typeof m.pid !== "string" || m.pid.length < 8 || m.pid.length > 64)) return fail(ws, "bad pid");
         }
         if (m.type === "leaderboard") return sendTo(ws, { type: "leaderboard", ...seasonMsg(), rows: board.top(typeof m.pid === "string" ? m.pid : null, 100, m.all === true ? 0 : BOARD_MIN_MATCHES) });
-        if (m.type === "player") return sendTo(ws, { type: "player", ask: m.name, ...((typeof m.name === "string" && board.player(m.name)) || { missing: true }) });
+        if (m.type === "player") {
+          const id = typeof m.name === "string" && board.idOf(m.name), p = id && board.profile(id);
+          // Their Locker, read-only (Player page): what they own and wear; never crates, fragments, pass or scene.
+          const lk = p && !p.bot ? locker.get(id) : null;
+          return sendTo(ws, { type: "player", ask: m.name, ...(p ? { ...p, locker: lk && { owned: lk.owned, look: lk.look, cards: lk.cards, bomb: lk.bomb, picked: lk.picked } } : { missing: true }) });
+        }
         if (m.type === "profile") return typeof m.pid === "string" ? sendTo(ws, profileMsg(m.pid)) : fail(ws, "bad pid");
         // Locker (PROTOCOL.md, "Locker"): your crates, unlocks, fragments, pass and look; open a crate; unlock a deck suit
         // with fragments; claim a pass tier; wear a look.
@@ -1323,6 +1334,10 @@ export async function startServer({ port = 0, agents = AGENTS, models = readMode
             for (const tier of gift.crates) locker.grant(m.pid, tier, now(), null, gift.key);
             extra.gift = { title: gift.title, message: gift.message, crates: gift.crates };
           }
+          // keepsake: one or a list; a reply carries at most one chest, the next comes on the next ask.
+          const named = m.type === "locker" && board.nameOf(m.pid)?.trim().toLowerCase();
+          for (const k of [keepsake ?? []].flat())
+            if (named && !extra.chest && k.name === named && locker.keepsake(m.pid, k.key, k.items, now())) extra.chest = { title: k.title, message: k.message, tier: k.tier, items: k.items };
           return reply(extra);
         }
         // Profile edits: your season name (once a season) and your personal table code. Both answer with the fresh profile.
@@ -1417,6 +1432,6 @@ if (entry === fileURLToPath(import.meta.url) || entry === path.dirname(fileURLTo
   // The live site offers only the served nets; the scripted bots (engine/agents.js) stay for tests.
   const models = readModels();
   const agents = netAgentsFromManifest(models, path.resolve(WEB, ".."));
-  const { port } = await startServer({ port: Number(process.env.PORT) || 8080, agents, models, gift: GIFT });
+  const { port } = await startServer({ port: Number(process.env.PORT) || 8080, agents, models, gift: GIFT, keepsake: KEEPSAKES });
   console.log(`Big Two server listening on http://localhost:${port}`);
 }

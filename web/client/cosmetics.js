@@ -46,7 +46,8 @@ const PARTS = {
 const BASES = [["plain", "Default", "free", true], ["plainlong", "Default (long hair)", "free", true], ["custom", "Your own", "free", true],
   ["frog", "Frog", "rare", true], ["cat", "Cat", "rare", true], ["duck", "Duck", "rare", true], ["ghost", "Ghost", "rare", true], ["doctor", "Doctor", "rare", true],
   ["zombie", "Zombie", "epic", true], ["skeleton", "Skeleton", "epic", true], ["alien", "Alien", "epic", true], ["shark", "Shark", "epic", true], ["cowboy", "Cowboy", "epic", false], ["wizard", "Wizard", "epic", false], ["princess", "Princess", "epic", false], ["witch", "Witch", "epic", false],
-  ["vampire", "Vampire", "legendary", true], ["robot", "Robot", "legendary", true], ["athena", "Athena", "legendary", false]];
+  ["vampire", "Vampire", "legendary", true], ["robot", "Robot", "legendary", true], ["athena", "Athena", "legendary", false],
+  ["bug", "Bug", "legendary", true]];
 
 // Decks. Each themes the face cards (J Q K A 2) of all four suits; you unlock it a suit at a time.
 // { key, name, blurb, suits?, cards?, about? }: suits names the deck's take on ♠ ♣ ♦ ♥ (default: the suit names);
@@ -55,14 +56,14 @@ const BASES = [["plain", "Default", "free", true], ["plainlong", "Default (long 
 // card-full.js; a card with no art yet draws the classic face.
 export const THEMES = [
   { key: "cms", name: "CMS Athletics", blurb: "Stags and Athenas: swim and dive, baseball, track, and the strangest intramurals",
-    suits: ["Swim & Dive", "Baseball", "Track & Field", "Intramurals"],
+    suits: ["Swim & Dive", "Track & Field", "Baseball", "Intramurals"],
     cards: { "0:J": "Freestyle", "0:Q": "Butterfly", "0:K": "Lifeguard", "0:A": "Anchor Leg", "0:2": "High Dive",
-      "1:J": "Catcher", "1:Q": "Pitcher", "1:K": "Slugger", "1:A": "Grand Slam", "1:2": "Home Run",
-      "2:J": "Hurdler", "2:Q": "Relay", "2:K": "Shot Put", "2:A": "Long Jump", "2:2": "Javelin",
+      "1:J": "Hurdler", "1:Q": "Relay", "1:K": "Shot Put", "1:A": "Long Jump", "1:2": "Javelin",
+      "2:J": "Catcher", "2:Q": "Pitcher", "2:K": "Slugger", "2:A": "Grand Slam", "2:2": "Home Run",
       "3:J": "Dodgeball", "3:Q": "Cornhole", "3:K": "Trivia Night", "3:A": "Bowling", "3:2": "Innertube Polo" },
     about: { "0:2": "Off the top board: a spring, a swan through the air, and in head first with a splash.",
-      "1:2": "The bat meets the pitch dead centre, and the ball is gone.",
-      "2:2": "Wind up, let it fly, and it comes down point first and sticks, still quivering.",
+      "1:2": "Wind up, let it fly, and it comes down point first and sticks, still quivering.",
+      "2:2": "The bat meets the pitch dead centre, and the ball is gone.",
       "3:2": "A lob from the inner tube, up over the water and down with a splash in the middle of the pool." } },
   { key: "animals", name: "Animals", blurb: "Birds, mammals, sea life and reptiles",
     suits: ["Birds", "Mammals", "Sea Life", "Reptiles"],
@@ -125,6 +126,9 @@ export const KEPT = new Set(["bg:notebook", "bg:beach", "bg:alpine", "bg:rooftop
 // Season-pass items: only from that season's pass, never from a crate. id → season ("YYYY-MM").
 export const EXCLUSIVE = { "hat:frostcrown": "2026-12" };
 
+// Given to one person, never dropped or listed for anyone else (server/index.js KEEPSAKES hands it out).
+export const PERSONAL = new Set(["base:bug"]);
+
 // id → { id, kind: "part" | "base" | "deck" | "bg" | "emote" | "bomb", slot?, key, name, rarity, exclusive? }; a deck piece also
 // has theme and suit.
 export const ITEMS = new Map();
@@ -139,6 +143,7 @@ for (const [key, name, rarity] of BACKGROUNDS) ITEMS.set(`bg:${key}`, { id: `bg:
 for (const [key, name, rarity] of EMOTES) ITEMS.set(`emote:${key}`, { id: `emote:${key}`, kind: "emote", key, name, rarity });
 for (const [key, name, rarity, blurb] of BOMBS) ITEMS.set(`bomb:${key}`, { id: `bomb:${key}`, kind: "bomb", key, name, rarity, blurb });
 for (const [id, season] of Object.entries(EXCLUSIVE)) ITEMS.get(id).exclusive = season;
+for (const id of PERSONAL) ITEMS.get(id).personal = true;
 export const deckId = (theme, suit) => `deck:${theme}:${suit}`;
 // A deck's four pieces, which of them you hold, and whether you hold them all (then you can play with it).
 export const deckPieces = (theme) => [0, 1, 2, 3].map((s) => deckId(theme, s));
@@ -204,8 +209,8 @@ export const DROP_ODDS = { common: 80, rare: 15, epic: 4, legendary: 1 };
 export const OLD_TIERS = { win: "common", second: "common", pack: "common" };
 // A real tier name (not "constructor" or anything else off Object.prototype).
 export const isTier = (tier) => typeof tier === "string" && Object.hasOwn(CRATES, tier);
-// What a crate can hold: every item that isn't free or a season-pass exclusive.
-export const LOOT = [...ITEMS.values()].filter((it) => it.rarity !== "free" && !it.exclusive);
+// What a crate can hold: every item that isn't free, a season-pass exclusive or personal.
+export const LOOT = [...ITEMS.values()].filter((it) => it.rarity !== "free" && !it.exclusive && !it.personal);
 export const DECK_LOOT = LOOT.filter((it) => it.kind === "deck");
 // Whether fragments can unlock an item: anything a crate can hold.
 export const craftable = (id) => LOOT.includes(ITEMS.get(id));

@@ -104,7 +104,7 @@ const along = (t) => [r2(30 + t * Math.cos(DIAG * Math.PI / 180)), r2(42 + t * M
 const dots = (d, k = "Mr") => L(d, k, { w: 1.1, dash: "0 2.3" });
 const speed = (d) => L(d, "Mr", { w: .9 });
 
-// ♦ Track & Field
+// ♣ Track & Field
 const HURDLER = [
   // A hurdler clearing the hurdle, whose striped board is the diagonal.
   speed("M14.6 24.4H18.6M14 28.4H17.4M15.2 32.4H18.6"),
@@ -168,7 +168,7 @@ const JAVELIN = [
   star(41, 28.4, 1.6, "Y"), star(42.6, 17.6, 1.3, "Mr"),
 ];
 
-// ♣ Baseball
+// ♦ Baseball
 const CATCHER = [
   // The catcher in the crouch, masked, mitt up; the strike zone with the pitch in it.
   ...fig([31.2, 13.8], [[29.8, 17.6], [25.4, 24.2]],
@@ -843,11 +843,11 @@ const PARIS = [
 const FULL = {
   cms: {
     bg: "rings",
-    suits: [{ tint: "#d3e5ef", mid: "#b6d4e5" }, { tint: "#d8e4c6", mid: "#bfd3a6" }, { tint: "#edd6c6", mid: "#e0bca6" }, { tint: "#ecd5d8", mid: "#dcb8bd" }],
+    suits: [{ tint: "#d3e5ef", mid: "#b6d4e5" }, { tint: "#edd6c6", mid: "#e0bca6" }, { tint: "#d8e4c6", mid: "#bfd3a6" }, { tint: "#ecd5d8", mid: "#dcb8bd" }],
     cards: {
       "0:J": { k: .94, art: FREESTYLE, diag: "none" }, "0:Q": { k: .94, art: BUTTERFLY }, "0:K": { k: .92, art: LIFEGUARD }, "0:A": { k: .92, art: ANCHOR }, "0:2": { k: .9, art: HIGHDIVE, diag: "none" },
-      "1:J": { k: .94, art: CATCHER }, "1:Q": { k: .94, art: PITCHER, diag: "none" }, "1:K": { k: .94, art: SLUGGER }, "1:A": { k: .92, art: GRANDSLAM, diag: "none" }, "1:2": { k: .9, art: HOMERUN },
-      "2:J": { k: .94, art: HURDLER, diag: "none" }, "2:Q": { k: .94, art: RELAY, diag: "none" }, "2:K": { k: .94, art: SHOTPUT }, "2:A": { k: .92, art: LONGJUMP, diag: "none" }, "2:2": { k: .9, art: JAVELIN, diag: "top" },
+      "1:J": { k: .94, art: HURDLER, diag: "none" }, "1:Q": { k: .94, art: RELAY, diag: "none" }, "1:K": { k: .94, art: SHOTPUT }, "1:A": { k: .92, art: LONGJUMP, diag: "none" }, "1:2": { k: .9, art: JAVELIN, diag: "top" },
+      "2:J": { k: .94, art: CATCHER }, "2:Q": { k: .94, art: PITCHER, diag: "none" }, "2:K": { k: .94, art: SLUGGER }, "2:A": { k: .92, art: GRANDSLAM, diag: "none" }, "2:2": { k: .9, art: HOMERUN },
       "3:J": { k: .94, art: DODGEBALL }, "3:Q": { k: .94, art: CORNHOLE }, "3:K": { k: .94, art: TRIVIA }, "3:A": { k: .92, art: BOWLING }, "3:2": { k: .9, art: INNERTUBE, diag: "none" } },
   },
   animals: {
