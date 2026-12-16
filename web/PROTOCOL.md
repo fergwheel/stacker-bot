@@ -122,7 +122,7 @@ Cosmetics are data in `client/cosmetics.js` (shared by server and browser), draw
   the bomber's own (`lobby` seat `bomb`) on every screen at the table (`client/bombfx.js`; milk is drawn by the table).
 - Card backs follow the deck: a deck's back is its faces' background in line work (rings, contours, spots), the
   classic deck's a diamond grid (`client/cards-svg.js` `cardBackSvg`); the colours are your background theme's.
-- Picture emotes: `drop-sack` is free; the others (`CUSTOM` in `client/emote.js`) must be owned (`emote:<token>`), or
+- Picture emotes: `drop-sack` is free; the phrase `yes king` is free and also bounces the sender's avatar (`.pod.bouncing`); the others (`CUSTOM` in `client/emote.js`) must be owned (`emote:<token>`), or
   `emote` answers `error` "unlock that emote in your Locker first". Emoji, phrases and typed messages stay free.
 - A look is `{ base, skin, eyes, mouth, face, hair, hairColor, outfit, hat, glasses }`. `base` "custom" builds the bust
   from the parts; any other base is a premade skin, of whose parts only `hat` and `glasses` show (no hat on a skin

@@ -233,92 +233,124 @@ html:root:is([data-skin="light"], [data-skin="dark"]) .ring .pod .nm { text-shad
 [data-skin="dark"] .card.back .back-fill { fill: #3f73de; } [data-skin="dark"] .card.back { --back-ink: #f5f5f7; }
 :is([data-skin="light"], [data-skin="dark"]) .card.selected .cf { stroke: var(--amber); }
 
-/* ============ Casino: a card room seen from above, all on red carpet. The table is a poker table, lit from a lamp
-   overhead; a green leather chair behind each player, set a little back from the rail; your hand in a felt tray of its
-   own. Round the room, just poking into the screen where it is quiet: a roulette table top right whose wheel spins now
-   and then, a blackjack table and its players lower left, and people milling about the other two corners by the lamps. Now and then a play is thrown down with a dart through it
-   (app.js SKIN_FX, extras.css "Dart"), only here ============ */
-[data-skin="casino"] { --bg: #0f1a13; --ink: #f3ead2; --mute: #b9b196; --amber: #d8b45c; --door: #9e1b2c; --door-hi: #c0283c;
-  --panel: rgba(16, 34, 24, .88); --line: rgba(216, 180, 92, .18); --field: rgba(0, 0, 0, .35); --field-line: rgba(216, 180, 92, .3);
-  --ghost-line: rgba(243, 234, 210, .5); --focus: #d8b45c; }
-/* the carpet (skins/casino.svg is one tile of it), darker toward the walls, on the page's ::before; the room's moving
-   parts on the ::after, a layer of its own so only it repaints as they move, each pinned to an edge whatever the screen's
-   shape, in the spots a phone leaves quiet: the roulette table (casino-roulette.svg) in from the right edge above the
-   right seat, its wheel showing; the blackjack table (casino-blackjack.svg) in from the left edge below the left seat;
-   the people walking in from off the screen to the corners left over and out again, never by the table or a lamp
-   (casino-people-l/-r.svg), by a floor lamp each, its light
-   running out to the screen's edge (casino-lamps-l/-r.svg, strips from the edge as wide as the light). Placed with the room tool (room-edit.js, ?roomedit). The tables are sized 420 of their units to
-   34.2vh and the strips 1000 to 90vh, the scale the
-   art's people are drawn for: everyone in the room is the same size, about a player's avatar on a phone. The carpet and
-   the room sit under your hand's tray (z-index: the tray is -1) */
+/* ============ Casino: the card room, pared down to its best parts. The first Casino's red carpet, cut from paper (a
+   diamond lattice); one red (--red) for the carpet, the buttons, the card backs and the
+   chips. One green felt table in a rail of dark warm wood (--oak, the one wood: the rails, the tray's edge, the chairs and
+   the roulette wheel; skins/casino-*.svg are drawn in it by scratch/gen-casino.mjs); a leather chair behind each player;
+   a roulette table in from the bottom left. Two long green box lamps hang over the room, one in the top left corner, one
+   across from it at the bottom right; their light is warm, dust floating in it, a pool on the carpet under each and one
+   over the table, and the rest of the room is dark. Now and then a play is thrown down with a dart through it (app.js
+   SKIN_FX, extras.css "Dart"), only here ============ */
+[data-skin="casino"] { --bg: #0f1a13; --red: #861521; --oak: #8f4a22; --ink: #f6ecd2; --mute: #cdb99c; --amber: #e0bd6a; --door: var(--red); --door-hi: #a51d2e;
+  --panel: rgba(16, 34, 24, .9); --line: rgba(224, 189, 106, .2); --field: rgba(0, 0, 0, .35); --field-line: rgba(224, 189, 106, .32);
+  --ghost-line: rgba(246, 236, 210, .5); --focus: #e0bd6a; }
+/* the room, in three layers (skins/casino-*.svg). Under everything, the page's ::before (z-index -3): the carpet
+   (casino-carpet.svg, one tile) on its red, and on it the lamplight, overlay blended so the red stays red, only brighter:
+   a pool under each lamp (casino-glow.svg) and one round the table; a warm haze in the air under each lamp. Over it, the body's ::before (-2): the dark, deepest
+   at the edges, with the lit places cut out of it (a mask: the whole screen less the three pools), so only what the lamps
+   reach is bright. Over that, the page's ::after (-2, later in the page): the two lamps (--lamps, casino-lamp.svg: high
+   up, near the camera, a touch out of focus; one in from the left edge level with the top seat, one in from the right
+   edge above your hand's tray), the dust floating in their light (casino-dust.svg) and the roulette table */
+[data-skin="casino"] { --tablex: 50%; --tabley: 36%; --lamps: url(/skins/casino-lamp.svg) left -11vh top 6.9vh / auto 13vh no-repeat, url(/skins/casino-lamp.svg) right -13vh top 54vh / auto 13vh no-repeat; }
 [data-skin="casino"]::before { content: ""; position: fixed; inset: 0; z-index: -3; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(34, 2, 8, .62) 100%), url(/skins/casino.svg) 0 0 / 150px repeat #7d1420; }
-[data-skin="casino"]::after { z-index: -2; background: url(/skins/casino-roulette.svg) right -9.87vh top -8.72vh / auto 34.2vh no-repeat,
-  url(/skins/casino-blackjack.svg) left -5.5vh top 39.07vh / auto 30.94vh no-repeat,
-  url(/skins/casino-people-l.svg) left 0vh top -1.81vh / auto 90vh no-repeat,
-  url(/skins/casino-people-r.svg) right 0vh top 5.25vh / auto 90vh no-repeat,
-  url(/skins/casino-lamps-l.svg) left 0vh top -1.81vh / auto 90vh no-repeat,
-  url(/skins/casino-lamps-r.svg) right 0vh top 5.25vh / auto 90vh no-repeat; will-change: transform; }
-@media (prefers-reduced-motion: reduce) { [data-skin="casino"]::after { display: none; } }
-[data-skin="casino"] body { background: #6e111b; }
-[data-skin="casino"] :is(h1, h2, h3, .wordmark, .code, .winner) { font-family: "Fraunces", Georgia, serif; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
-[data-skin="casino"] :is(.wordmark, .hero h1) { color: #e6c56e; text-shadow: 0 2px 0 #3a200c, 0 8px 20px rgba(0, 0, 0, .5); }
-[data-skin="casino"] .kick { font-family: "Fraunces", Georgia, serif; letter-spacing: .14em; }
+  background: radial-gradient(ellipse 24vh 16vh at 3vh 11.9vh, rgba(255, 196, 128, .18), transparent),
+    radial-gradient(ellipse 24vh 16vh at calc(100% - 1.5vh) 59vh, rgba(255, 196, 128, .18), transparent),
+    url(/skins/casino-glow.svg) left -32vh top -12.1vh / 70vh 48vh no-repeat, url(/skins/casino-glow.svg) right -33.5vh top 35vh / 70vh 48vh no-repeat,
+    radial-gradient(ellipse 50% 34% at var(--tablex) var(--tabley), rgba(255, 206, 150, .6), transparent 75%),
+    url(/skins/casino-carpet.svg) 0 0 / 150px 150px, var(--red);
+  background-blend-mode: normal, normal, overlay, overlay, overlay, normal, normal; }
+/* the table's light follows the table: on a desktop it stands left of the middle, the scores beside it (mobile.css) */
+@media (min-width: 961px) and (min-height: 501px) { [data-skin="casino"] { --tablex: 31%; --tabley: 39%; } }
+html[data-skin="casino"] body::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background: radial-gradient(ellipse 120% 92% at 50% 40%, rgba(10, 1, 2, .24) 25%, rgba(10, 1, 2, .6) 100%);
+  --lit: radial-gradient(ellipse 30vh 21vh at 3vh 11.9vh, #000 20%, rgba(0, 0, 0, .55) 55%, transparent),
+    radial-gradient(ellipse 30vh 21vh at calc(100% - 1.5vh) 59vh, #000 20%, rgba(0, 0, 0, .55) 55%, transparent),
+    radial-gradient(ellipse 46% 30% at var(--tablex) var(--tabley), #000 35%, transparent);
+  -webkit-mask: linear-gradient(#000 0 0), var(--lit); -webkit-mask-composite: source-out, source-over, source-over, source-over;
+  mask: linear-gradient(#000 0 0), var(--lit); mask-composite: subtract, add, add, add; }
+/* the roulette table (casino-roulette.svg: a railed felt table on end, the wheel in its top end, its rotor turning and its
+   ball thrown, dropping into a pocket, again and again, on their own; out of the light, so drawn dim), in from the left
+   edge below the left seat, its foot under your hand's tray. A layer of its own so only it repaints; where motion is
+   reduced only the lamps stay (no dust, no wheel) */
+[data-skin="casino"]::after { z-index: -2; background: var(--lamps), url(/skins/casino-dust.svg) left -32vh top -12.1vh / 70vh 48vh no-repeat,
+    url(/skins/casino-dust.svg) right -33.5vh top 35vh / 70vh 48vh no-repeat, url(/skins/casino-roulette.svg) left -7vh top 55vh / auto 34vh no-repeat; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { [data-skin="casino"]::after { background: var(--lamps); } }
+[data-skin="casino"] body { background: #2a060c; }
+[data-skin="casino"] :is(h1, h2, h3, .wordmark, .code, .winner) { font-family: "Fraunces", Georgia, serif; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+[data-skin="casino"] :is(.wordmark, .hero h1) { color: #e9c978; text-shadow: 0 2px 0 #3a1608, 0 8px 22px rgba(0, 0, 0, .45); }
+[data-skin="casino"] .kick { font-family: "Fraunces", Georgia, serif; letter-spacing: .16em; }
+/* the wordmark is a roulette reel (app.js reelLogo: it splits the word into letters and spins them): where each letter
+   lands, red, green or gold (app.js REEL_INK: the same three); all gold, they glint once, one after another, when the
+   last one stops (--jel: ms since then) */
+[data-skin="casino"] :is(.wordmark, .hero h1):has(.rl) { cursor: pointer; user-select: none; -webkit-user-select: none; pointer-events: auto; } /* a tap spins it again (taps never select it), in a game's header too (mobile.css: the header's logo otherwise lets taps through) */
+[data-skin="casino"] .rl { display: inline-block; } [data-skin="casino"] :is(.wordmark, .hero h1):has(.rl) { white-space: nowrap; } /* letters as boxes could wrap apart */
+[data-skin="casino"] .rl.r { color: #e0473f; } [data-skin="casino"] .rl.g { color: #3cb46e; } [data-skin="casino"] .rl.y { color: #e9c978; }
+[data-skin="casino"] .jackpot .rl { animation: reelglint 1.1s ease-out calc(var(--i) * 70ms - var(--jel, 0ms)) both; }
+@keyframes reelglint { 40% { filter: brightness(1.7) drop-shadow(0 0 10px rgba(255, 226, 140, .9)); } }
 [data-skin="casino"] .panel, [data-skin="casino"] .home .panel.tabbed::before { border-top: 0; backdrop-filter: blur(8px);
-  box-shadow: inset 0 0 0 1px rgba(216, 180, 92, .28), 0 20px 50px rgba(0, 0, 0, .55); }
-[data-skin="casino"] .btn { background: linear-gradient(#b42638, #8a1626); color: #fbf1d9; box-shadow: inset 0 0 0 1px rgba(230, 197, 110, .65), 0 6px 16px rgba(0, 0, 0, .4); text-shadow: 0 1px 0 rgba(60, 0, 10, .5); }
-[data-skin="casino"] .btn.ghost { background: rgba(243, 234, 210, .05); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ghost-line); text-shadow: none; }
-[data-skin="casino"] .seg input:checked + span { background: #1d6b3e; border-color: #d8b45c; color: #fbf1d9; }
+  box-shadow: inset 0 0 0 1px rgba(224, 189, 106, .28), 0 18px 44px rgba(0, 0, 0, .5); }
+[data-skin="casino"] .btn { background: var(--red); color: #fbf1d9; box-shadow: inset 0 0 0 1px rgba(230, 197, 110, .65), 0 5px 14px rgba(0, 0, 0, .35); text-shadow: 0 1px 0 rgba(60, 0, 10, .5); }
+[data-skin="casino"] .btn.ghost { background: rgba(246, 236, 210, .05); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ghost-line); text-shadow: none; }
+[data-skin="casino"] .seg input:checked + span { background: #1d6b3e; border-color: var(--amber); color: #fbf1d9; }
 [data-skin="casino"] .bar > i { background: #3f9a62; } [data-skin="casino"] .bar.me > i { background: var(--amber); }
-/* the table: a poker table. Green felt, brightest under the lamp, with a gold betting line (the ::after); a thin wooden
-   racetrack round it; then the padded dark leather rail, its roll caught by the light (all one background) */
+/* the table: green felt, brightest under the lamp and falling off toward the rail; the rail (casino-rail.svg: one wood,
+   its grain bent round the table, lit from the top left, a soft shadow where it meets the felt); a thick ivory line inside
+   it and a card's outline in the middle (casino-card.svg); its shadow on the carpet */
 [data-skin="casino"] :is(.disc, .demo .disc) { border: 0;
-  background: radial-gradient(ellipse 55% 38% at 38% 22%, rgba(255, 232, 180, .14), transparent 70%),
-    radial-gradient(circle closest-side, transparent 0 75.5%, #241208 75.8%, #7a4a26 76.6%, #a06a3c 78%, #6e4122 79.4%, #241208 80.2%,
-      #1e130e 80.5%, #33241d 83.5%, #4e3a2f 88%, #34251e 93%, #1c120d 98%, #0c0705 100%),
-    radial-gradient(circle at 48% 44%, #3a9a60, #26804b 40%, #1b663c 62%, #124a2b 76%);
-  box-shadow: 0 0 0 2px #0c0705, 0 4px 10px rgba(0, 0, 0, .45), 0 24px 50px rgba(0, 0, 0, .55); }
-[data-skin="casino"] .disc::after { display: block; inset: 19%; border: 1.5px solid rgba(230, 200, 120, .45); }
+  background: url(/skins/casino-card.svg) center / 16% auto no-repeat, url(/skins/casino-rail.svg) center / 100% 100% no-repeat,
+    radial-gradient(circle at 50% 45%, #42a56a, #2d8a54 34%, #1f6d43 60%, #134a2c 82%);
+  box-shadow: 0 6px 12px rgba(12, 0, 4, .45), 0 30px 64px rgba(12, 0, 4, .6); }
+/* the felt's fibres (casino-felt.svg), on their own layer, only inside the rail */
+[data-skin="casino"] .disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: url(/skins/casino-felt.svg) 0 0 / 90px 90px; -webkit-mask: radial-gradient(circle closest-side, #000 82.8%, transparent 83.2%); mask: radial-gradient(circle closest-side, #000 82.8%, transparent 83.2%); }
+[data-skin="casino"] .disc::after { display: block; inset: 19%; border: 3px solid rgba(246, 236, 210, .55); }
+/* the lamp over the table: its light spills round it onto the carpet. No z-index: the ring is no stacking context (a -1
+   would drop it under the page's scene); as the ring's first positioned child it paints under the table and the seats */
+html[data-skin="casino"] .ring::before { content: ""; position: absolute; inset: -20%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 196, 150, .2), rgba(255, 170, 130, .08) 55%, transparent); }
 /* the seats stand a little further back than in other skins, so the chairs clear the rail (--seatout; render.js --ux/--uy:
    the way out from the table's centre through each seat; cqw: the ring's width, so it scales with the table, resolved at
    the seat). mobile.css adds --seatout to its own seat placing on a phone */
 [data-skin="casino"] { --seatout: 2.4cqw; }
 html:root[data-skin="casino"] .ring .pod { margin-left: calc(var(--ux, 0) * var(--seatout)); margin-top: calc(var(--uy, 0) * var(--seatout)); }
-/* your hand's tray: green felt like the table's under a wooden edge, from just above the timer's row (.handtop, which it
-   is anchored to) to the bottom of the column, the screen's on a phone, out past the column's 10px margins. Over the room
-   (z-index -1; the carpet and the room are -3 and -2), under the timer, your cards and the buttons. Where a browser has
-   no anchor positioning there is no tray, and the hand sits on the carpet as in other skins */
+/* the chair behind each player's bust (the .av::before Patio's lamp used; sized off the bust, so it follows it on a phone):
+   green leather in the table's wood (seat-casino.svg) */
+html:root[data-skin="casino"] .ring .pod .av::before { display: block; content: ""; position: absolute; z-index: -1; left: 50%; top: -22%;
+  width: 124%; height: auto; aspect-ratio: 72 / 70; translate: -50% 0; border-radius: 0; box-shadow: none; background: url(/skins/seat-casino.svg) center / contain no-repeat;
+  transition: none; filter: drop-shadow(0 3px 4px rgba(12, 0, 4, .5)); }
+/* your hand's tray: green felt under the same wood (a rounded edge, its top catching the light), from just above the
+   timer's row (.handtop, which it is anchored to) to the bottom of the column, the screen's on a phone, out past the
+   column's 10px margins. Over the room (z-index -1; the room is -3 and -2), under the timer, your cards and the buttons.
+   Where a browser has no anchor positioning there is no tray, and the hand sits on the carpet as in other skins */
 @supports (anchor-name: --a) {
   html[data-skin="casino"] .tablecol { position: relative; }
   html[data-skin="casino"] .tablecol > .handtop { anchor-name: --tray; }
   html[data-skin="casino"] .tablecol::after { content: ""; position: absolute; z-index: -1; left: -10px; right: -10px; top: calc(anchor(--tray top) - 12px); bottom: 0; pointer-events: none;
-    background: linear-gradient(#d39c62, #b47c48 30%, #8a5530 70%, #5e3418) top / 100% 10px no-repeat, linear-gradient(#2a1608, #2a1608) 0 10px / 100% 1.5px no-repeat,
-      linear-gradient(rgba(0, 0, 0, .42), transparent) 0 11.5px / 100% 16px no-repeat,
-      radial-gradient(ellipse 70% 60% at 50% 0, rgba(255, 232, 180, .1), transparent 70%) 0 11.5px / 100% 100% no-repeat,
-      repeating-linear-gradient(45deg, rgba(255, 255, 255, .03) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, rgba(0, 0, 0, .07) 0 1px, transparent 1px 4px),
-      linear-gradient(#21774a, #175c38 55%, #124a2b);
-    box-shadow: 0 -4px 14px rgba(0, 0, 0, .5); }
+    background: linear-gradient(rgba(255, 226, 184, .5), rgba(255, 226, 184, 0)) top / 100% 3px no-repeat, linear-gradient(transparent 55%, rgba(0, 0, 0, .3)) top / 100% 10px no-repeat,
+      linear-gradient(var(--oak), var(--oak)) top / 100% 10px no-repeat, linear-gradient(#2c1206, #2c1206) 0 10px / 100% 1px no-repeat,
+      linear-gradient(rgba(0, 0, 0, .45), transparent) 0 11px / 100% 18px no-repeat,
+      radial-gradient(ellipse 80% 70% at 50% 0, rgba(255, 222, 170, .12), transparent 70%) 0 11px / 100% 100% no-repeat,
+      url(/skins/casino-felt.svg) 0 11px / 90px 90px, linear-gradient(#26804f, #1c6a42 45%, #124b2e);
+    box-shadow: 0 -6px 18px rgba(12, 0, 4, .5); }
+  /* it slides: up when you're dealt in or open a hand to watch, away down once you're out (render.js marks the column
+     trayin / trayout, and trayaway once it is down; --tel: ms since it started, so a redraw resumes it). Its top edge
+     moves down to the column's foot and back, so it never reaches past it (nothing to scroll) */
+  html[data-skin="casino"] .tablecol.trayin::after { animation: trayin .5s cubic-bezier(.2, .8, .3, 1) calc(var(--tel, 0ms) * -1) both; }
+  html[data-skin="casino"] .tablecol.trayout::after { animation: trayout .45s cubic-bezier(.5, 0, .8, .4) calc(var(--tel, 0ms) * -1) both; }
+  html[data-skin="casino"] .tablecol.trayaway::after { top: 100%; box-shadow: none; }
+  @keyframes trayin { from { top: 100%; box-shadow: 0 -6px 18px transparent; } }
+  @keyframes trayout { to { top: 100%; box-shadow: 0 -6px 18px transparent; } }
 }
-/* the lamp over the table: its light spills round it onto the carpet. No z-index: the ring is no stacking context (a -1
-   would drop it under the page's scene); as the ring's first positioned child it paints under the table and the seats */
-html[data-skin="casino"] .ring::before { content: ""; position: absolute; inset: -18%; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(255, 214, 150, .3), rgba(255, 196, 120, .13) 55%, transparent); }
 [data-skin="casino"] .dseat { border-radius: 50%; width: 1.9rem; height: 1.9rem; border: 0; color: #fbf1d9; text-shadow: 0 1px 1px rgba(0, 0, 0, .6); box-shadow: 0 2px 5px rgba(0, 0, 0, .5);
-  background: radial-gradient(circle, #9e1b2c 0 46%, #f3ead2 47% 51%, #9e1b2c 52% 62%, transparent 63%), repeating-conic-gradient(#9e1b2c 0 22.5deg, #f3ead2 22.5deg 45deg); }
-[data-skin="casino"] .dseat:first-of-type { background: radial-gradient(circle, #1f1b16 0 46%, #d8b45c 47% 51%, #1f1b16 52% 62%, transparent 63%), repeating-conic-gradient(#1f1b16 0 22.5deg, #d8b45c 22.5deg 45deg); }
-[data-skin="casino"] :is(.play, .dplay) .card { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .55)); }
+  background: radial-gradient(circle, var(--red) 0 46%, #f6ecd2 47% 51%, var(--red) 52% 62%, transparent 63%), repeating-conic-gradient(var(--red) 0 22.5deg, #f6ecd2 22.5deg 45deg); }
+[data-skin="casino"] .dseat:first-of-type { background: radial-gradient(circle, #1f1b16 0 46%, #e0bd6a 47% 51%, #1f1b16 52% 62%, transparent 63%), repeating-conic-gradient(#1f1b16 0 22.5deg, #e0bd6a 22.5deg 45deg); }
+[data-skin="casino"] :is(.play, .dplay) .card { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .5)); }
 [data-skin="casino"] .card .cf { fill: #fffdf6; stroke: #c9b07a; }
 [data-skin="casino"] .card .band { opacity: .12; }
 [data-skin="casino"] .card .rk, [data-skin="casino"] .card .face { font-family: "Fraunces", Georgia, serif; font-weight: 800; }
 [data-skin="casino"] .card.red :is(text, .band) { fill: #c8102e; } [data-skin="casino"] .card.black :is(text, .band) { fill: #1c1a26; }
-[data-skin="casino"] .card.back .back-fill { fill: #7d1424; } [data-skin="casino"] .card.back { --back-ink: #e6c56e; }
+[data-skin="casino"] .card.back .back-fill { fill: var(--red); } [data-skin="casino"] .card.back { --back-ink: #e6c56e; }
 [data-skin="casino"] .card.selected .cf { stroke: var(--amber); }
-
-/* ---- the seat at Casino, behind each player's bust (the .av::before Patio's lamp used; sized off the bust,
-   so it follows it on a phone): Casino's a plain leather chair ---- */
-html:root[data-skin="casino"] .ring .pod .av::before { display: block; content: ""; position: absolute; z-index: -1; left: 50%; top: -22%;
-  width: 124%; height: auto; aspect-ratio: 72 / 70; translate: -50% 0; border-radius: 0; box-shadow: none; background: url(/skins/seat-casino.svg) center / contain no-repeat; transition: none; }
-html:root[data-skin="casino"] .ring .pod .av::before { filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .45)); }
 
 /* ============ Moon: out in empty space, the Moon itself for the table ============ */
 [data-skin="moon"] { --bg: #03040a; --ink: #eef1f7; --mute: #a3a9b8; --amber: #ffd166; --door: #e0452b; --door-hi: #ff6a4d;
@@ -353,13 +385,37 @@ html:root[data-skin="casino"] .ring .pod .av::before { filter: drop-shadow(0 3px
 [data-skin="pool"] { --bg: #0f6f96; --ink: #f2fcff; --mute: #c3e9f3; --amber: #ffd23f; --door: #ff5f8a; --door-hi: #ff8aa9;
   --panel: rgba(8, 62, 88, .8); --line: rgba(220, 250, 255, .18); --field: rgba(0, 40, 60, .35); --field-line: rgba(220, 250, 255, .32);
   --ghost-line: rgba(242, 252, 255, .6); --focus: #ffd23f; }
-[data-skin="pool"]::after { background-image: url(/skins/pool.svg); }
+/* the scene, a rubber duck seen from above floating in the screen's top left corner, and a lady lounging in an inner tube
+   in its bottom right, whatever the screen's shape. She is her own element (poollady.js #poollady), one layer above the
+   scene (z-index -2 here, -1 her), so she can be tapped */
+[data-skin="pool"]::after { z-index: -2; background: url(/skins/pool-duck.svg) left 1vw top 10vh / auto 9vh no-repeat, url(/skins/pool.svg) center bottom / cover no-repeat; }
+#poollady { display: none; }
+[data-skin="pool"] #poollady { display: block; position: fixed; z-index: -1; right: 1vw; bottom: 1vh; height: 26vh; aspect-ratio: 1; pointer-events: none;
+  background: url(/skins/pool-lady.svg) center / contain no-repeat; }
+/* on a phone the hand and the button row fill the bottom of the screen, so she floats just above them */
+@media (max-width: 700px) and (orientation: portrait) { [data-skin="pool"]::after { background-position: left 1vw top 10vh, center bottom; background-size: auto 9vh, cover; }
+  [data-skin="pool"] #poollady { bottom: 25vh; height: 15vh; } }
+/* the easter egg (poollady.js): only her ring takes taps; each one wobbles her and rings the water, and the fifth in a row
+   floats her top off (pool-lady-off.svg) with a bigger splash */
+[data-skin="pool"] #poollady > i { position: absolute; inset: 15%; border-radius: 50%; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+[data-skin="pool"] #poollady.off { background-image: url(/skins/pool-lady-off.svg); }
+[data-skin="pool"] #poollady.tap { animation: ladywobble .5s ease-out; }
+[data-skin="pool"] #poollady::after { content: ""; position: absolute; inset: 18%; border-radius: 50%; pointer-events: none; opacity: 0;
+  border: 2px solid rgba(255, 255, 255, .8); box-shadow: 0 0 0 6px rgba(255, 255, 255, .15); }
+[data-skin="pool"] #poollady.tap::after { animation: ladyripple .7s ease-out; }
+[data-skin="pool"] #poollady.won::after { animation: ladyripple 1.2s ease-out; border-width: 4px; box-shadow: 0 0 0 10px rgba(255, 255, 255, .25), 0 0 0 22px rgba(255, 255, 255, .1); }
+@keyframes ladywobble { 0%, 100% { rotate: 0deg; scale: 1; } 20% { rotate: -6deg; scale: .96; } 45% { rotate: 5deg; scale: 1.03; } 70% { rotate: -2deg; } }
+@keyframes ladyripple { from { scale: .8; opacity: 1; } to { scale: 1.5; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-skin="pool"] #poollady.tap { animation: none; } }
 [data-skin="pool"] body { background: #0f6f96; }
 [data-skin="pool"] :is(h1, h2, h3, .wordmark, .code, .winner) { font-family: "Archivo", system-ui, sans-serif; font-weight: 900; font-stretch: 120%; text-transform: none; letter-spacing: -.02em; }
 [data-skin="pool"] :is(.wordmark, .hero h1) { color: #fff; text-shadow: 0 3px 0 #ff5f8a, 0 8px 24px rgba(0, 50, 80, .5); }
 [data-skin="pool"] .panel, [data-skin="pool"] .home .panel.tabbed::before { border-top: 0; backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line), 0 18px 40px rgba(0, 40, 60, .35); }
 [data-skin="pool"] .btn { background: linear-gradient(#ff8fae, #ff5f8a); color: #3b0716; box-shadow: inset 0 3px 0 rgba(255, 255, 255, .35), 0 6px 16px rgba(0, 40, 60, .35); }
 [data-skin="pool"] .btn.ghost { background: rgba(255, 255, 255, .08); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ghost-line); }
+/* at the table Pass is filled too, foam white beside Play's pink (the row's rounded-rectangle shape is style.css's) */
+[data-skin="pool"] .tablecol .actions:not(.start) .btn.ghost:not(.sortbtn) { background: linear-gradient(#ffffff, #d4f4ff); color: #063a58;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, .6), 0 6px 16px rgba(0, 40, 60, .35); }
 [data-skin="pool"] .seg input:checked + span { background: #ff5f8a; border-color: #ffb3c6; color: #fff; }
 [data-skin="pool"] .bar > i { background: #7fe7ff; } [data-skin="pool"] .bar.me > i { background: var(--amber); }
 /* the table: an inflatable ring. The disc itself is clear (the pool shows through its hole) and only throws the ring's
@@ -383,13 +439,16 @@ html:root[data-skin="casino"] .ring .pod .av::before { filter: drop-shadow(0 3px
 [data-skin="pool"] .card.selected .cf { stroke: var(--amber); }
 /* Sinking: each play below the top is --k steps down (counted from the end of the pile, so the milk under it never
    counts) and animates from one step up to its own, resuming on a re-render from --sk (render.js: ms since the top play
-   landed; unset, it rests where it ends). Three steps down it is gone. */
+   landed; unset, it rests where it ends). Three steps is as deep as it goes: the card stays there, murky and blurred but
+   still in view, until the trick clears. */
 [data-skin="pool"] .pile > .play.old { --k: 1; filter: none; animation: sink 1.5s cubic-bezier(.4, 0, .6, 1) both; animation-delay: calc(.25s - var(--sk, 99s)); }
 [data-skin="pool"] .pile > .play.old:nth-last-child(3) { --k: 2; }
 [data-skin="pool"] .pile > .play.old:nth-last-child(n+4) { --k: 3; }
 @keyframes sink {
-  from { scale: calc(1 - (var(--k) - 1) * .09); translate: 0 calc((var(--k) - 1) * 4px); opacity: calc(1 - (var(--k) - 1) * .36); filter: blur(calc((var(--k) - 1) * 1.5px)) brightness(calc(1 - (var(--k) - 1) * .12)); }
-  to { scale: calc(1 - var(--k) * .09); translate: 0 calc(var(--k) * 4px); opacity: calc(1 - var(--k) * .36); filter: blur(calc(var(--k) * 1.5px)) brightness(calc(1 - var(--k) * .12)); } }
+  from { scale: calc(1 - (var(--k) - 1) * .06); translate: 0 calc((var(--k) - 1) * 6px); opacity: calc(1 - (var(--k) - 1) * .16);
+    filter: blur(calc((var(--k) - 1) * 1.2px)) brightness(calc(1 - (var(--k) - 1) * .1)) saturate(calc(1 - (var(--k) - 1) * .18)) hue-rotate(calc((var(--k) - 1) * -6deg)); }
+  to { scale: calc(1 - var(--k) * .06); translate: 0 calc(var(--k) * 6px); opacity: calc(1 - var(--k) * .16);
+    filter: blur(calc(var(--k) * 1.2px)) brightness(calc(1 - var(--k) * .1)) saturate(calc(1 - var(--k) * .18)) hue-rotate(calc(var(--k) * -6deg)); } }
 /* a ring of ripples where a play hits the water */
 [data-skin="pool"] .pile > .play.land:not([class*="fx-"])::after { content: ""; position: absolute; left: 50%; top: 50%; width: 140%; aspect-ratio: 1.7; translate: -50% -50%; z-index: -1;
   border-radius: 50%; pointer-events: none; border: 2px solid rgba(255, 255, 255, .75); box-shadow: 0 0 0 7px rgba(255, 255, 255, .16), inset 0 0 0 5px rgba(255, 255, 255, .12);
@@ -401,4 +460,4 @@ html:root[data-skin="casino"] .ring .pod .av::before { filter: drop-shadow(0 3px
 html:root[data-skin="pool"] .ring .pod .av { animation: bob 9s ease-in-out var(--bph, 0ms) infinite; }
 @keyframes bob { 0%, 62%, 100% { translate: 0 0; } 70% { translate: 0 -6px; } 78% { translate: 0 2px; } 86% { translate: 0 -3px; } 93% { translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { html:root[data-skin="pool"] .ring .pod .av { animation: none; } }
-
+

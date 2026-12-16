@@ -12,7 +12,7 @@ export const lastEmote = (text) => { const g = graphemes(String(text ?? "")).pop
 
 // Fixed phrases sent the same way as an emoji, shown as a speech bubble. The picker shows each as a button.
 // Which ones a player may send is the Locker's, as for pictures (cosmetics.js EMOTES; the server checks).
-export const PHRASES = ["Keep it calm", "Lay it down", "beech", "nudie watch", "not calm enough", "chajo", "cyp", "water"];
+export const PHRASES = ["Keep it calm", "Lay it down", "beech", "nudie watch", "not calm enough", "chajo", "cyp", "water", "yes king"];
 // Renamed phrases: what an older client may still send → its name now.
 export const RENAMED = { "Go high": "Lay it down" };
 export const isPhrase = (s) => PHRASES.includes(s);
@@ -24,6 +24,8 @@ export const DEFAULT_EMOJI = [NUTS];
 // Which ones a player may send is the Locker's (cosmetics.js EMOTES; the server checks).
 // TODO: more picture emotes (Mic drop, Salty and Big brain were cut; new ones to come).
 export const CUSTOM = { "drop-sack": "emotes/drop-sack.svg" };
+// The phrase that also bounces the sender's avatar while its bubble is up (camera.css .pod.bouncing).
+export const BOUNCES = "yes king";
 export const isCustom = (s) => typeof s === "string" && Object.hasOwn(CUSTOM, s);
 
 // Favorites (pref `emoteFav`, client only): a JSON array of emoji, phrases and picture tokens. Anything else is dropped.

@@ -4,7 +4,7 @@ import { classify } from "/engine/patterns.js";
 import { placePoints } from "/engine/game.js";
 import { botLabel, offeredBots } from "./bots.js";
 import { groupHand } from "./hand-sort.js";
-import { CUSTOM, emoteMs, isCustom, isPhrase, isSaid } from "./emote.js";
+import { BOUNCES, CUSTOM, emoteMs, isCustom, isPhrase, isSaid } from "./emote.js";
 import { rankOf } from "./ranks.js";
 import { avatarSvg, tableAvatars } from "./avatars.js";
 import { cardBackSvg, cardName, cardSvg, describePlay } from "./cards-svg.js";
@@ -115,7 +115,7 @@ function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap 
   const sideOf = (sx) => (sx > 55 ? "right" : sx < 45 ? "left" : ""), side = sideOf(x), up = y < 35;
   const near = [pos((d + 1) % n, n), pos((d + n - 1) % n, n)];
   const tight = side ? !up && near.some(([nx, ny]) => sideOf(nx) === side && ny > y && ny - y < 40) : near.some(([nx]) => Math.abs(nx - x) < (y < 50 ? 40 : 36));
-  const more = [fx && `fx-${fx.kind}`, typing && "typing", emote && "talking", side, up && "up", tight && "tight"].filter(Boolean).map((c) => " " + c).join("");
+  const more = [fx && `fx-${fx.kind}`, typing && "typing", emote && "talking", emote?.emoji === BOUNCES && "bouncing", side, up && "up", tight && "tight"].filter(Boolean).map((c) => " " + c).join("");
   // --ux/--uy: the unit step from the table's centre out through this seat, so a skin can set its seats further back
   const outA = (angle(d, n) * Math.PI) / 180;
   const vars = `;--ph:-${(now + i * 730) % 3200}ms;--bph:-${(now + i * 2900) % 9000}ms;--ux:${Math.cos(outA).toFixed(3)};--uy:${Math.sin(outA).toFixed(3)}${fx ? `;--fel:-${Math.round(fx.el)}ms` : ""}${emote ? `;--tel:-${Math.round(emote.el)}ms` : ""}${back}`;
@@ -599,8 +599,10 @@ export function roundStarts(history, cardsLeft) {
 
 // pile: [{ seat, cards }] plays of the current trick, oldest first (tracked by app.js); land: animate the top play.
 // ending: ms since the hand ended (its last play is on the table), else null.
-export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, sheetEl = 0, pmEl = null, pile = [], land = null, burn = null, milk = [], history = 5, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set() }) {
+export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false, autoPass = false, combos = false, order = null, canPremove = false, premoves = [], passAll = false, pending, sheet = null, prefs = {}, holding = null, status = "", clockLeft = null, sheetEl = 0, pmEl = null, pile = [], land = null, burn = null, milk = [], history = 5, dealt = null, ending = null, watch = null, emotes = {}, menu = null, fx = {}, typing = new Set(), tray = { up: true, el: null } }) {
   // watch (spectate): { view: the seat drawn at the bottom with its hand open, you: your own seat or null }.
+  // tray: your hand's tray (a scene draws it: Casino's), up (you hold a hand or watch one) or down (you're out); el: ms
+  // since it started to slide there, null once it has (the column is marked trayin / trayout, settled down trayaway)
   const n = lobby.seats.length;
   const me = watch ? watch.view : st.seat;
   const you = watch ? watch.you : st.seat;
@@ -707,7 +709,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const sheetHtml = sheetBody ? `<div class="sheetwrap" data-act="sheet" data-sheet="" style="--shel:${Math.round(sheetEl)}ms"><section class="sheet ${sheet}" role="dialog" aria-modal="true" aria-label="${sheet === "stats" ? "Game stats" : "Settings"}" data-act="noop">
 <button type="button" class="sheetx" data-act="sheet" data-sheet="" aria-label="Close">✕</button>${sheetBody}</section></div>` : "";
   return `${mbar}${chips([`Table ${esc(lobby.code)}`, `first to ${lobby.target}`, clockChip(lobby)], watch && you !== null ? btn("watchAll", "Back to my seat", { cls: "ghost chipbtn" }) : btn("leave", watch ? "Stop watching" : "Leave match", { cls: "ghost chipbtn" }))}<div class="tablegrid${ending !== null ? " ending" : ""}"${ending !== null ? ` style="--el:${Math.round(ending)}ms"` : ""}>
-<div class="tablecol">${ring(center + pods, st.turn === null ? null : (st.turn - me + n) % n, n, true, watchersHtml(lobby.watchers, emotes[null]))}
+<div class="tablecol${tray.el === null ? (tray.up ? "" : " trayaway") : tray.up ? " trayin" : " trayout"}"${tray.el === null ? "" : ` style="--tel:${Math.round(tray.el)}ms"`}>${ring(center + pods, st.turn === null ? null : (st.turn - me + n) % n, n, true, watchersHtml(lobby.watchers, emotes[null]))}
 <p class="note" role="status">${esc(note)}</p>
 ${watchbar}<div class="handtop">${turnbar}${pmRow}<button type="button" data-act="emote" class="mchat" aria-label="Chat: send an emoji or a message">${CHAT}</button></div><div class="hand${rows.length > 1 ? " split" : ""}${dealt === null ? "" : " dealing"}" style="--k:${myHand.length};--g:${gs.size};${el}">${hand}</div>
 ${actions}</div>

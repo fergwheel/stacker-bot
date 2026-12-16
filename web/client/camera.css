@@ -72,6 +72,8 @@ html:root .ring .pod.fx-out { animation: stepaway 1.5s ease-in-out var(--fel) bo
 @keyframes pool { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 @keyframes dot { 0%, 60%, 100% { translate: 0 0; opacity: .45; } 30% { translate: 0 -3px; opacity: 1; } }
 @keyframes think { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-6deg) translateY(1px); } }
+.pod.talking.bouncing .face, .pod.talking.bouncing.passed:not(.turn) .face { animation: bounce-up .5s cubic-bezier(.3, .6, .4, 1) var(--tel, 0ms) 5; }
+@keyframes bounce-up { 0%, 100% { transform: none; } 20% { transform: scale(1.08, .88); } 55% { transform: translateY(-22px) scale(.95, 1.08); } 85% { transform: scale(1.06, .92); } }
 @keyframes chatter { from { transform: none; } to { transform: translateY(-3px) rotate(3deg) scale(1.03); } }
 @keyframes lunge { 0% { transform: none; } 30% { transform: translateY(-8px) scale(1.14); } 60% { transform: translateY(2px) scale(.97); } 100% { transform: none; } }
 @keyframes hop { 0% { transform: none; } 15%, 46% { transform: translateY(-15px) scale(.95, 1.06); } 30%, 62% { transform: scale(1.08, .9); } 80% { transform: translateY(-9px) scale(.97, 1.03); } 100% { transform: none; } }

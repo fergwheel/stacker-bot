@@ -45,23 +45,28 @@ test("rank sort hand: no gaps (--g:0, --rg:0)", () => {
   assert.equal((html.match(/class="handrow"/g) ?? []).length, 2, "20 cards split into two rows");
 });
 
-test("css: --step subtracts the gap total (single row via --g, split rows via --rg)", () => {
-  assert.match(css, /\.cbtn \{ --step: clamp\(17px, \(100cqw - var\(--cw\) - var\(--g, 0\) \* 14px\) \/ \(var\(--k\) - 1\)/);
-  assert.match(css, /\.hand\.split \.cbtn \{ --step: clamp\(24px, \(100cqw - var\(--cw\) - var\(--rg, 0\) \* 14px\)/);
-  assert.match(css, /\.hand \.cbtn\.gs \{ margin-left: calc\(var\(--step\) - var\(--cw\) \+ 14px\)/, "gap size matches the 14px subtracted");
+test("css: --step subtracts the gap total (single row via --g, split rows via --rg), and the gaps narrow before the cards overrun", () => {
+  assert.match(css, /\.cbtn \{ --gap: clamp\(4px, \(100cqw - var\(--cw\) - \(var\(--k\) - 1\) \* 17px\) \/ max\(var\(--g, 0\), 1\), 14px\);\s*--step: clamp\(17px, \(100cqw - var\(--cw\) - var\(--g, 0\) \* var\(--gap\)\) \/ \(var\(--k\) - 1\)/);
+  assert.match(css, /\.hand\.split \.cbtn \{ --gap: clamp\(4px, \(100cqw - var\(--cw\) - \(var\(--rk\) - 1\) \* 24px\) \/ max\(var\(--rg, 0\), 1\), 14px\);\s*--step: clamp\(24px, \(100cqw - var\(--cw\) - var\(--rg, 0\) \* var\(--gap\)\)/);
+  assert.match(css, /\.hand \.cbtn\.gs \{ margin-left: calc\(var\(--step\) - var\(--cw\) \+ var\(--gap\)\)/, "the gap laid is the gap subtracted");
+  const mobile = readFileSync(new URL("../client/mobile.css", import.meta.url), "utf8");
+  assert.match(mobile, /\.tablecol \.hand\.split \.cbtn \{ --gap: clamp\(4px, \(100cqw - var\(--cw\) - \(var\(--rk\) - 1\) \* 17px\) \/ max\(var\(--rg, 0\), 1\), 14px\);\s*--step: clamp\(17px, \(100cqw - var\(--cw\) - var\(--rg, 0\) \* var\(--gap\)\)/);
 });
 
-// Width model of the CSS above (cw 52px at <=600px viewports). Real layout confirmed in-browser: 9 gaps in a 10-card row at 390px
-// spans x=-2..392. A row fits when cw + (k-1)*step + gaps*14 <= viewport.
-function rowWidth(k, g, container, min) {
-  if (k === 1) return 52;
-  const step = Math.min(52 * 0.82, Math.max(min, (container - 52 - g * 14) / (k - 1)));
-  return 52 + (k - 1) * step + g * 14;
+// Width model of the CSS above. Real layout confirmed in-browser: 13 cards of 78px in 7 groups (sets first) in a 355px
+// column span x=10..365 (gaps 10px), where 14px gaps had run it to x=-2..378. A row fits when it is no wider than its column.
+function rowWidth(k, g, container, min, cw = 52) {
+  if (k === 1) return cw;
+  const gap = Math.min(14, Math.max(4, (container - cw - (k - 1) * min) / Math.max(g, 1)));
+  const step = Math.min(cw * 0.82, Math.max(min, (container - cw - g * gap) / (k - 1)));
+  return cw + (k - 1) * step + g * gap;
 }
-// Known edge (found in QA): 9 gaps in one 10-card row (e.g. 5p/2d, five-plus singleton/pair groups) is wider than 390px
-// because --step bottoms out at its 24px floor. About 1 in 36k random deals. todo: it fails today.
-test("combos hand: 20-card row with 9 gaps stays inside 390px", { todo: "step floor 24px + 9*14px gaps = 394px" }, () => {
+test("combos hand: 20-card row with 9 gaps stays inside 390px", () => {
   assert.ok(rowWidth(10, 9, 358, 24) <= 390, `width ${rowWidth(10, 9, 358, 24)}px`);
+});
+test("combos hand on a 375px phone with big cards (78px): 13 cards in 7 groups stay inside the 355px column", () => {
+  assert.ok(rowWidth(13, 7, 355, 17, 78) <= 355, `width ${rowWidth(13, 7, 355, 17, 78)}px`);
+  assert.equal(rowWidth(13, 0, 355, 17, 78), 355, "no groups: the cards alone fan to the column");
 });
 test("combos hand at 390px (container 358): seeded random deals stay inside the 390px viewport", () => {
   let seed = 12345; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);

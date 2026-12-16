@@ -135,7 +135,7 @@ test("catalog: removed pictures gone everywhere; rarities valid; every non-free 
   assert.ok(existsSync(new URL("../client/emotes/drop-sack.svg", import.meta.url)));
   assert.deepEqual(Object.keys(CUSTOM), ["drop-sack"]);
   for (const [, , r] of EMOTES) assert.ok(r === "free" || RARITIES.includes(r));
-  assert.deepEqual(PHRASES.slice().sort(), EMOTES.filter(([k]) => k !== "drop-sack").map(([k]) => k).sort(), "every phrase is an item and vice versa");
+  assert.deepEqual(PHRASES.slice().sort(), EMOTES.filter(([k]) => !CUSTOM[k]).map(([k]) => k).sort(), "every phrase is an item and vice versa");
   assert.ok(!PHRASES.includes("Go high"));
   const loot = new Set(LOOT.map((i) => i.id));
   const unreachable = [...ITEMS.values()].filter((it) => it.rarity !== "free" && !it.exclusive && !it.personal && !loot.has(it.id)).map((i) => i.id);

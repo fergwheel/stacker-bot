@@ -106,7 +106,7 @@ export const BACKGROUNDS = [["patio", "Patio", "free"], ["light", "Light", "free
 // a phrase (client/emote.js PHRASES). Typed emoji and messages are not items: always free.
 export const EMOTES = [["Keep it calm", "Keep it calm", "free"], ["Lay it down", "Lay it down", "free"], ["not calm enough", "not calm enough", "free"],
   ["beech", "beech", "common"], ["chajo", "chajo", "common"], ["cyp", "cyp", "common"], ["water", "water", "common"], ["nudie watch", "nudie watch", "rare"],
-  ["drop-sack", "Drop sack", "rare"]];
+  ["drop-sack", "Drop sack", "rare"], ["yes king", "yes king", "free"]];
 // TODO: more picture emotes (Mic drop, Salty and Big brain were cut; new ones to come).
 
 // Bomb animations: what everyone at the table sees when you play a bomb (client/bombfx.js; milk is drawn by the

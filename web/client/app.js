@@ -19,6 +19,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>${CARD_CSS}</style>`);
 const HOLD_MS = 1600; // the last play of a hand stays on the table this long before the results
 const LAND_MS = 700; // a play slides from its seat onto the pile
 const PILE_FX_MS = 2600; // the top play keeps its landing clock this long: a themed 2 animates after it lands (card-art.js)
+const TRAY_MS = 600; // your hand's tray keeps its sliding clock this long (Casino's slides in .5s: skins.css)
 const FX_MS = 1500; // a seat's move animation on its avatar (camera views)
 const TYPING_MS = 8000; // a typing bubble with no word from that seat after this long goes away
 const HOLD_PASS_MS = 650; // hold Pass this long, off your turn, to queue a pass for your next turn
@@ -48,6 +49,7 @@ const S = {
   revealAt: -1e9, final: null,
   watch: null, // spectate: the code of the table this tab watches without a seat
   view: null, // the seat whose hand is open when spectating; null = your own seat's view
+  trayUp: null, trayAt: -1e9, // your hand's tray (a scene's, Casino's): up while you hold a hand or watch one, down once you're out; when it last moved
   friends: undefined, // { name, friends:[{ name, status, code?, phase?, open? }], incoming:[name], sent:[name] }
   invites: [], // [{ from, code }] from friends, newest first, one per table
   invited: new Set(), // friends invited to the table this tab is at
@@ -136,19 +138,31 @@ function applySkin() {
 // (lobby seat .bomb): "normal" (everyone's default) is just the pile's bomb drop and shake; "crack" (Shatter), "nuke"
 // and "milk" are Locker items from crates. Everyone at the table sees the bomber's. ("flip", the player who was winning
 // the trick flipping the table, is benched: no item plays it; a bomb that leads a trick beat nobody, so it never flips.)
-// Easter eggs: now and then an ordinary play lands some other way (extras.css, "Rare landings"). Each browser rolls its
-// own, once per play, so other players mostly see the plain slide. Odds per play; ?playfx=ufo (or spin, boomerang, dart, or a list: ufo,spin) forces one (from the list at random).
-// A background can add its own, rolled with yours only while you wear it: Casino throws a play down with a dart through it.
-// A background's own never plays in another, forced or not (?playfx=dart does nothing outside Casino).
+// Easter eggs: now and then an ordinary play lands some other way (extras.css, "Rare landings"). The roll comes from the
+// play itself (table, hand, move number, seat, cards), not from Math.random, so every browser at the table, watchers
+// too, rolls the same and the whole table sees the same play land the same way. Odds per play; ?playfx=ufo (or spin,
+// boomerang, dart, or a list: ufo,spin) forces one on this page (from the list at random).
+// A background can add its own, rolled on a second roll of the same play, only while you wear it: Casino throws a play
+// down with a dart through it. A background's own never plays in another, forced or not (?playfx=dart does nothing
+// outside Casino); a rare landing that everyone shares wins over it.
 const RARE_FX = [["spin", 0.015], ["boomerang", 0.01], ["ufo", 0.005]];
 const SKIN_FX = { casino: [["dart", 0.12]] };
 const FORCE_FX = (new URLSearchParams(location.search).get("playfx") ?? "").split(",").filter((k) => [...RARE_FX, ...Object.values(SKIN_FX).flat()].some(([n]) => n === k));
-function rareFx() {
+// a string to a number in [0, 1): the same string gives the same number in every browser
+function seedRoll(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function rareFx(seed) {
   const mine = [...(SKIN_FX[root.dataset.skin] ?? []), ...RARE_FX];
   const forced = FORCE_FX.filter((k) => mine.some(([n]) => n === k));
-  if (forced.length) return forced[Math.floor(Math.random() * forced.length)];
-  let r = Math.random();
-  for (const [k, p] of mine) if ((r -= p) < 0) return k;
+  if (forced.length) return forced[Math.floor(seedRoll(`${seed}:force`) * forced.length)];
+  let r = seedRoll(seed);
+  for (const [k, p] of RARE_FX) if ((r -= p) < 0) return k;
+  r = seedRoll(`${seed}:skin`);
+  for (const [k, p] of SKIN_FX[root.dataset.skin] ?? []) if ((r -= p) < 0) return k;
   return "";
 }
 
@@ -440,7 +454,8 @@ const net = createNet({
       S.turnEnds = m.clockMs == null ? null : performance.now() + m.clockMs;
       // The pile is this trick's plays, oldest first; the server only sends the top one.
       const key = (c) => [...c].sort((a, b) => a - b).join(",");
-      const fx = (cards, kind) => cards.includes(TOP_CARD) ? "crown" : kind === BOMB ? "bomb" : rareFx();
+      const playNo = m.history.findLastIndex((h) => h.action !== "pass"); // this play's place in the hand, the same for everyone
+      const fx = (cards, kind, seat) => cards.includes(TOP_CARD) ? "crown" : kind === BOMB ? "bomb" : rareFx(`${S.lobby?.code}:${S.lobby?.handNumber}:${playNo}:${seat}:${key(cards)}`);
       const last = m.history.at(-1);
       // S.trick: every card played this trick, for the table flip. The pile keeps every play of the trick too: capped, a
       // long trick's bottom play dropped off the table as the next one landed.
@@ -449,7 +464,7 @@ const net = createNet({
         // A play with everyone else already passed ends the round at once (the table comes back empty):
         // land it on the pile and hold it HOLD_MS before clearing, so it doesn't look skipped.
         if (prev && m.history.length === prev.history.length + 1 && last.action !== "pass") {
-          S.pile = [...(prev.table ? S.pile : []), { seat: last.seat, cards: last.action, fx: fx(last.action, null) }];
+          S.pile = [...(prev.table ? S.pile : []), { seat: last.seat, cards: last.action, fx: fx(last.action, null, last.seat) }];
           S.landAt = performance.now(); S.holdUntil = S.landAt + HOLD_MS; setTimeout(render, HOLD_MS + 20);
         } else if (prev?.table && m.history.length > prev.history.length) {
           // The round ended on passes: the winning play stays HOLD_MS, so you see who took it before the lead.
@@ -459,7 +474,7 @@ const net = createNet({
         if (!prev?.table) (S.pile = []), (S.trick = []), (S.milk = []), (S.holdUntil = 0); // a new trick: drop a held one
         if (key(S.pile.at(-1)?.cards ?? []) !== key(m.table.cards)) {
           const winning = S.pile.at(-1)?.seat ?? null; // who held the trick before this play
-          S.pile = [...S.pile, { seat: m.tableSeat, cards: m.table.cards, fx: fx(m.table.cards, m.table.pattern.kind) }]; S.landAt = performance.now();
+          S.pile = [...S.pile, { seat: m.tableSeat, cards: m.table.cards, fx: fx(m.table.cards, m.table.pattern.kind, m.tableSeat) }]; S.landAt = performance.now();
           S.trick = [...S.trick, ...m.table.cards];
           if (m.table.pattern.kind === BOMB) playBomb(m.table.cards, winning, m.tableSeat); // full screen, after this render
         }
@@ -827,6 +842,63 @@ function fitLogo() {
   const room = logo.clientWidth, need = logo.scrollWidth; // whole pixels: aim a pixel under the room
   if (need > room) logo.style.fontSize = `${(parseFloat(getComputedStyle(logo).fontSize) * (room - 1)) / need}px`;
 }
+// Casino's wordmark is a roulette reel: each letter tumbles through the wheel's red, green and gold, slows, and stops on a
+// colour of its own, left to right, the last about 4 s in; now and then (REEL_GOLD) every letter lands gold and they
+// glint. It spins when the page opens in Casino, when you change to Casino, when home opens and when you tap it. Every
+// wordmark on the page (the header's,
+// home's big one, the table's) runs the same reel off the same clock (REEL.at), so a redraw, which makes a new one,
+// carries on where the last left off. Where motion is reduced the letters only show where they land.
+const REEL_GOLD = 1 / 6;
+const REEL_INK = { r: "#e0473f", g: "#3cb46e", y: "#e9c978" }; // the wheel's red, green and gold (skins.css .rl: the same)
+const REEL = { at: -1e9, lands: [], skin: undefined, home: false };
+const reelDur = (i) => 1400 + 420 * i; // ms: letter i stops 420 ms after the one before it
+function spinReel() {
+  const gold = Math.random() < REEL_GOLD;
+  let lands;
+  do lands = Array.from({ length: 7 }, () => (gold ? "y" : "rgy"[Math.floor(Math.random() * 3)]));
+  while (!gold && lands.every((c) => c === "y")); // a mixed landing is never all gold by chance: that's the jackpot's look
+  Object.assign(REEL, { at: performance.now(), lands });
+}
+// letter i's tumble: 5 + i whole turns, slowing (ease-out cubic), dropping into place; its colour changes each time it
+// turns edge-on (red, green, gold, round again), so the face it lands on shows its landing colour
+function reelLetter(span, i, el) {
+  const turns = 5 + i, A = 360 * turns, D = reelDur(i);
+  const ease = (t) => 1 - (1 - t) ** 3;
+  const at = (a) => 1 - (1 - a / A) ** (1 / 3); // the time (0..1) the turn reaches angle a
+  const move = Array.from({ length: 25 }, (_, k) => {
+    const t = k / 24;
+    return { offset: t, transform: `perspective(300px) translateY(${(-0.18 * (1 - t) ** 3).toFixed(3)}em) rotateX(${(A * ease(t)).toFixed(1)}deg)` };
+  });
+  const faces = 2 * turns, land = REEL.lands[i];
+  const cycle = ["r", "g", "y"], start = (cycle.indexOf(land) - (faces % 3) + 3 * faces) % 3; // count back from the landing colour
+  const colour = (k) => REEL_INK[cycle[(start + k) % 3]];
+  const tint = [{ offset: 0, color: colour(0) }];
+  for (let k = 1; k <= faces; k++) { const o = at(180 * k - 90); tint.push({ offset: o, color: colour(k - 1) }, { offset: o, color: colour(k) }); }
+  tint.push({ offset: 1, color: colour(faces) });
+  for (const frames of [move, tint]) span.animate(frames, { duration: D, fill: "both" }).currentTime = Math.min(el, D);
+}
+function reelLogo() {
+  const skin = root.dataset.skin, home = !!document.querySelector(".hero h1");
+  if (skin === "casino" && (REEL.skin !== "casino" || (home && !REEL.home))) spinReel();
+  Object.assign(REEL, { skin, home });
+  for (const w of document.querySelectorAll(".wordmark, .hero h1")) {
+    if (skin !== "casino") { if (w.dataset.word != null) { w.textContent = w.dataset.word; delete w.dataset.word; delete w.dataset.reel; w.classList.remove("jackpot"); } continue; }
+    if (w.dataset.reel === String(REEL.at)) continue;
+    const word = (w.dataset.word ??= w.textContent);
+    w.dataset.reel = String(REEL.at);
+    const el = performance.now() - REEL.at, done = calm.matches || el >= reelDur(word.length - 1);
+    w.innerHTML = [...word].map((ch, i) => `<span class="rl ${REEL.lands[i] ?? "y"}" style="--i:${i}" aria-hidden="true">${esc(ch)}</span>`).join("");
+    w.setAttribute("aria-label", word);
+    // the jackpot's glint runs once, after the last letter lands (--jel: ms since it started; style.css plays it)
+    const gold = REEL.lands.every((c) => c === "y");
+    w.classList.toggle("jackpot", gold);
+    if (gold) w.style.setProperty("--jel", `${Math.round(el - reelDur(word.length - 1))}ms`);
+    if (!done) [...w.children].forEach((s, i) => reelLetter(s, i, el));
+  }
+}
+new MutationObserver(reelLogo).observe(root, { attributes: true, attributeFilter: ["data-skin"], childList: true, subtree: true });
+document.addEventListener("click", (e) => { if (root.dataset.skin === "casino" && e.target.closest?.(".wordmark, .hero h1")) { spinReel(); reelLogo(); } });
+
 // Emotes still floating, as { seat: { emoji, el } } for the pods.
 // A muted seat's messages (anything in a speech bubble) are left out; its emoji still show.
 function liveEmotes() {
@@ -949,6 +1021,11 @@ function drawScreen() {
     } else if (st) {
       const ending = (phase === "handOver" || phase === "matchOver") && S.final;
       const dealt = performance.now() - (S.dealAt ?? -1e9);
+      // the tray slides away when you go out and back when you open a hand to watch (or are dealt in); the first draw
+      // of a table only places it
+      const trayUp = !st.finishOrder.includes(joined.seat) || (S.view !== null && !!st.hands);
+      if (S.trayUp !== trayUp) { if (S.trayUp !== null) S.trayAt = performance.now(); S.trayUp = trayUp; }
+      const trayEl = !ending && dealt < 2500 ? dealt : performance.now() - S.trayAt < TRAY_MS ? performance.now() - S.trayAt : null;
       if (S.premoves.length > S.pmLen) S.pmAt = performance.now();
       S.pmLen = S.premoves.length;
       const was = cardSpots();
@@ -960,7 +1037,7 @@ function drawScreen() {
         // a finished trick held on the table: ms since it ended (render.js marks it .burn, a hook for a scene)
         burn: !ending && !st.table && performance.now() < S.holdUntil ? performance.now() - (S.holdUntil - HOLD_MS) : null,
         milk: ending || !(st.table || performance.now() < S.holdUntil) ? [] : S.milk.map((m) => ({ seat: m.seat, el: performance.now() - m.at })),
-        dealt: !ending && dealt < 2500 ? dealt : null, ending: ending ? sinceReveal : null,
+        dealt: !ending && dealt < 2500 ? dealt : null, ending: ending ? sinceReveal : null, tray: { up: trayUp, el: trayEl },
         watch: S.view !== null && st.hands ? { view: S.view, you: joined.seat } : null,
       })));
       hintCards();
@@ -1310,7 +1387,7 @@ screen.addEventListener("click", (e) => {
   else if (act === "leave" && S.watch) {
     S.sheet = null;
     net.send({ type: "leave" });
-    Object.assign(S, { watch: null, view: null, lobby: null, st: null, over: null, final: null, reviewing: false });
+    Object.assign(S, { watch: null, view: null, trayUp: null, lobby: null, st: null, over: null, final: null, reviewing: false });
     location.hash = "";
   }
   else if (act === "leave") leaveTable();
@@ -1476,7 +1553,7 @@ function leaveTable(to = "") {
 window.addEventListener("hashchange", () => {
   takeCodeLink();
   // Navigating off a watched table stops watching it.
-  if (S.watch && route().lobbyCode !== S.watch) { net.send({ type: "leave" }); Object.assign(S, { watch: null, view: null, lobby: null, st: null, over: null, final: null }); }
+  if (S.watch && route().lobbyCode !== S.watch) { net.send({ type: "leave" }); Object.assign(S, { watch: null, view: null, trayUp: null, lobby: null, st: null, over: null, final: null }); }
   if (TAB_HASH[location.hash]) S.tab = TAB_HASH[location.hash];
   if (route().locker) fetchLocker(); // crates earned since the last fetch (a match just won) show up
   S.error = ""; S.errAt = null; S.peek = undefined; if (route().howto) S.howto = 0; peekAll(); startTutorial(); render(); });

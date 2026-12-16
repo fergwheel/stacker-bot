@@ -127,8 +127,7 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 .sc-rooftop { background-image: url(/skins/rooftop.svg); }
 .sc-light { background-image: radial-gradient(circle at 50% 58%, #e9e9e4 0 30%, #fff 30.5% 36%, rgba(38, 39, 44, .12) 36.5%, transparent 38%); background-color: #f4f4f1; }
 .sc-dark { background-image: radial-gradient(circle at 50% 58%, #1d1e23 0 30%, #2a2b31 30.5% 36%, transparent 37%); background-color: #15161a; }
-.sc-casino { background: radial-gradient(circle at 46% 54%, #26804b 0 13%, #3a2a22 13.5% 18%, transparent 18.5%) center / cover no-repeat,
-  url(/skins/casino-roulette.svg) right -14px center / auto 96% no-repeat, url(/skins/casino.svg) 0 0 / 34px repeat #7d1420; }
+.sc-casino { background: radial-gradient(circle at 50% 54%, #2d8a54 0 14%, #8f4a22 14.5% 19%, transparent 19.5%) center / cover no-repeat, radial-gradient(ellipse at 50% 50%, rgba(255, 190, 120, .25), transparent 70%), radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(26, 2, 6, .6) 100%), url(/skins/casino-carpet.svg) 0 0 / 40px 40px, #861521; }
 .sc-moon { background: url(/skins/moonpad.svg) center / auto 62% no-repeat, url(/skins/moon.svg) center / cover no-repeat #03040a; }
 .sc-pool { background-image: url(/skins/pool.svg); background-color: #0f6f96; }
 .lkemote { width: 56px; height: 56px; }

@@ -195,8 +195,9 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
      upper half a little higher, its "Passed" clear of the rail, and yours a little lower, its "You" clear of it. render.js --ux/--uy: the way out from the table through
      the seat. The seat sits 6% of the ring in from its edge, the rim 15%, the ring 22px in from the column and that 10px
      in from the screen: the gap's middle is 16px - 1.5% of the ring further out than the seat (1cqw: 1% of the ring).
-     --seatout: a skin's own push back from the rail (Casino's chairs) */
-  html:root:not([data-cam]) .tablecol .ring .pod { margin-left: calc(var(--ux, 0) * (16px - 1.5cqw + var(--seatout, 0px)));
+     --seatout: a skin's own push back from the rail (Casino's), up and down only: across, the side seats stay in the
+     middle of their gap */
+  html:root:not([data-cam]) .tablecol .ring .pod { margin-left: calc(var(--ux, 0) * (16px - 1.5cqw));
     margin-top: calc(var(--uy, 0) * (10px + var(--seatout, 0px))); }
   .tablecol .hand { --cw: var(--hcw); padding-top: 22px; min-height: calc(var(--hcw) * 1.4 + 30px); } /* your cards: as big as the screen allows */
   .tablecol .actions { flex-wrap: nowrap; gap: 8px; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
@@ -229,7 +230,8 @@ html:root .emotebtn svg { width: 23px; height: 23px; }
   .tablecol .hand.split .handrow { display: flex; justify-content: center; width: 100%; }
   .tablecol .hand.split .handrow + .handrow { margin-top: calc(var(--cw) * -.8); }
   .tablecol .hand.split .handrow + .handrow > .cbtn:first-child { margin-left: 0; }
-  .tablecol .hand.split .cbtn { --step: clamp(17px, (100cqw - var(--cw) - var(--rg, 0) * 14px) / (var(--rk) - 1), var(--cw) * .82); }
+  .tablecol .hand.split .cbtn { --gap: clamp(4px, (100cqw - var(--cw) - (var(--rk) - 1) * 17px) / max(var(--rg, 0), 1), 14px);
+    --step: clamp(17px, (100cqw - var(--cw) - var(--rg, 0) * var(--gap)) / (var(--rk) - 1), var(--cw) * .82); }
   .tablecol .actions { grid-column: 2; grid-row: 4; flex-wrap: nowrap; gap: 8px; padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); }
   .tablecol .actions .btn { flex: 1 1 0; min-width: 0; padding-inline: .4rem; font-size: .84rem; white-space: nowrap; }
 }
