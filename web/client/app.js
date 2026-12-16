@@ -12,7 +12,7 @@ import { BACKGROUNDS } from "./cosmetics.js";
 import { onCrateSpin, onCrateWatch, watchInit } from "./cratewatch.js";
 import { CUSTOM, DEFAULT_EMOJI, emoteMs, isCustom, isEmote, isPhrase, isSaid, isText, parseFavs, PHRASES, serializeFavs, toggleFav } from "./emote.js";
 import { clearSession, createNet, inApp, isLive, loadSession, newerVersion, saveSession, serverOrigin, unlive } from "./net.js";
-import { CAMS, GUIDES, NAV_TAB, TABS, appNavHtml, esc, invitesHtml, isRankedSetup, boardHtml, gamesHtml, handOverHtml, homeHtml, profileHtml, howtoHtml, joinHtml, keepReview, lobbyHtml, seatBanner, seasonNameHtml, storeUpdateHtml, tableHtml, updateHtml } from "./render.js";
+import { CAMS, GUIDES, NAV_TAB, TABS, appNavHtml, esc, invitesHtml, isRankedSetup, boardHtml, gamesHtml, handOverHtml, homeHtml, profileHtml, howtoHtml, joinHtml, keepReview, lobbyHtml, seatBanner, seasonNameHtml, seatSpot, storeUpdateHtml, tableHtml, updateHtml } from "./render.js";
 
 document.head.insertAdjacentHTML("beforeend", `<style>${CARD_CSS}</style>`);
 
@@ -49,6 +49,7 @@ const S = {
   revealAt: -1e9, final: null,
   watch: null, // spectate: the code of the table this tab watches without a seat
   view: null, // the seat whose hand is open when spectating; null = your own seat's view
+  spin: null, // the table turning to a newly opened hand (setView)
   trayUp: null, trayAt: -1e9, // your hand's tray (a scene's, Casino's): up while you hold a hand or watch one, down once you're out; when it last moved
   friends: undefined, // { name, friends:[{ name, status, code?, phase?, open? }], incoming:[name], sent:[name] }
   invites: [], // [{ from, code }] from friends, newest first, one per table
@@ -721,7 +722,7 @@ function slideMarker(draw) {
   const from = old ? parseFloat(getComputedStyle(old).getPropertyValue("--a")) : NaN;
   draw();
   const el = document.querySelector(".rimarc");
-  if (!el || Number.isNaN(from)) return;
+  if (!el || Number.isNaN(from) || (S.spin && performance.now() - S.spin.at < SPIN_MS)) return; // mid-spin the arc turns with the table (spinTable)
   const to = parseFloat(el.style.getPropertyValue("--a"));
   el.classList.add("slide");
   el.style.setProperty("--a", `${from}deg`);
@@ -1042,6 +1043,7 @@ function drawScreen() {
       })));
       hintCards();
       slideCards(was);
+      spinTable();
     } else screen.innerHTML = "<p>Loading the table…</p>";
     return;
   }
@@ -1262,6 +1264,36 @@ function follow(el) {
 }
 // FLIP: note where each card is on screen, redraw, then start each moved card at its old spot and let it slide home.
 const cardSpots = () => new Map(handCards().map((c) => [c.dataset.card, c.getBoundingClientRect()]));
+// Opening another hand (a watcher, or a player who's out) turns the table so that seat sits at the bottom. The new
+// layout is drawn at once; the seats then ride the rim from their old spots the short way round, and the table (felt,
+// turn arc, pile) turns with them. A re-render mid-spin draws fresh elements, so spinTable re-applies the animation at
+// the same point. S.spin: { s: slots turned (signed), me: the seat now at the bottom, n, at }.
+const SPIN_MS = 700;
+function setView(v) {
+  if (v === S.view) return;
+  const n = S.lobby?.seats.length ?? 0, bottom = (x) => x ?? S.joined?.seat ?? 0;
+  const k = n ? (((bottom(S.view) - bottom(v)) % n) + n) % n : 0;
+  const s = k > n / 2 ? k - n : k;
+  S.view = v;
+  S.spin = s && !calm.matches ? { s, me: bottom(v), n, at: performance.now() } : null;
+  render();
+}
+function spinTable() {
+  const sp = S.spin;
+  if (!sp) return;
+  const el = performance.now() - sp.at, ring = screen.querySelector(".ring");
+  if (el >= SPIN_MS || !ring) { S.spin = null; return; }
+  const opts = { duration: SPIN_MS, easing: "cubic-bezier(.5, 0, .2, 1)" };
+  const go = (node, frames) => { node.animate(frames, opts).currentTime = el; };
+  for (const pod of ring.querySelectorAll(".pod[data-pod]")) {
+    const d = (((Number(pod.dataset.pod) - sp.me) % sp.n) + sp.n) % sp.n;
+    // evenly spaced points on the rim; the easing above paces the whole ride
+    go(pod, Array.from({ length: 17 }, (_, j) => { const [x, y] = seatSpot(d - sp.s * (1 - j / 16), sp.n); return { left: `${x}%`, top: `${y}%` }; }));
+  }
+  const turn = `${(-sp.s * 360) / sp.n}deg`;
+  for (const node of ring.querySelectorAll(":scope > .disc, :scope > .rimarc, .pile, .mess")) go(node, [{ rotate: turn }, { rotate: "0deg" }]);
+}
+
 function slideCards(was) {
   for (const el of handCards()) {
     if (lift && Number(el.dataset.card) === lift.id) { follow(el); continue; }
@@ -1276,6 +1308,10 @@ function slideCards(was) {
   }
 }
 
+// A seat's avatar is a div acting as a button (it holds the avatar art): Enter or Space presses it.
+screen.addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches?.('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); }
+});
 screen.addEventListener("click", (e) => {
   const cardEl = e.target.closest("button[data-card]");
   if (cardEl) {
@@ -1382,8 +1418,8 @@ screen.addEventListener("click", (e) => {
   else if (act === "howNext" || act === "howBack") { S.howto = Math.max(0, Math.min(GUIDES[route().howto].steps.length - 1, S.howto + (act === "howNext" ? 1 : -1))); render(); }
   else if (act === "review") { S.reviewing = !S.reviewing; S.swingAt = performance.now(); render(); }
   else if (act === "spectate") send({ type: "spectate", code: route().lobbyCode, name: store.get() });
-  else if (act === "view") { S.view = Number(e.target.closest("[data-seat]").dataset.seat); render(); }
-  else if (act === "watchAll") { S.view = S.view === null ? S.st?.turn ?? 0 : null; render(); }
+  else if (act === "view") { const v = Number(e.target.closest("[data-seat]").dataset.seat); setView(!S.watch && v === S.joined?.seat ? null : v); }
+  else if (act === "watchAll") setView(S.view === null ? S.st?.turn ?? 0 : null);
   else if (act === "leave" && S.watch) {
     S.sheet = null;
     net.send({ type: "leave" });

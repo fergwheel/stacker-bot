@@ -100,7 +100,12 @@ function avatarHtml({ i, avatar, fan, typing, count, frame, back = null }) {
   return `${face}${cards}${dots}${chip}`;
 }
 
-function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap = false, menu = null, avatar, fan = null, fx = null, typing = false, count = null, out = false, frame = null, deckBack = null }) {
+// A seat's spot on the ring for display slot d, which may be fractional mid-spin (app.js spins the table when a
+// watcher opens another hand). [left%, top%].
+export const seatSpot = (d, n) => pos(d, n).slice(0, 2);
+
+// peek: the avatar opens this seat's hand (you watch, or you're out); "on" marks the hand open now.
+function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap = false, menu = null, avatar, fan = null, fx = null, typing = false, count = null, out = false, frame = null, deckBack = null, peek = null }) {
   const away = out && camOn() ? 7 : 0;
   const [x, y, sc] = pos(d, n, away);
   // Just gone out: the step back starts from the old spot (camera.css "stepaway").
@@ -119,7 +124,7 @@ function pod({ i, d, n, name, sub, status, cls, control = "", emote = null, tap 
   // --ux/--uy: the unit step from the table's centre out through this seat, so a skin can set its seats further back
   const outA = (angle(d, n) * Math.PI) / 180;
   const vars = `;--ph:-${(now + i * 730) % 3200}ms;--bph:-${(now + i * 2900) % 9000}ms;--ux:${Math.cos(outA).toFixed(3)};--uy:${Math.sin(outA).toFixed(3)}${fx ? `;--fel:-${Math.round(fx.el)}ms` : ""}${emote ? `;--tel:-${Math.round(emote.el)}ms` : ""}${back}`;
-  return `<div class="pod ${cls}${more}" data-seat="${i}" data-pod="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${sc.toFixed(3)}${vars}"><div class="av"><span class="num" aria-hidden="true">${plaque(i)}</span>${avatarHtml({ i, avatar, fan, typing, count, frame, back: deckBack })}</div>` +
+  return `<div class="pod ${cls}${more}" data-seat="${i}" data-pod="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${sc.toFixed(3)}${vars}"><div class="av${peek ? " peek" : ""}"${peek ? ` data-act="view" data-seat="${i}" role="button" tabindex="0" aria-pressed="${peek === "on"}" aria-label="See ${esc(name === "You" ? "your" : `${name}'s`)} cards"` : ""}><span class="num" aria-hidden="true">${plaque(i)}</span>${avatarHtml({ i, avatar, fan, typing, count, frame, back: deckBack })}</div>` +
     `${nm}${sub ? `<span class="ct">${esc(sub)}</span>` : ""}<span class="st">${esc(status)}</span>${control}${menu ? seatMenu(i, menu, avatar) : ""}${emote ? emoteHtml(emote, x) : ""}</div>`;
 }
 // A rating's rank as a chip: tier colour, "Gold II". Unranked under 5 rated matches.
@@ -617,6 +622,8 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   const gs = new Set(groups.slice(1).map((g) => g[0]));
   const avs = tableAvatars(lobby.seats);
   const back = deckOf(lobby.deck); // the table's deck: the back of every face-down card there (null: classic)
+  // Hands open to look at (you watch, or you're out and the server sends every hand): a tap on an avatar opens one.
+  const peeking = !!st.hands && ending === null && (!!watch || st.finishOrder.includes(you));
   const pods = lobby.seats.map((s, i) => {
     const place = st.finishOrder.indexOf(i);
     const turn = st.turn === i;
@@ -627,7 +634,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     const left = st.cardsLeft[i];
     return pod({ i, d: (i - me + n) % n, n, name: name(i), sub: `${s.kind === "bot" ? "bot · " : ""}${left} card${left === 1 ? "" : "s"}`, status, cls, emote: emotes[i], tap: s.kind !== "open" && i !== you, menu: menu?.seat === i ? menu : null,
       avatar: avs[i], frame: lobby.seats[i].frame, fan: i === me || place >= 0 ? null : left, fx: fx[i] ?? null, typing: typing.has(i),
-      count: place >= 0 ? null : left, out: place >= 0, deckBack: back });
+      count: place >= 0 ? null : left, out: place >= 0, deckBack: back, peek: peeking && s.kind !== "open" ? (watch && i === me ? "on" : "tap") : null });
   }).join("");
   const plays = pile.length ? pile : st.table ? [{ seat: st.tableSeat, cards: st.table.cards }] : [];
   const what = st.table ? describePlay(st.table.cards, st.table.pattern) : "";
@@ -657,16 +664,13 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
 
   const out = st.finishOrder.includes(you);
   const note = ending !== null ? `${name(st.tableSeat)} ${st.tableSeat === you ? "go" : "goes"} out. That's the hand.`
-    : watch ? (st.turn === null ? "Watching" : `Watching · ${name(st.turn)} to play`)
-    : out ? "You're out this hand. Sit back and watch it finish."
+    : watch ? `${st.turn === null ? "Watching" : `Watching · ${name(st.turn)} to play`}${peeking ? ". Tap a player to see their cards." : ""}`
+    : out ? `You're out this hand.${peeking ? " Tap a player to see their cards." : " Sit back and watch it finish."}`
     : mine && stuck ? `Nothing in your hand beats the ${what}. Pass.`
     : mine ? st.openingCard != null ? `Your lead. Your play must include the ${cardName(st.openingCard)}.` : st.table ? `Your turn. Beat the ${what} or pass.` : "Your lead. Play anything."
     : st.turn === null ? "" : `Waiting on ${name(st.turn)}…${premoves.length ? ` Premove${premoves.length > 1 ? "s" : ""}: ${premoves.map((p) => p === "pass" ? "pass" : describePlay(p, classify(p, st.numDecks, true))).join(", then ")}.` : passAll ? " Passing every turn." : ""}`;
 
   const auto = `<label class="autopass"><input type="checkbox" id="autopass"${autoPass ? " checked" : ""}> Auto-pass when I can't beat it</label><label class="autopass"><input type="checkbox" id="passall"${passAll ? " checked" : ""}> Pass every turn</label>`;
-  // Spectate: a pill per seat opens that hand. An out player can open it and step back to their seat.
-  const pills = lobby.seats.map((_, i) => `<button type="button" data-act="view" data-seat="${i}" aria-pressed="${i === me}">${esc(name(i))}<small>${st.finishOrder.includes(i) ? "out" : st.cardsLeft[i]}</small></button>`).join("");
-  const watchbar = watch ? `<div class="watchbar">${pills}</div>` : "";
   // Pass: on your turn a tap passes. Off it, holding Pass (HOLD_PASS_MS, a fill shows it) queues a pass for your next
   // turn, like auto-pass for one turn; a tap alone only says so, so a stray touch doesn't give a turn away.
   const offTurn = st.turn !== null && st.turn !== you && !out;
@@ -675,7 +679,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
     : btn("pass", "Pass", { disabled: !canPass, pending, cls: "ghost" });
   // Sort says the order the hand is in now; a tap moves to the next (rank → runs → sets).
   const sortBtn = `<button type="button" data-act="sortHand" class="btn ghost sortbtn" aria-label="Card order: ${combos === "sets" ? "sets first" : combos ? "runs first" : "by rank"}. Change it"><span aria-hidden="true">⇅</span>${combos === "sets" ? "Sets first" : combos ? "Runs first" : "By rank"}</button>`;
-  const actions = watch ? "" : out && st.hands && ending === null ? `<div class="actions start">${btn("watchAll", "Watch everyone's cards")}</div>`
+  const actions = watch || (out && peeking) ? ""
     : `<div class="actions">${offTurn ? btn("premove", premoves.length ? "Premove next" : "Premove", { disabled: !canPremove }) : btn("play", "Play", { disabled: !canPlay, pending })}${passBtn}${sortBtn}${auto}</div>`;
   // Premoves: a row above the hand, oldest on the left, each new one added on the right; ✕ cancels them all.
   // Only the newest chip pops in, and only once: pmEl is ms since it was queued (null: no recent one), so a re-render
@@ -711,7 +715,7 @@ export function tableHtml({ lobby, st, selected, canPlay, canPass, stuck = false
   return `${mbar}${chips([`Table ${esc(lobby.code)}`, `first to ${lobby.target}`, clockChip(lobby)], watch && you !== null ? btn("watchAll", "Back to my seat", { cls: "ghost chipbtn" }) : btn("leave", watch ? "Stop watching" : "Leave match", { cls: "ghost chipbtn" }))}<div class="tablegrid${ending !== null ? " ending" : ""}"${ending !== null ? ` style="--el:${Math.round(ending)}ms"` : ""}>
 <div class="tablecol${tray.el === null ? (tray.up ? "" : " trayaway") : tray.up ? " trayin" : " trayout"}"${tray.el === null ? "" : ` style="--tel:${Math.round(tray.el)}ms"`}>${ring(center + pods, st.turn === null ? null : (st.turn - me + n) % n, n, true, watchersHtml(lobby.watchers, emotes[null]))}
 <p class="note" role="status">${esc(note)}</p>
-${watchbar}<div class="handtop">${turnbar}${pmRow}<button type="button" data-act="emote" class="mchat" aria-label="Chat: send an emoji or a message">${CHAT}</button></div><div class="hand${rows.length > 1 ? " split" : ""}${dealt === null ? "" : " dealing"}" style="--k:${myHand.length};--g:${gs.size};${el}">${hand}</div>
+<div class="handtop">${turnbar}${pmRow}<button type="button" data-act="emote" class="mchat" aria-label="Chat: send an emoji or a message">${CHAT}</button></div><div class="hand${rows.length > 1 ? " split" : ""}${dealt === null ? "" : " dealing"}" style="--k:${myHand.length};--g:${gs.size};${el}">${hand}</div>
 ${actions}</div>
 <aside class="panel"><h3>Table ${esc(lobby.code)}</h3><ul class="rules">${rules.slice(1).map((r) => `<li>${r}</li>`).join("")}</ul><h3>Scores</h3>${scoresHtml(lobby, you)}
 <h3>Recent plays</h3>${log ? `<ol class="log">${log}</ol>` : `<p class="aside">No plays yet.</p>`}</aside></div>${sheetHtml}`;
