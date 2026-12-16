@@ -176,6 +176,8 @@ export function openLocker(file, kept = () => false) {
     has: (id, item) => owns(ownedOf(id, lockers.get(id) ?? { owned: new Set() }), item),
     // The bomb animation id's bombs play with, for everyone at the table ("normal": none of its own).
     bombOf: (id) => (typeof id === "string" && lockers.get(id)?.bomb) || "normal",
+    // The background id wears (the table's host's: what "View as host" shows), or null for the default.
+    bgOf: (id) => (typeof id === "string" && lockers.get(id)?.bg) || null,
     // The look a seat shows, or null for someone who never picked one (they show the plain default).
     lookOf: (id) => (typeof id === "string" && lockers.get(id)?.look) || null,
   };

@@ -744,6 +744,7 @@ function quickSettingsHtml({ prefs, autoPass, watch }) {
 ${watch ? "" : `<h4>Passing</h4>${tog("autopass", "Auto-pass when I can't beat it", autoPass)}`}
 <h4>Sound</h4>${tog("soundpref", "Turn chime and crate sounds", prefs.sound)}
 <h4>Theme</h4>${seg("setSkin", prefs.skins ?? [], prefs.skin ?? "")}
+${prefs.hostView == null ? "" : tog("hostview", "View as host: their background", prefs.hostView)}
 `;
 }
 

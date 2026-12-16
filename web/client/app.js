@@ -40,6 +40,7 @@ const S = {
   sheetAt: 0, // when it opened: re-renders resume its open animation instead of replaying it
   pmLen: 0, pmAt: -1e9, // premove count at the last draw, and when the newest one was queued (its chip pops in once)
   sound: pref.get("sound") !== "0", // the your-turn chime
+  hostView: pref.get("hostview") === "1", // show the host's background at their table (settings sheet)
   holdAt: null, // when a hold on Pass (off your turn) started
   joined: null, lobby: null, st: null, over: null, selected: new Set(), pile: [], trick: [], milk: [], landAt: -1e9, // milk: this trick's milk bombs, [{ seat, at }]
   autoPass: pref.get("autopass") !== "0", combos: new Map([["1", "runs"], ["runs", "runs"], ["sets", "sets"]]).get(pref.get("combos")) ?? false, autoKey: null, howto: 0,
@@ -129,10 +130,14 @@ document.body.prepend(floor);
 // or in the in-game settings (the ⚙ sheet's Theme row, the ones you own). index.html applies the last one before first paint.
 const root = document.documentElement;
 const ownedSkins = () => BACKGROUNDS.filter(([k]) => ownedBgs().includes(k)).map(([k, name]) => [k === "patio" ? "" : k, name]);
+const ownSkin = () => { const bg = myBg() ?? pref.get("skin") ?? ""; return bg === "patio" ? "" : bg; };
+// "View as host" (settings sheet, pref hostview): at a table you don't host, show the host's background instead
+// (lobby.hostBg; card backs take its colours too). Never saved as yours.
+const hostSkin = () => (S.hostView && S.lobby && S.joined?.seat !== S.lobby.host ? (S.lobby.hostBg === "patio" ? "" : S.lobby.hostBg ?? "") : null);
 function applySkin() {
   const bg = myBg() ?? pref.get("skin") ?? "";
-  const k = bg === "patio" ? "" : bg;
-  if ((root.dataset.skin ?? "") !== k) { if (k) root.dataset.skin = k; else delete root.dataset.skin; pref.set("skin", k); }
+  const host = hostSkin(), k = host ?? (bg === "patio" ? "" : bg);
+  if ((root.dataset.skin ?? "") !== k) { if (k) root.dataset.skin = k; else delete root.dataset.skin; if (host === null) pref.set("skin", k); }
 }
 
 // Bomb animations (bombfx.js), in every view, top-down too. A bomb plays the bomber's own, picked in their Locker
@@ -1007,7 +1012,7 @@ function drawScreen() {
     const phase = lobby.phase;
     const sinceReveal = performance.now() - S.revealAt;
     if (phase === "lobby") {
-      screen.innerHTML = lobbyHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), typing: liveTyping(), lobby, seat: joined.seat, agents: S.agents, models: S.models, link: `${serverOrigin()}/#lobby=${lobby.code}`, pending: S.pending, fillAgent: S.fillAgent, friends: S.friends, invited: S.invited, sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, prefs: { skins: ownedSkins(), skin: root.dataset.skin ?? "", sound: S.sound }, autoPass: S.autoPass, fsheet: !!S.fsheet, openRow: S.openRow, err: S.errAt === "friend" ? { at: "friend", msg: S.error } : {} });
+      screen.innerHTML = lobbyHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), typing: liveTyping(), lobby, seat: joined.seat, agents: S.agents, models: S.models, link: `${serverOrigin()}/#lobby=${lobby.code}`, pending: S.pending, fillAgent: S.fillAgent, friends: S.friends, invited: S.invited, sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, prefs: { skins: ownedSkins(), skin: ownSkin(), sound: S.sound, hostView: joined.seat === lobby.host ? null : S.hostView }, autoPass: S.autoPass, fsheet: !!S.fsheet, openRow: S.openRow, err: S.errAt === "friend" ? { at: "friend", msg: S.error } : {} });
     } else if ((phase === "handOver" || phase === "matchOver") && over && !(S.final && sinceReveal < HOLD_MS)) {
       const open = $("review"), openStr = $("hostr");
       screen.innerHTML = handOverHtml({ lobby, over, seat: joined.seat, handScores: [...S.handScores.values()].filter((x) => x !== null), reviewing: S.reviewing, swing: S.swingAt == null ? null : { el: performance.now() - S.swingAt, back: !S.reviewing }, pending: S.pending, friends: S.friends, el: Math.max(0, sinceReveal - (S.final ? HOLD_MS : 0)) });
@@ -1032,7 +1037,7 @@ function drawScreen() {
       slideMarker(() => (screen.innerHTML = tableHtml({ emotes: liveEmotes(), menu: seatMenu(joined.seat), fx: liveFx(), typing: liveTyping(),
         lobby, st: ending ? S.final : st, selected: S.selected, ...(ending ? { canPlay: false, canPass: false } : legality()), pending: S.pending,
         pile: ending ? [...S.pile, { seat: S.final.tableSeat, cards: S.final.table.cards }] : st.table || performance.now() < S.holdUntil ? S.pile : [], autoPass: S.autoPass, combos: S.combos, order: S.order, passAll: S.passAll,
-        sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: ownedSkins(), skin: root.dataset.skin ?? "", sound: S.sound }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
+        sheet: S.sheet, sheetEl: performance.now() - S.sheetAt, pmEl: performance.now() - S.pmAt < 400 ? performance.now() - S.pmAt : null, prefs: { skins: ownedSkins(), skin: ownSkin(), sound: S.sound, hostView: joined.seat === lobby.host ? null : S.hostView }, holding: S.holdAt === null ? null : performance.now() - S.holdAt, status: S.status, clockLeft: S.turnEnds == null ? null : Math.max(0, S.turnEnds - performance.now()),
         land: performance.now() - S.landAt < PILE_FX_MS ? performance.now() - S.landAt : null,
         // a finished trick held on the table: ms since it ended (render.js marks it .burn, a hook for a scene)
         burn: !ending && !st.table && performance.now() < S.holdUntil ? performance.now() - (S.holdUntil - HOLD_MS) : null,
@@ -1551,6 +1556,7 @@ screen.addEventListener("change", (e) => {
   if (e.target.id === "pastpick" && e.target.value) return void net.send({ type: "game", id: e.target.value, pid });
   if (e.target.id === "pasthand") { S.pastHand = Number(e.target.value); return render(); }
   if (e.target.id === "passall") { S.passAll = e.target.checked; S.autoKey = null; autoPass(); return render(); }
+  if (e.target.id === "hostview") { S.hostView = e.target.checked; pref.set("hostview", S.hostView ? "1" : "0"); return render(); }
   if (e.target.id === "soundpref") { S.sound = e.target.checked; pref.set("sound", S.sound ? "1" : "0"); if (S.sound) chime(); return render(); }
   if (e.target.id === "autopass") { S.autoPass = e.target.checked; pref.set("autopass", S.autoPass ? "1" : "0"); S.autoKey = null; autoPass(); return render(); }
   // Only the lobby's seat pickers; the practice editor's inputs carry data-seat too.
@@ -1598,6 +1604,21 @@ render();
 // the end of this module is that start.
 // The iOS app: html.ios lets CSS lay out for the phone app (e.g. the emote button by your seat).
 if (window.Capacitor?.isNativePlatform?.()) document.documentElement.classList.add("ios"), window.Capacitor.Plugins?.CapacitorUpdater?.notifyAppReady?.();
+// iOS app: the updater downloads a new bundle on launch but only swaps it in the next time the app goes to the
+// background, so the first open after a deploy runs the old client. Swap it in now (set() reloads the page),
+// but only from the home screen with no seat or watched table; elsewhere it waits until you're back home.
+const ota = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.CapacitorUpdater : null;
+let otaNext = null;
+let otaSetting = null; // the id set() is applying: updateAvailable and getNextBundle can both report it
+const otaApply = () => {
+  if (!otaNext || otaSetting === otaNext || !route().home || S.joined || S.watch) return;
+  otaSetting = otaNext; ota.set({ id: otaNext }).catch(() => { otaSetting = null; });
+};
+// A downloaded, queued bundle is "pending" (the plugin marks it "success" only once it has run).
+const otaReady = (b) => { if (b?.id && (b.status === "pending" || b.status === "success")) otaNext = b.id, otaApply(); };
+ota?.addListener?.("updateAvailable", (e) => otaReady(e?.bundle));
+ota?.getNextBundle?.().then(otaReady).catch(() => {}); // downloaded before this listener existed
+addEventListener("hashchange", otaApply);
 // iOS app: a newer shell on the App Store gets a popup on launch (over-the-air updates cannot change the shell).
 if (window.Capacitor?.isNativePlatform?.()) Promise.all([
   window.Capacitor.Plugins?.CapacitorUpdater?.getBuiltinVersion?.().then((r) => r?.version),

@@ -44,5 +44,5 @@ test("edge: the label ' · ' split is HTML-escaped in the status line", () => {
 
 test("css: the lobby's options start clear of your seat under the table", () => {
   const css = readFileSync(new URL("../client/style.css", import.meta.url), "utf8");
-  assert.match(css, /\.lobbygrid \.tablecol > \.ring \{[^}]*margin-bottom: 36px/);
+  assert.match(css, /\.lobbygrid \.tablecol > \.ring \{[^}]*margin-bottom: 52px/);
 });

@@ -127,9 +127,9 @@ body:has(.home) .brand { visibility: hidden; } /* the big wordmark is right ther
 .pile { position: absolute; left: 50%; top: 48%; width: 0; height: 0; z-index: 2; }
 .play { position: absolute; left: 0; top: 0; display: flex; --cw: 54px; transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(var(--rot)); }
 .play .card { filter: drop-shadow(0 4px 5px rgba(0,0,0,.5)); }
-.play .card + .card { margin-left: -30px; }
+.play .card + .card { margin-left: calc(var(--cw) * -.56); } /* the overlap scales with the card */
 .play.old { filter: brightness(.68) saturate(.8); }
-@media (max-width: 600px) { .play { --cw: 40px; } .play .card + .card { margin-left: -23px; } }
+@media (max-width: 600px) { .play { --cw: 50px; } }
 .caption { position: absolute; left: 50%; top: 71%; transform: translateX(-50%); font-size: .7rem; white-space: nowrap; z-index: 2; color: var(--mute); text-transform: uppercase; letter-spacing: .08em; }
 
 /* table screen */
@@ -184,11 +184,16 @@ body:has(.home) .brand { visibility: hidden; } /* the big wordmark is right ther
 /* the lobby is laid out as the game (.tablegrid / .tablecol): the table sits where it will be once dealt, and under it
    (where your hand and Play / Pass go) the share link, bots for open chairs and Deal */
 .lobbygrid .lbopts { margin-top: auto; padding: 12px 14px; }
-.lobbygrid .tablecol > .ring { margin-bottom: 36px; } /* your seat hangs below the table's edge: the options start clear of it */
+.lobbygrid .tablecol > .ring { margin-bottom: 52px; } /* your seat (its name and "host" under the avatar) hangs below the table's edge: the options start clear of it */
 .lobbygrid .lbopts > :is(.linkrow, .aside, .rankchip) { margin: 0 0 8px; }
 .lobbygrid .lbopts > :last-child { margin-bottom: 0; }
 .lobbygrid .lbopts .linkrow > .lfr { flex: none; margin: 0; padding: 0; } /* Friends, at the end of the share row */
 .lobbygrid .tablecol > .actions { align-items: center; }
+/* wide screens: the lobby's table code and seat count drawn bigger (the table and seats are the game's) */
+@media (min-width: 901px) {
+  .lobbygrid .code { font-size: 4.2rem; }
+  .lobbygrid .center small { font-size: 1rem; }
+}
 .overgrid { max-width: 46rem; margin: 0 auto; padding: 16px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; } /* minmax: the review never pushes the page wider than a phone */
 .winner { font-size: 3rem; line-height: .95; margin: 0 0 .3rem; color: var(--amber); }
 .standings { width: 100%; border-collapse: collapse; margin-top: 10px; }

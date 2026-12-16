@@ -8,10 +8,12 @@
 
 /* ---------- seats: name above, avatar holding its cards, cards left below ---------- */
 /* every view, top-down included (html + .ring outranks the skins' plaque rules, which this replaces) */
-html:root .ring .pod { display: flex; flex-direction: column; align-items: center; scale: var(--s, 1); }
+/* --av: the avatar's size; the pod, its turn light and its held cards follow it */
+.ring { --av: 120px; } .ring:is([data-n="7"], [data-n="8"]) { --av: 100px; }
+html:root .ring .pod { width: max(92px, var(--av)); display: flex; flex-direction: column; align-items: center; scale: var(--s, 1); }
 html:root .ring .pod .nm { order: -1; margin-bottom: 1px; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
 /* (html + .ring outranks the skins' plaque rules, which this replaces) */
-html:root .ring .pod .av { all: unset; position: relative; display: block; width: 60px; height: 60px; margin: 0 auto 8px; color: var(--mute); }
+html:root .ring .pod .av { all: unset; position: relative; display: block; width: var(--av); height: var(--av); margin: 0 auto 8px; color: var(--mute); }
 html:root .ring .pod .av::before, html:root .ring .pod .num { display: none; }
 /* cards left: a little card-back chip to the avatar's left (keeps the seat short, so the far seat clears the table) */
 html:root .ring .pod .ct { display: none; }
@@ -30,14 +32,14 @@ html:root .ring .pod:is(.passed:not(.turn), .out) { opacity: .85; } /* the avata
 .pod button.face { cursor: pointer; }
 .pod .face svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .35)); }
 /* whose turn: a pool of light at their feet */
-html:root .ring .pod.turn .av::after { content: ""; position: absolute; z-index: -1; left: 50%; bottom: -6px; width: 84px; height: 20px; translate: -50% 0;
+html:root .ring .pod.turn .av::after { content: ""; position: absolute; z-index: -1; left: 50%; bottom: -6px; width: calc(var(--av) * 1.4); height: calc(var(--av) / 3); translate: -50% 0;
   border-radius: 50%; background: radial-gradient(closest-side, var(--amber), transparent); animation: pool 1.6s ease-in-out var(--ph, 0ms) infinite; }
 
 /* the cards they hold, fanned in front of the chest (one per card, up to 13) */
 .pod .fan { position: absolute; left: 50%; bottom: -5px; width: 0; height: 0; pointer-events: none; }
 /* each is the table deck's own back (cards-svg.js cardBackSvg), in your background's colours */
-.pod .fan i { position: absolute; left: -6px; bottom: 0; width: 12px; height: 17px; border-radius: 2px; box-shadow: 0 1px 2px rgba(0, 0, 0, .45);
-  transform-origin: 50% 190%; rotate: calc(var(--j) * 5deg); translate: calc(var(--j) * 1.6px) 0; }
+.pod .fan i { position: absolute; left: calc(var(--av) * -.1); bottom: 0; width: calc(var(--av) * .2); height: calc(var(--av) * .28); border-radius: 2px; box-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+  transform-origin: 50% 190%; rotate: calc(var(--j) * 5deg); translate: calc(var(--j) * var(--av) * .027) 0; }
 
 /* typing a message: a bubble of dots, head tilted */
 .pod .typing { position: absolute; right: -18px; top: -6px; display: flex; gap: 3px; padding: 5px 7px; border-radius: 12px 12px 12px 3px;
@@ -126,8 +128,8 @@ html.fx-table-back .ring > .disc, html.fx-table-back .ring .pile { animation: ta
 .fxbtn + .cambtn { margin-left: 6px; }
 
 @media (max-width: 600px) {
-  html:root .ring .pod .av { width: 46px; height: 46px; }
-  .pod .fan i { left: -4px; width: 9px; height: 13px; translate: calc(var(--j) * 1.2px) 0; }
+  .ring { --av: 92px; }
+  .ring[data-n="6"] { --av: 76px; } .ring:is([data-n="7"], [data-n="8"]) { --av: 64px; } /* crowded tables: 2x would clip at the screen edge */
   .pod .typing { right: -14px; padding: 4px 6px; }
 }
 @media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
