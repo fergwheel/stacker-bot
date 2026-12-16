@@ -115,6 +115,9 @@ span.lkrank { cursor: default; } span.lkrank:hover { transform: none; } /* the s
 .lknudge { margin: -4px 0 14px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--amber) 12%, var(--field)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 45%, transparent); font-size: .88rem; }
 .lknudge p { margin: 0 0 8px; }
 .lknudge .linkrow { display: flex; gap: 6px; flex-wrap: wrap; }
+.lkcraft { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.lkcraft .lkbox { width: 52px; }
+.lkcraft p { flex: 1 1 200px; margin: 0; }
 .lknudge .link { flex: 1 1 200px; min-width: 0; }
 
 /* Rank frames: season top 3 wear a ring on their face at the table. */

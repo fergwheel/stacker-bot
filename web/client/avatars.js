@@ -65,6 +65,11 @@ const EYES = {
   dizzy: () => line(`M24.5 28l4 4M28.5 28l-4 4M35.5 28l4 4M39.5 28l-4 4`, 1.7, EYEC),
   hearts: () => heart(L, EY, 2.6, "#e8504a") + heart(R_, EY, 2.6, "#e8504a") + FE(L - 0.9, EY - 0.8, 0.6, 0.6, "#fff", 0.9) + FE(R_ - 0.9, EY - 0.8, 0.6, 0.6, "#fff", 0.9),
   stars: () => star(L, EY, 3.4, "#ffc531", "#c98a00") + star(R_, EY, 3.4, "#ffc531", "#c98a00") + sparkle(L + 3.6, EY - 3.2, 1.3) + sparkle(R_ + 3.6, EY - 3.2, 1.3),
+  // Half-shut, bloodshot, heavy purple bags, drooping brows and a couple of z's drifting off.
+  tired: () => [L, R_].map((x) => `<path d="M${x - 3.2} 29.6a3.2 2.6 0 0 0 6.4 0z" fill="#fff" stroke="#8a6a58" stroke-width=".8"/>` +
+    line(`M${x - 2.6} 30.4l1.1.5M${x + 2.6} 30.4l-1.1.5`, 0.45, "#e05a5a") + `<path d="M${x - 1.5} 29.6a1.5 1.5 0 0 0 3 0z" fill="${EYEC}"/>` +
+    line(`M${x - 3.7} 29.4q3.7-1.3 7.4 0`, 1.9, EYEC) + line(`M${x - 2.9} 33.2q2.9 1.7 5.8 0`, 1.1, "#7d5ba6", 0.6) + line(`M${x - 2.2} 34.8q2.2 1.1 4.4 0`, 0.9, "#7d5ba6", 0.3)).join("") +
+    brows(1.2) + line(`M42.6 20.6h2.4l-2.4 2.6h2.4M46.4 16.4h1.8l-1.8 2h1.8`, 0.9, "#7d8fbf"),
   laser: () => [L, R_].map((x) => `<circle cx="${x}" cy="${EY}" r="5.4" fill="#ff3b3b" opacity=".18"/><circle cx="${x}" cy="${EY}" r="4" fill="#ff3b3b" opacity=".35"/><circle cx="${x}" cy="${EY}" r="2.3" fill="#ff3b3b" stroke="#a01818" stroke-width=".7"/><circle cx="${x}" cy="${EY}" r=".9" fill="#fff"/>`).join(""),
 };
 const MOUTH = {

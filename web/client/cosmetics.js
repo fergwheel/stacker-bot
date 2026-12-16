@@ -5,8 +5,8 @@
 // Item ids: "<slot>:<key>" for a part (e.g. "hat:crown"), "base:<key>" for a premade skin, "bg:<key>" for a
 // background, "emote:<token>" for a picture emote, and "deck:<theme>:<suit>" for one suit of a deck (suit 0-3 is
 // ♠ ♣ ♦ ♥, engine/cards.js order). A deck comes in four pieces, its suits, each with its suit's rarity (SUIT_RARITY:
-// ♠ common, ♣ rare, ♦ epic, ♥ legendary). Crates give suits like any other item, but a suit can come again: a repeat
-// turns into fragments, and fragments unlock a missing suit (CRAFT_COST by its rarity).
+// ♠ common, ♣ rare, ♦ epic, ♥ legendary). Any crate item can come again: a repeat turns into fragments, and fragments
+// unlock any missing crate item (CRAFT_COST by its rarity), like wild cards.
 //
 // A look is { base, skin, eyes, mouth, face, hair, hairColor, outfit, hat, glasses }. base "custom" builds the bust
 // from the parts; any other base is a premade skin, and of the parts only hat and glasses apply (no hat on a skin
@@ -25,7 +25,7 @@ const PARTS = {
   skin: [["porcelain", "Porcelain", "free"], ["light", "Light", "free"], ["tan", "Tan", "free"], ["golden", "Golden", "free"], ["brown", "Brown", "free"], ["deep", "Deep", "free"],
     ["lime", "Lime", "rare"], ["sky", "Sky", "rare"], ["lilac", "Lilac", "rare"], ["undead", "Undead", "epic"], ["gilded", "Gilded", "legendary"]],
   eyes: [["none", "None", "free"], ["dots", "Dots", "free"], ["happy", "Happy", "free"], ["wide", "Wide", "free"],
-    ["sleepy", "Sleepy", "common"], ["wink", "Wink", "rare"], ["angry", "Angry", "rare"], ["dizzy", "Dizzy", "rare"], ["hearts", "Hearts", "epic"], ["stars", "Starry", "epic"], ["laser", "Laser", "legendary"]],
+    ["sleepy", "Sleepy", "common"], ["wink", "Wink", "rare"], ["angry", "Angry", "rare"], ["dizzy", "Dizzy", "rare"], ["hearts", "Hearts", "epic"], ["stars", "Starry", "epic"], ["laser", "Laser", "legendary"], ["tired", "Tired", "legendary"]],
   mouth: [["none", "None", "free"], ["smile", "Smile", "free"], ["flat", "Flat", "free"], ["grin", "Grin", "free"],
     ["o", "Surprised", "common"], ["smirk", "Smirk", "common"], ["frown", "Frown", "common"], ["tongue", "Tongue", "rare"], ["teeth", "Toothy", "rare"], ["fangs", "Fangs", "epic"]],
   face: [["none", "None", "free"], ["blush", "Blush", "free"],
@@ -192,8 +192,8 @@ export const hatAllowed = (look) => ITEMS.get(`base:${look.base}`)?.hat !== fals
 // ---- crates ----
 // Crates come in four qualities and hold avatar items (parts, skins), scenes, picture emotes and deck suits. Winning
 // a match, and the first Locker visit each day, give a crate of a quality rolled by DROP_ODDS; the season pass gives
-// more. Opening one picks a rarity by the crate's odds (percent, shown to players as is), then an item of it: a deck
-// suit can come again (a repeat gives fragments), anything else only if you don't have it.
+// more. Opening one picks a rarity by the crate's odds (percent, shown to players as is), then any item of it, owned
+// or not: a repeat gives fragments.
 export const CRATES = {
   common: { name: "Common crate", odds: { common: 70, rare: 24, epic: 5, legendary: 1 } },
   rare: { name: "Rare crate", odds: { common: 40, rare: 42, epic: 15, legendary: 3 } },
@@ -211,10 +211,11 @@ export const isTier = (tier) => typeof tier === "string" && Object.hasOwn(CRATES
 export const LOOT = [...ITEMS.values()].filter((it) => it.rarity !== "free" && !it.exclusive && !it.personal);
 export const DECK_LOOT = LOOT.filter((it) => it.kind === "deck");
 
-// Fragments: a deck suit (or pass item) you already hold gives FRAGMENTS[rarity]; unlocking a missing suit costs
-// CRAFT_COST[rarity], four repeats' worth.
+// Fragments: a crate or pass item you already hold gives FRAGMENTS[rarity]; unlocking a missing crate item (craftable)
+// costs CRAFT_COST[rarity], four repeats' worth. Pass exclusives and keepsakes are not in LOOT, so never crafted.
 export const FRAGMENTS = { common: 5, rare: 10, epic: 25, legendary: 60 };
 export const CRAFT_COST = { common: 20, rare: 40, epic: 100, legendary: 240 };
+export const craftable = (id) => LOOT.some((it) => it.id === id);
 
 const pickRarity = (odds, rand) => {
   let x = rand() * 100;
@@ -222,20 +223,20 @@ const pickRarity = (odds, rand) => {
   return "common";
 };
 export const rollDrop = (rand = Math.random) => pickRarity(DROP_ODDS, rand);
-// Open one crate: a list of item ids, one long (a list so a bigger crate could hold more). A rarity with nothing left
-// for you moves to the next one down, then up; with suits in every rarity, there is always something.
+// Open one crate: a list of item ids, one long (a list so a bigger crate could hold more). owned is unused now that
+// anything can repeat; kept so callers stay the same. A rarity with no loot moves down, then up.
 export function rollCrate(tier, owned, rand = Math.random) {
   if (!isTier(tier)) return [];
   const i = RARITIES.indexOf(pickRarity(CRATES[tier].odds, rand));
   const order = [...RARITIES.slice(0, i + 1).reverse(), ...RARITIES.slice(i + 1)];
   for (const r of order) {
-    const pool = LOOT.filter((it) => it.rarity === r && (it.kind === "deck" || !owned.has(it.id)));
+    const pool = LOOT.filter((it) => it.rarity === r);
     if (pool.length) return [pool[Math.floor(rand() * pool.length)].id];
   }
   return [];
 }
 // Whether a crate would give you anything (false only with no loot at all).
-export const canGive = (tier, owned) => isTier(tier) && LOOT.some((it) => it.kind === "deck" || !owned.has(it.id));
+export const canGive = (tier) => isTier(tier) && LOOT.length > 0;
 // Filler for the crate's opening reel: random items at the crate's odds (owned or not; it is only the show).
 export function reelItems(tier, n, rand = Math.random) {
   return Array.from({ length: n }, () => {

@@ -6,7 +6,7 @@
 //   { type: "open",  id, tier, items, frags?, t }  one opened; items is what it gave (cosmetics.js rollCrate), frags
 //                                                  what a repeated deck suit gave. Older lines carry a single item
 //   { type: "keepsake", id, gift, items, t }      items given outright (a KEEPSAKE, server/index.js), once ever per gift
-//   { type: "craft", id, item, cost, t }           fragments spent on a missing deck suit
+//   { type: "craft", id, item, cost, t }           fragments spent on a missing crate item
 //   { type: "xp",    id, season, xp, firstWin, t } XP earned in a season; firstWin: the day ("YYYY-MM-DD") whose
 //                                                  first-win bonus this was
 //   { type: "claim", id, season, tier, item, crate, frags, t }  a pass tier's reward taken
@@ -18,7 +18,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { CRAFT_COST, CRATES, FRAGMENTS, ITEMS, KEPT, OLD_TIERS, cleanBg, cleanBomb, cleanCards, cleanLook, isTier, oldPieceFrags, owns, rollCrate, tierOf } from "../client/cosmetics.js";
+import { CRAFT_COST, craftable, CRATES, FRAGMENTS, ITEMS, KEPT, OLD_TIERS, cleanBg, cleanBomb, cleanCards, cleanLook, isTier, oldPieceFrags, owns, rollCrate, tierOf } from "../client/cosmetics.js";
 
 const QUALITIES = Object.keys(CRATES);
 const noCrates = () => Object.fromEntries(QUALITIES.map((q) => [q, 0]));
@@ -115,7 +115,7 @@ export function openLocker(file, kept = () => false) {
     giftDone: (id, key) => !!lockers.get(id)?.gifts.has(key),
     // A keepsake goes to one pid, ever: the first to qualify. Returns whether id got it now.
     keepsake: (id, key, items, t = Date.now()) => !keepsakes.has(key) && (write({ type: "keepsake", id, gift: key, items, t }), true),
-    // Opens one crate: { items, frags } or { error }. frags: what the deck suits you already held gave. items is []
+    // Opens one crate: { items, frags } or { error }. frags: what the items you already held gave. items is []
     // only when there is nothing it could hold; then nothing is used up.
     open(id, tier, rand = Math.random, t = Date.now()) {
       if (!isTier(tier)) return { error: "no such crate" };
@@ -126,10 +126,10 @@ export function openLocker(file, kept = () => false) {
       if (items.length) write(frags ? { type: "open", id, tier, items, frags, t } : { type: "open", id, tier, items, t });
       return { items, frags };
     },
-    // Spend fragments on a missing deck suit: { item } or { error }.
+    // Spend fragments on any missing crate item (cosmetics.js craftable): { item } or { error }.
     craft(id, item, t = Date.now()) {
-      const it = typeof item === "string" && ITEMS.get(item);
-      if (!it || it.kind !== "deck") return { error: "not a deck suit" };
+      const it = typeof item === "string" && craftable(item) && ITEMS.get(item);
+      if (!it) return { error: "can't be unlocked with fragments" };
       const l = of(id);
       if (l.owned.has(item)) return { error: "already yours" };
       const cost = CRAFT_COST[it.rarity];

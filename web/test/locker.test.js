@@ -49,9 +49,9 @@ async function client(server) {
 }
 const PID = "locker-pid-0001";
 
-// catches: a crate repeating an avatar item, scene or emote, giving a pass exclusive, never giving deck suits,
-// ignoring its odds, or running dry once you own everything else.
-test("rollCrate: one item, nothing but deck suits repeats, no exclusives, each quality's odds", () => {
+// catches: a crate giving a pass exclusive or free item, never giving deck suits, ignoring its odds, owning
+// something keeping it out of crates (every item repeats, for fragments), or running dry once you own everything.
+test("rollCrate: one item, anything repeats, no exclusives, each quality's odds", () => {
   let seed = 1;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const owned = new Set(), other = LOOT.filter((it) => it.kind !== "deck");
@@ -61,12 +61,13 @@ test("rollCrate: one item, nothing but deck suits repeats, no exclusives, each q
     assert.equal(got.length, 1, `roll ${i}`);
     const [item] = got, it = ITEMS.get(item);
     assert.ok(it && !it.exclusive && it.rarity !== "free", `roll ${i}: ${item}`);
-    if (it.kind !== "deck") assert.ok(!owned.has(item), `roll ${i} repeated ${item}`);
     owned.add(item);
   }
-  // Everything owned: crates still give, and only deck suits (each a repeat, so fragments).
+  // Everything owned: crates still give, and avatar items too (each a repeat, so fragments).
   assert.equal(canGive("common", owned), true);
-  for (let i = 0; i < 50; i++) assert.equal(ITEMS.get(rollCrate("common", owned, rand)[0]).kind, "deck");
+  let repeats = 0;
+  for (let i = 0; i < 200; i++) if (ITEMS.get(rollCrate("common", owned, rand)[0]).kind !== "deck") repeats++;
+  assert.ok(repeats > 0, "an owned avatar item can come again");
   assert.ok(other.every((it) => owned.has(it.id)));
   for (const [tier, { odds }] of Object.entries(CRATES)) {
     const counts = { common: 0, rare: 0, epic: 0, legendary: 0 };
@@ -164,31 +165,58 @@ test("openLocker: grant, open, wear a whole deck; replayed from the file", async
 test("openLocker: a repeated suit gives fragments, and fragments unlock a missing suit", () => {
   const file = tmp();
   let lk;
-  const other = LOOT.filter((it) => it.kind !== "deck").map((it) => it.id);
-  // Own every avatar item, scene and emote, so a crate can only give a suit.
-  writeFileSync(file, JSON.stringify({ type: "open", id: PID, tier: "common", items: other }) + "\n");
+  // A roll that picks Common, then the first common deck suit in the pool.
+  const commons = LOOT.filter((it) => it.rarity === "common"), at = commons.findIndex((it) => it.kind === "deck");
+  let k = 0; // rollCrate draws twice: 0 picks Common, the second lands on index at
+  const r = () => (k++ % 2 ? (at + 0.5) / commons.length : 0);
   lk = openLocker(file);
   lk.grant(PID, "common");
   lk.grant(PID, "common");
-  const first = lk.open(PID, "common", () => 0); // the lowest roll: a common, the first suit (a ♠)
+  const first = lk.open(PID, "common", r); // a common ♠ suit
   assert.equal(first.items.length, 1);
   const [suit] = first.items, it = ITEMS.get(suit);
   assert.equal(it.kind, "deck");
   assert.equal(first.frags, 0, "a new suit gives no fragments");
-  const again = lk.open(PID, "common", () => 0);
+  const again = lk.open(PID, "common", r);
   assert.deepEqual(again, { items: [suit], frags: FRAGMENTS[it.rarity] }, "the same suit again: fragments");
   assert.equal(lk.get(PID).frags, FRAGMENTS[it.rarity]);
-  assert.equal(lk.craft(PID, "hat:crown").error, "not a deck suit");
-  assert.equal(lk.craft(PID, "card:cms:0:J").error, "not a deck suit");
+  assert.equal(lk.craft(PID, "hat:crown").error, "not enough fragments", "any crate item is craftable now");
+  assert.equal(lk.craft(PID, "card:cms:0:J").error, "can't be unlocked with fragments");
   assert.equal(lk.craft(PID, suit).error, "already yours");
   const missing = DECK_LOOT.find((x) => x.rarity === "common" && x.id !== suit).id;
   assert.equal(lk.craft(PID, missing).error, "not enough fragments");
-  for (let i = 0; i < 3; i++) { lk.grant(PID, "common"); lk.open(PID, "common", () => 0); }
+  for (let i = 0; i < 3; i++) { lk.grant(PID, "common"); lk.open(PID, "common", r); }
   assert.equal(lk.get(PID).frags, 4 * FRAGMENTS.common);
   assert.deepEqual(lk.craft(PID, missing), { item: missing });
   lk = openLocker(file);
   assert.equal(lk.get(PID).frags, 4 * FRAGMENTS.common - CRAFT_COST.common);
   assert.ok(lk.get(PID).owned.includes(missing));
+});
+
+// catches: a repeated avatar item giving nothing, the wild-card craft refusing a non-deck item, or crafting a free
+// item, a pass exclusive or a keepsake (none come from crates, so none are bought with fragments).
+test("openLocker: a repeated hat gives fragments, and fragments unlock any missing crate item, like Tired eyes", () => {
+  const file = tmp();
+  let lk = openLocker(file);
+  assert.equal(ITEMS.get("eyes:tired").rarity, "legendary");
+  const commons = LOOT.filter((it) => it.rarity === "common");
+  const hat = commons.findLast((it) => it.slot === "hat"), at = commons.indexOf(hat);
+  let k = 0; // rollCrate draws twice: 0 picks Common, the second lands on the hat
+  const r = () => (k++ % 2 ? (at + 0.5) / commons.length : 0);
+  for (let i = 0; i < 2; i++) lk.grant(PID, "common");
+  const first = lk.open(PID, "common", r), again = lk.open(PID, "common", r);
+  assert.equal(first.items[0], hat.id);
+  assert.equal(first.frags, 0);
+  assert.deepEqual(again, { items: first.items, frags: FRAGMENTS.common }, "a repeated avatar item gives fragments");
+  assert.equal(lk.craft(PID, "eyes:tired").error, "not enough fragments");
+  for (const id of ["eyes:dots", "hat:frostcrown", "base:bug"]) assert.equal(lk.craft(PID, id).error, "can't be unlocked with fragments", id);
+  writeFileSync(file, JSON.stringify({ type: "open", id: PID, tier: "common", items: [], frags: CRAFT_COST.legendary }) + "\n", { flag: "a" });
+  lk = openLocker(file);
+  assert.deepEqual(lk.craft(PID, "eyes:tired"), { item: "eyes:tired" });
+  assert.equal(lk.craft(PID, "eyes:tired").error, "already yours");
+  lk = openLocker(file);
+  assert.ok(lk.get(PID).owned.includes("eyes:tired"));
+  assert.equal(lk.get(PID).frags, FRAGMENTS.common);
 });
 
 // catches: no crate for the winner, crates for bots or for losing seats, crates in a scenario, or seats not
